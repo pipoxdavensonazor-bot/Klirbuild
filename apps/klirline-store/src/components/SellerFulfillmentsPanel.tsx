@@ -107,7 +107,7 @@ export function SellerFulfillmentsPanel() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Livraisons & vérifications</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Après chaque achat MonCash : planifier l’itinéraire, expédier, puis vérifier avec photo + signature client.
+            Après chaque achat : planifier l’itinéraire, expédier, puis vérifier avec photo + signature client.
           </p>
         </div>
         <button onClick={load} className="text-sm text-brand font-semibold hover:underline">Actualiser</button>

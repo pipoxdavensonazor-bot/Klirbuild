@@ -172,7 +172,7 @@ export function HomeFeed({
                 <MapPin className="w-3.5 h-3.5 text-accent" /> 10 départements
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Smartphone className="w-3.5 h-3.5 text-accent" /> Digicel MonCash
+                <Smartphone className="w-3.5 h-3.5 text-accent" /> Carte · espèces
               </span>
             </div>
             <p className="mt-4 text-[11px] text-slate-300/90 tracking-wide">
@@ -243,7 +243,7 @@ export function HomeFeed({
       {!loading && vendors.length > 0 && (
         <section className="bg-white/90 rounded-xl border border-white/60 px-4 sm:px-5 py-4">
           <h2 className="font-display text-lg font-semibold text-brand-dark mb-1">Vendeurs à travers Haïti</h2>
-          <p className="text-sm text-slate-500 mb-3">Boutiques locales — payez en HTG via MonCash</p>
+          <p className="text-sm text-slate-500 mb-3">Boutiques locales — payez par carte ou en espèces</p>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {vendors.map(v => (
               <div
