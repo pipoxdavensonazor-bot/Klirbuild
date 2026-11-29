@@ -1,13 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
 import {
   Search, ChevronDown, User, LogOut, Plus, BarChart2,
-  ShoppingBag, Heart, MapPin, Menu, X, ChevronRight, ShieldCheck, Store, Camera,
+  ShoppingBag, Heart, MapPin, Menu, X, ChevronRight, ShieldCheck, Store, Camera, MessageCircle,
 } from 'lucide-react';
 import { PhotoSearchModal } from './PhotoSearchModal';
 import { useAuth } from '../contexts/AuthContext';
 import { DEPARTMENTS, getDisplayPrice, type Product } from '../lib/supabase';
 import { BRAND, NAV_DEPT_MAP, PAYMENTS, SOFT_LAUNCH, labelDepartment } from '../lib/brand';
 import { useI18n } from '../i18n';
+import { formatSupportWhatsAppDisplay, supportWhatsAppUrl } from '../lib/whatsapp';
 
 export type VendorStatus = 'none' | 'pending' | 'approved' | 'rejected';
 
@@ -386,13 +387,26 @@ export const Header = ({
               { key: 'navHome' as const, dept: NAV_DEPT_MAP.Home },
             ] as const
           ).map(item => (
-            <button
-              key={item.key}
-              onClick={() => onDeptChange(item.dept)}
-              className="px-3 py-1.5 rounded hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
-            >
-              {t(item.key)}
-            </button>
+            item.key === 'customerService' ? (
+              <a
+                key={item.key}
+                href={supportWhatsAppUrl(locale)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
+                title={`${t('whatsappHelp')} ${formatSupportWhatsAppDisplay()}`}
+              >
+                {t(item.key)}
+              </a>
+            ) : (
+              <button
+                key={item.key}
+                onClick={() => onDeptChange(item.dept)}
+                className="px-3 py-1.5 rounded hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
+              >
+                {t(item.key)}
+              </button>
+            )
           ))}
           {user && isApprovedSeller && (
             <button
@@ -464,6 +478,20 @@ export const Header = ({
                 onClick={() => { onDeptChange(d); setMobileMenuOpen(false); }}
               />
             ))}
+          </div>
+          <div className="border-t">
+            <a
+              href={supportWhatsAppUrl(locale)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center gap-3 px-4 py-3 text-sm border-b border-gray-100 text-gray-800 hover:bg-gray-50"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <span className="w-5 h-5 flex-shrink-0 text-gray-400">
+                <MessageCircle className="w-5 h-5" />
+              </span>
+              {t('whatsappHelp')} {formatSupportWhatsAppDisplay()}
+            </a>
           </div>
         </div>
       )}

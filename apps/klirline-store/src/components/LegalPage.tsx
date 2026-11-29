@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 import type { LegalSlug } from '../lib/routing';
 import { applyHomeSeo, applyLegalSeo } from '../lib/seo';
+import { formatSupportWhatsAppDisplay, supportWhatsAppUrl } from '../lib/whatsapp';
 
 const PAGES: Record<
   LegalSlug,
@@ -84,6 +85,16 @@ export function LegalPage({ slug, onBack, onNavigateLegal }: LegalPageProps) {
           <p key={p.slice(0, 40)}>{p}</p>
         ))}
       </div>
+      <p className="mt-6">
+        <a
+          href={supportWhatsAppUrl('fr')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center text-sm font-semibold text-brand hover:text-brand-mid"
+        >
+          Aide WhatsApp {formatSupportWhatsAppDisplay()}
+        </a>
+      </p>
       <div className="mt-10 pt-6 border-t border-gray-200 flex flex-wrap gap-3">
         {others.map(s => (
           <button

@@ -1,5 +1,7 @@
 import type { LegalSlug } from '../lib/routing';
 import { legalPath } from '../lib/routing';
+import { useI18n } from '../i18n';
+import { formatSupportWhatsAppDisplay, supportWhatsAppUrl } from '../lib/whatsapp';
 
 type IconProps = { className?: string };
 
@@ -105,6 +107,7 @@ type StoreFooterProps = {
 };
 
 export function StoreFooter({ onLegalNavigate }: StoreFooterProps = {}) {
+  const { locale, t } = useI18n();
   return (
     <footer className="bg-brand-dark text-white mt-16">
       <div className="haiti-flag-bar" />
@@ -147,7 +150,17 @@ export function StoreFooter({ onLegalNavigate }: StoreFooterProps = {}) {
                   )}
                 </li>
               ))}
-              <li className="text-slate-500 text-xs pt-1">KYC vendeur (ID + Mairie) · Aide WhatsApp</li>
+              <li className="text-slate-500 text-xs pt-1">
+                KYC vendeur (ID + Mairie) ·{' '}
+                <a
+                  href={supportWhatsAppUrl(locale)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-accent transition-colors"
+                >
+                  {t('whatsappHelp')} {formatSupportWhatsAppDisplay()}
+                </a>
+              </li>
             </ul>
           </div>
 

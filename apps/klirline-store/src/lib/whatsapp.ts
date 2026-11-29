@@ -1,10 +1,22 @@
 /** WhatsApp deep links for Haiti seller/buyer flows */
 
-const DEFAULT_SUPPORT = '50937000000'; // replace via VITE_WHATSAPP_SUPPORT
+/** Support KlirMarket : +1 514 416-8735. Surcharge optionnelle via VITE_WHATSAPP_SUPPORT. */
+const DEFAULT_SUPPORT = '15144168735';
 
 export function getSupportWhatsApp(): string {
   const raw = (import.meta.env.VITE_WHATSAPP_SUPPORT as string | undefined)?.replace(/\D/g, '');
   return raw && raw.length >= 8 ? raw : DEFAULT_SUPPORT;
+}
+
+export function formatSupportWhatsAppDisplay(digits = getSupportWhatsApp()): string {
+  const d = digits.replace(/\D/g, '');
+  if (d.startsWith('1') && d.length === 11) {
+    return `+1 ${d.slice(1, 4)} ${d.slice(4, 7)}-${d.slice(7)}`;
+  }
+  if (d.startsWith('509')) {
+    return `+${d}`;
+  }
+  return d ? `+${d}` : '';
 }
 
 export function waMeUrl(phoneDigits: string, text: string): string {

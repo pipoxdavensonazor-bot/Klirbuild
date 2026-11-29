@@ -158,7 +158,7 @@ npm run store:deploy
 
 Migration : `supabase/migrations/20260726210000_phase_c_shipping_fee.sql`
 
-Env optionnel : `VITE_WHATSAPP_SUPPORT=509XXXXXXXX`
+Numéro de support par défaut : `+1 514 416-8735` (`15144168735`). Env optionnel : `VITE_WHATSAPP_SUPPORT=15144168735`
 
 Redeploy the edge function after pulling:
 
