@@ -12,6 +12,7 @@ import { useI18n } from '../i18n';
 import { orderPaidWhatsAppUrl } from '../lib/whatsapp';
 import type { MoncashBrowserReturn } from '../lib/moncash-return';
 import type { HpayBrowserReturn } from '../lib/hpay-return';
+import { convertHtgToUsd } from '../../supabase/functions/_shared/hpay-fx.ts';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -124,10 +125,46 @@ export const CheckoutModal = ({
   const [guestToken, setGuestToken] = useState<string | null>(null);
   const [moncashTransactionId, setMoncashTransactionId] = useState<string | null>(null);
   const [hpaySessionId, setHpaySessionId] = useState<string | null>(null);
+  const [hpayRate, setHpayRate] = useState<number | null>(null);
+  const [hpayRateStatus, setHpayRateStatus] = useState<'idle' | 'loading' | 'ok' | 'unavailable'>('idle');
 
   const shippingFee = getShippingFee(ship.shipping_department);
   const grandTotal = cartTotal + shippingFee;
   const usdEstimate = (grandTotal / HTG_PER_USD_HINT).toFixed(2);
+  const hpayUsdDisplay = hpayRate != null ? convertHtgToUsd(grandTotal, hpayRate) : { ok: false as const };
+
+  useEffect(() => {
+    if (!isOpen || !PAYMENTS.hpay) return;
+    let cancelled = false;
+    setHpayRateStatus('loading');
+    const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/hpay-payment/rate`;
+    fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+      },
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('rate');
+        const data = await res.json() as { rate?: unknown };
+        const rate = Number(data?.rate);
+        if (!Number.isFinite(rate) || rate <= 0) throw new Error('rate');
+        if (!cancelled) {
+          setHpayRate(rate);
+          setHpayRateStatus('ok');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHpayRate(null);
+          setHpayRateStatus('unavailable');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, session?.access_token]);
 
   useEffect(() => {
     if (!isOpen || !user) return;
@@ -732,7 +769,13 @@ export const CheckoutModal = ({
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-slate-800">HPay</p>
-                    <p className="text-xs text-gray-500">Carte HPay · paiement sécurisé</p>
+                    <p className="text-xs text-gray-500">
+                      {hpayUsdDisplay.ok
+                        ? `Carte HPay · ≈ ${hpayUsdDisplay.amount} USD`
+                        : hpayRateStatus === 'unavailable'
+                          ? 'Carte HPay · taux USD indisponible pour le moment'
+                          : 'Carte HPay · paiement sécurisé'}
+                    </p>
                   </div>
                   <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'hpay' ? 'border-orange-600 bg-orange-600' : 'border-gray-300'}`} />
                 </button>
@@ -835,7 +878,11 @@ export const CheckoutModal = ({
                 {payMethod === 'stripe' || payMethod === 'hpay' ? <CreditCard className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
                 {payMethod === 'stripe'
                   ? `Payer par carte · ~$${usdEstimate}`
-                  : `Payer ${formatHtg(grandTotal)}`}
+                  : payMethod === 'hpay'
+                    ? (hpayUsdDisplay.ok
+                      ? `Payer ${formatHtg(grandTotal)} · ≈ ${hpayUsdDisplay.amount} USD`
+                      : `Payer ${formatHtg(grandTotal)}`)
+                    : `Payer ${formatHtg(grandTotal)}`}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
