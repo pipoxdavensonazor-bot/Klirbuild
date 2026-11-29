@@ -4,8 +4,8 @@ export const BRAND = {
   product: 'KlirMarket',
   company: 'Klirline Inc.',
   market: 'Haiti',
-  tagline: 'Achte · Livrezon · MonCash',
-  taglineFr: 'Achetez en Haïti · Payez avec MonCash',
+  tagline: 'Achte · Livrezon · HPay',
+  taglineFr: 'Achetez en Haïti · Payez avec HPay',
   cartIcon: '/klirmarket-cart.png',
   primary: '#004F6E',
   primaryDark: '#0A1C31',
@@ -22,14 +22,20 @@ export const BRAND = {
 
 /**
  * Soft-launch payment flags (build-time via Cloudflare / .env).
- * MonCash is on — Digicel Rest API wired in moncash-payment (see docs/moncash/).
- * Set VITE_ENABLE_MONCASH=false to hide it. NatCash stays off until secrets exist.
+ * HPay is the default checkout method. These flags are not secrets and must
+ * never hold API keys (no VITE_* for HPAY_API_KEY / SECRET / PUBLIC / MERCHANT).
+ * MonCash remains in the code but is off unless VITE_ENABLE_MONCASH=true.
+ * NatCash stays off until secrets exist.
+ * hpayEmbed: form embedded via pay.hpay.cash/sdk/hpay.js; default is a redirect
+ * to the session url.
  */
 const viteEnv = import.meta.env ?? {};
 
 export const PAYMENTS = {
   stripe: true,
-  moncash: viteEnv.VITE_ENABLE_MONCASH !== 'false',
+  hpay: viteEnv.VITE_ENABLE_HPAY !== 'false',
+  hpayEmbed: false,
+  moncash: viteEnv.VITE_ENABLE_MONCASH === 'true',
   natcash: viteEnv.VITE_ENABLE_NATCASH === 'true',
 } as const;
 
