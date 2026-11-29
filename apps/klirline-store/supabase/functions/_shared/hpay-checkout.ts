@@ -7,15 +7,18 @@
  * Callback : HMAC-SHA256 hex de `${timestamp}.${corps brut}` avec api_secret_key,
  * en-têtes X-HPay-Timestamp et X-HPay-Signature, fenêtre 300 s.
  * Livrer seulement si status === "paid" et que transaction_id, amount et
- * currency correspondent à la commande. return_url / onSucces ne sont pas une preuve.
+ * currency correspondent aux valeurs HPay enregistrées sur la commande
+ * (USD converti, pas le total HTG affiché). return_url / onSucces ne sont pas une preuve.
  */
+import { HPAY_DEFAULT_CHARGE_CURRENCY, hpayChargeCurrency } from "./hpay-fx.ts";
 export const HPAY_CHECKOUT_URL = "https://api.hpay.cash/checkout/";
 export const HPAY_PAY_HOST = "pay.hpay.cash";
 export const HPAY_RETURN_ORIGIN = "https://klirline.com";
 export const HPAY_WEBHOOK_PATH = "/functions/v1/hpay-payment/webhook";
 export const KLIRLINE_SUPABASE_URL = "https://whybbqeeqpkbkatnkjjc.supabase.co";
 export const HPAY_TIMESTAMP_WINDOW_SECONDS = 300;
-export const HPAY_DEFAULT_CURRENCY = "HTG";
+/** Devise d'encaissement HPay (défaut USD). Le total boutique reste en HTG. */
+export const HPAY_DEFAULT_CURRENCY = HPAY_DEFAULT_CHARGE_CURRENCY;
 export const HPAY_EMBED_ORIGINS = [
   "https://klirline.com",
   "https://www.klirline.com",
@@ -250,42 +253,49 @@ export type HpayOrderState = {
   hpayCurrency: string | null;
 };
 
+/**
+ * Le règlement compare au montant HPay enregistré (USD), jamais au total HTG.
+ * Sans montant stocké, on refuse : on ne reconvertit pas au moment du callback.
+ */
 export function expectedHpayAmount(order: HpayOrderState):
   | { ok: true; amount: string }
-  | { ok: false; reason: "invalid_amount" | "amount_mismatch" } {
-  const fromTotal = hpayAmountString(order.total);
-  if (!fromTotal.ok) return { ok: false, reason: "invalid_amount" };
-  if (order.hpayAmount == null) return fromTotal;
+  | { ok: false; reason: "invalid_amount" } {
+  if (order.hpayAmount == null) return { ok: false, reason: "invalid_amount" };
   const stored = hpayAmountString(order.hpayAmount);
   if (!stored.ok) return { ok: false, reason: "invalid_amount" };
-  if (stored.amount !== fromTotal.amount) return { ok: false, reason: "amount_mismatch" };
-  return fromTotal;
+  return stored;
 }
 
-export function expectedHpayCurrency(order: HpayOrderState): string {
-  return (order.hpayCurrency || order.paymentCurrency || HPAY_DEFAULT_CURRENCY).toUpperCase();
+export function expectedHpayCurrency(
+  order: HpayOrderState,
+  configured?: string | null,
+): string {
+  if (order.hpayCurrency && CURRENCY.test(order.hpayCurrency.toUpperCase())) {
+    return order.hpayCurrency.toUpperCase();
+  }
+  return hpayChargeCurrency(configured);
 }
 
 /**
  * Règlement seulement si la vue vient d'un retrieve ou d'un webhook déjà signé,
- * status=paid, et que transaction_id / amount / currency correspondent.
+ * status=paid, et que transaction_id / amount / currency correspondent
+ * aux valeurs enregistrées sur la commande (hpay_amount / hpay_currency).
  */
 export function decideHpaySettlement(
   order: HpayOrderState,
   payment: HpaySessionView | null | undefined,
+  configured?: string | null,
 ): HpaySettleDecision {
   if (order.paymentMethod && order.paymentMethod !== "hpay") {
     return { action: "reject", reason: "method" };
   }
   const expectedAmount = expectedHpayAmount(order);
   if (!expectedAmount.ok) {
-    return {
-      action: "reject",
-      reason: expectedAmount.reason === "amount_mismatch" ? "amount_mismatch" : "invalid_amount",
-    };
+    return { action: "reject", reason: "invalid_amount" };
   }
-  const expectedCurrency = expectedHpayCurrency(order);
-  if (!CURRENCY.test(expectedCurrency)) {
+  const chargeCurrency = hpayChargeCurrency(configured);
+  const expectedCurrency = expectedHpayCurrency(order, configured);
+  if (!CURRENCY.test(expectedCurrency) || expectedCurrency !== chargeCurrency) {
     return { action: "reject", reason: "currency" };
   }
 
@@ -298,7 +308,7 @@ export function decideHpaySettlement(
   if (payment.amount !== expectedAmount.amount) {
     return { action: "reject", reason: "amount_mismatch" };
   }
-  if (payment.currency !== expectedCurrency) {
+  if (payment.currency !== expectedCurrency || payment.currency !== chargeCurrency) {
     return { action: "reject", reason: "currency" };
   }
   if (order.hpaySessionId && payment.sessionId !== order.hpaySessionId) {
