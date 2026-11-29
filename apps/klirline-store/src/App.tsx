@@ -39,6 +39,7 @@ import {
 import { searchCatalog } from './lib/searchCatalog';
 import { searchProductsByPhoto } from './lib/searchByPhoto';
 import { readMoncashBrowserReturn } from './lib/moncash-return';
+import { readHpayBrowserReturn } from './lib/hpay-return';
 import { VISUAL_COPY, type VisualSearchView } from './lib/visualSearch';
 import { applyHomeSeo } from './lib/seo';
 import { SlidersHorizontal, Clock, XCircle } from 'lucide-react';
@@ -87,7 +88,8 @@ function ShopApp() {
   const [stripeReturn, setStripeReturn] = useState<{ orderId: string; sessionId: string | null; guestToken: string | null } | null>(null);
   const [natcashReturn, setNatcashReturn] = useState<{ orderId: string; guestToken: string | null } | null>(null);
   const [moncashReturn, setMoncashReturn] = useState<ReturnType<typeof readMoncashBrowserReturn>>(null);
-  const [walletResume, setWalletResume] = useState<{ orderId: string; method: 'moncash' | 'natcash' } | null>(null);
+  const [hpayReturn, setHpayReturn] = useState<ReturnType<typeof readHpayBrowserReturn>>(null);
+  const [walletResume, setWalletResume] = useState<{ orderId: string; method: 'hpay' | 'moncash' | 'natcash' } | null>(null);
   const [sponsorCheckout, setSponsorCheckout] = useState(false);
   const [isVendorApplyOpen, setIsVendorApplyOpen] = useState(false);
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
@@ -178,8 +180,14 @@ function ShopApp() {
     }
     const guestToken = sessionStorage.getItem('klirline_guest_token');
     const moncash = readMoncashBrowserReturn(params, pendingWallet, guestToken);
+    const hpay = readHpayBrowserReturn(params, pendingWallet, guestToken);
     if (checkout === 'stripe_success' && orderId) {
       setStripeReturn({ orderId, sessionId: params.get('session_id'), guestToken });
+      setIsCheckoutOpen(true);
+      setIsCartOpen(false);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (hpay && (hpay.orderId || hpay.sessionId)) {
+      setHpayReturn(hpay);
       setIsCheckoutOpen(true);
       setIsCartOpen(false);
       window.history.replaceState({}, '', window.location.pathname);
@@ -201,7 +209,7 @@ function ShopApp() {
       setSponsorCheckout(true);
       setView('dashboard');
       window.history.replaceState({}, '', window.location.pathname);
-    } else if (checkout === 'stripe_cancel' || checkout === 'natcash_cancel' || checkout === 'moncash_cancel') {
+    } else if (checkout === 'stripe_cancel' || checkout === 'natcash_cancel' || checkout === 'moncash_cancel' || checkout === 'hpay_cancel') {
       sessionStorage.removeItem('klirline_pending_wallet');
       window.history.replaceState({}, '', window.location.pathname);
     } else {
@@ -212,7 +220,7 @@ function ShopApp() {
           const pending = JSON.parse(raw) as { orderId?: string; method?: string };
           if (
             pending?.orderId &&
-            (pending.method === 'moncash' || pending.method === 'natcash')
+            (pending.method === 'hpay' || pending.method === 'moncash' || pending.method === 'natcash')
           ) {
             setWalletResume({
               orderId: pending.orderId,
@@ -654,7 +662,7 @@ function ShopApp() {
         />
         <CheckoutModal
           isOpen={isCheckoutOpen}
-          onClose={() => { setIsCheckoutOpen(false); setStripeReturn(null); setNatcashReturn(null); setMoncashReturn(null); setWalletResume(null); }}
+          onClose={() => { setIsCheckoutOpen(false); setStripeReturn(null); setNatcashReturn(null); setMoncashReturn(null); setHpayReturn(null); setWalletResume(null); }}
           cartItems={cartItems}
           cartTotal={cartTotal}
           onSuccess={handleCheckoutSuccess}
@@ -664,6 +672,8 @@ function ShopApp() {
           onNatcashReturnHandled={() => setNatcashReturn(null)}
           moncashReturn={moncashReturn}
           onMoncashReturnHandled={() => setMoncashReturn(null)}
+          hpayReturn={hpayReturn}
+          onHpayReturnHandled={() => setHpayReturn(null)}
           walletResume={walletResume}
           onWalletResumeHandled={() => setWalletResume(null)}
         />
@@ -974,7 +984,7 @@ function ShopApp() {
 
       <CheckoutModal
         isOpen={isCheckoutOpen}
-        onClose={() => { setIsCheckoutOpen(false); setStripeReturn(null); setNatcashReturn(null); setMoncashReturn(null); setWalletResume(null); }}
+        onClose={() => { setIsCheckoutOpen(false); setStripeReturn(null); setNatcashReturn(null); setMoncashReturn(null); setHpayReturn(null); setWalletResume(null); }}
         cartItems={cartItems}
         cartTotal={cartTotal}
         onSuccess={handleCheckoutSuccess}
@@ -984,6 +994,8 @@ function ShopApp() {
         onNatcashReturnHandled={() => setNatcashReturn(null)}
         moncashReturn={moncashReturn}
         onMoncashReturnHandled={() => setMoncashReturn(null)}
+        hpayReturn={hpayReturn}
+        onHpayReturnHandled={() => setHpayReturn(null)}
         walletResume={walletResume}
         onWalletResumeHandled={() => setWalletResume(null)}
       />
