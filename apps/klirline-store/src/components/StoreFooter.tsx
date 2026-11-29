@@ -119,7 +119,7 @@ export function StoreFooter({ onLegalNavigate }: StoreFooterProps = {}) {
               <span className="text-gray-400 font-sans font-normal text-sm ml-2">Haiti</span>
             </p>
             <p className="text-sm text-slate-400 mt-2">
-              Marketplace multi-vendeurs — MonCash, NatCash et carte. Livraison dans les 10 départements.
+              Marketplace multi-vendeurs — carte (Stripe), HPay et espèces. Livraison dans les 10 départements ou retrait en boutique.
             </p>
           </div>
 

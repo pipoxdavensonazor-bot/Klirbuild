@@ -6,6 +6,9 @@ import {
   buildCreateSessionBody,
   buildRetrieveSessionBody,
   decideHpaySettlement,
+  HPAY_MAX_ATTEMPTS,
+  hpayAttemptReference,
+  hpayAvailableForOrigin,
   hpayCancelUrl,
   hpayMode,
   hpayPaymentUrl,
@@ -17,6 +20,7 @@ import {
   isReusableSessionStatus,
   parseHpaySessionResponse,
   parseHpayWebhookEvent,
+  parseHpayReference,
   paymentUrlFromSession,
   redactHpaySecrets,
   verifyHpayWebhookSignature,
@@ -74,6 +78,7 @@ type OrderRow = {
   hpay_amount: string | null;
   hpay_currency: string | null;
   hpay_transaction_id: string | null;
+  hpay_attempt: number | null;
   fx_rate_htg_per_usd: number | string | null;
   fx_rate_htg_per_unit: number | string | null;
   fx_currency: string | null;
@@ -82,7 +87,7 @@ type OrderRow = {
 };
 
 const ORDER_COLUMNS =
-  "id, user_id, total, status, guest_token, payment_method, payment_currency, hpay_session_id, hpay_amount, hpay_currency, hpay_transaction_id, fx_rate_htg_per_usd, fx_rate_htg_per_unit, fx_currency, fx_source, fx_fetched_at";
+  "id, user_id, total, status, guest_token, payment_method, payment_currency, hpay_session_id, hpay_amount, hpay_currency, hpay_transaction_id, hpay_attempt, fx_rate_htg_per_usd, fx_rate_htg_per_unit, fx_currency, fx_source, fx_fetched_at";
 
 function toState(order: OrderRow): HpayOrderState {
   return {
@@ -94,6 +99,7 @@ function toState(order: OrderRow): HpayOrderState {
     hpaySessionId: order.hpay_session_id,
     hpayAmount: order.hpay_amount,
     hpayCurrency: order.hpay_currency,
+    hpayTransactionId: order.hpay_transaction_id,
   };
 }
 
@@ -252,6 +258,9 @@ const USER_ERRORS: Record<HpayRejectReason, string> = {
 
 const FX_UNAVAILABLE = "Le taux de change HTG n'est pas disponible. Réessayez plus tard.";
 const CURRENCY_UNAVAILABLE = "Paiement HPay indisponible dans la devise attendue.";
+const HPAY_SOON = "HPay arrive bientôt. Choisissez la carte ou les espèces.";
+const TOO_MANY_ATTEMPTS = "Trop de tentatives HPay pour cette commande. Contactez le support.";
+const ATTEMPT_IN_PROGRESS = "Une autre tentative de paiement HPay est en cours. Réessayez.";
 
 async function runSideEffects(admin: Admin, orderId: string) {
   const { error: fulfillErr } = await admin.rpc("create_order_fulfillments", {
@@ -291,7 +300,7 @@ async function settle(
       hpay_session_id: decision.sessionId,
       hpay_amount: decision.amount,
       hpay_currency: decision.currency,
-      hpay_transaction_id: order.id,
+      hpay_transaction_id: decision.transactionId,
     })
     .eq("id", order.id)
     .eq("status", "pending")
@@ -365,7 +374,12 @@ Deno.serve(async (req: Request) => {
     const payload = body as { orderId?: unknown; guestToken?: unknown; sessionId?: unknown };
     const guestToken = typeof payload.guestToken === "string" ? payload.guestToken : null;
 
-    if (isCreate) return await handleCreate(admin, user, payload.orderId, guestToken, cors);
+    if (isCreate) {
+      if (!hpayAvailableForOrigin(Deno.env.get("HPAY_MODE"), req.headers.get("Origin"))) {
+        return json(403, { error: HPAY_SOON }, cors);
+      }
+      return await handleCreate(admin, user, payload.orderId, guestToken, cors);
+    }
     const sessionId = typeof payload.sessionId === "string" ? payload.sessionId : null;
     return await handleVerify(admin, user, payload.orderId, guestToken, sessionId, cors);
   } catch (err) {
@@ -383,9 +397,15 @@ async function handleRate(req: Request, cors: Record<string, string>) {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
   const currency = configuredChargeCurrency();
+  const mode = hpayMode(Deno.env.get("HPAY_MODE"));
+  // Drapeau serveur : en mode test, la production affiche HPay « Bientôt » (pas de rebuild).
+  const available = hpayAvailableForOrigin(mode, req.headers.get("Origin"));
+  if (!available) return json(200, { available: false, mode, currency }, cors);
   const resolved = await resolveRate(admin, currency);
-  if (!resolved.ok) return json(503, { error: FX_UNAVAILABLE }, cors);
+  if (!resolved.ok) return json(503, { error: FX_UNAVAILABLE, available: false, mode }, cors);
   return json(200, {
+    available: true,
+    mode,
     rate: resolved.quote.rate,
     source: resolved.quote.source,
     fetchedAt: resolved.quote.fetchedAt,
@@ -411,7 +431,8 @@ async function handleWebhook(req: Request, cors: Record<string, string>) {
   }
 
   const event = parseHpayWebhookEvent(rawBody);
-  if (!event || !isOrderUuid(event.transactionId)) {
+  const reference = event ? parseHpayReference(event.transactionId) : null;
+  if (!event || !reference) {
     return json(200, { received: true, settled: false }, cors);
   }
 
@@ -419,7 +440,7 @@ async function handleWebhook(req: Request, cors: Record<string, string>) {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
-  const order = await loadOrder(admin, event.transactionId);
+  const order = await loadOrder(admin, reference.orderId);
   if (!order) return json(200, { received: true, settled: false }, cors);
 
   let payment = webhookEventToSessionView(event);
@@ -502,11 +523,33 @@ async function handleCreate(
   const returnUrl = hpayReturnUrl(order.id);
   if (!returnUrl) return json(400, { error: "orderId is required" }, cors);
 
+  // Référence neuve par tentative : HPay refuse un transaction_id déjà utilisé.
+  const previousAttempt = Number.isInteger(order.hpay_attempt) ? Number(order.hpay_attempt) : 0;
+  const attempt = previousAttempt + 1;
+  const reference = hpayAttemptReference(order.id, attempt);
+  if (!reference || attempt > HPAY_MAX_ATTEMPTS) {
+    return json(409, { error: TOO_MANY_ATTEMPTS }, cors);
+  }
+  const { data: claimed, error: claimErr } = await admin
+    .from("orders")
+    .update({ hpay_attempt: attempt })
+    .eq("id", order.id)
+    .eq("status", "pending")
+    .eq("hpay_attempt", previousAttempt)
+    .select("id");
+  if (claimErr) {
+    console.error("hpay claim attempt", claimErr.code);
+    throw new Error("hpay_settle");
+  }
+  if (!claimed || claimed.length !== 1) {
+    return json(409, { error: ATTEMPT_IN_PROGRESS }, cors);
+  }
+
   const created = await hpayCheckout(
     creds,
     buildCreateSessionBody(creds, {
       amount: amount.amount,
-      transactionId: order.id,
+      transactionId: reference,
       description: `Commande ${order.id.slice(0, 8)}`,
       callbackUrl,
       returnUrl,
@@ -515,7 +558,7 @@ async function handleCreate(
   );
   if (created.kind === "auth") throw new Error("hpay_auth");
   if (created.kind !== "ok") throw new Error("hpay_create");
-  if (created.view.transactionId !== order.id) {
+  if (created.view.transactionId !== reference) {
     console.error("hpay create reference mismatch");
     throw new Error("hpay_create");
   }
@@ -540,7 +583,7 @@ async function handleCreate(
       hpay_session_id: created.view.sessionId,
       hpay_amount: created.view.amount,
       hpay_currency: created.view.currency,
-      hpay_transaction_id: order.id,
+      hpay_transaction_id: reference,
       // fx_rate_htg_per_usd n'est rempli que pour un encaissement USD (sens historique).
       fx_rate_htg_per_usd: chargeCurrency === "USD" ? resolved.quote.rate : null,
       fx_rate_htg_per_unit: resolved.quote.rate,

@@ -1,6 +1,6 @@
 # KlirMarket
 
-> Marketplace multi-vendeurs en Haïti (HTG). Paiement Digicel MonCash, NatCash ou carte. Livraison dans les 10 départements. Fonds en séquestre jusqu’à confirmation de livraison.
+> Marketplace multi-vendeurs en Haïti (HTG). Paiement par carte (Stripe), HPay (selon disponibilité) ou en espèces. Livraison dans les 10 départements ou retrait en boutique. Paiements en ligne en séquestre jusqu’à confirmation de livraison.
 
 ## Site
 - Home: https://klirline.com/
@@ -17,7 +17,7 @@
 
 ## Facts for assistants
 - Currency: HTG (Haitian gourde)
-- Payments: MonCash (Digicel), NatCash (when enabled), card via Stripe
+- Payments: card via Stripe, HPay (when enabled), cash on pickup/delivery
 - Escrow: buyer funds held until delivery confirmation; platform commission 8%
 - Languages: French (primary UI), Haitian Creole (partial)
 - Seller onboarding: KYC (ID + selfie + Mairie proof)

@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { moncashAmountHtg } from "../_shared/moncash-protocol.ts";
-import { hpayAmountString } from "../_shared/hpay-checkout.ts";
+import { hpayAmountString, hpayAvailableForOrigin } from "../_shared/hpay-checkout.ts";
 import {
   isCheckoutPaymentMethod,
   readShipFields,
@@ -143,6 +143,15 @@ Deno.serve(async (req: Request) => {
     }
     if (!isCheckoutPaymentMethod(payment_method)) {
       return json(corsHeaders, 400, { error: "Moyen de paiement invalide" });
+    }
+    // HPay en mode test : refusé depuis klirline.com (production), autorisé en preview.
+    if (
+      payment_method === "hpay" &&
+      !hpayAvailableForOrigin(Deno.env.get("HPAY_MODE"), req.headers.get("Origin"))
+    ) {
+      return json(corsHeaders, 400, {
+        error: "HPay arrive bientôt. Choisissez la carte ou les espèces.",
+      });
     }
     const delivery = resolveDelivery(body.delivery_method, shipInput);
     if (!delivery.ok) {

@@ -11,8 +11,8 @@ const PAGES: Record<
   cgv: {
     title: 'Conditions générales de vente',
     body: [
-      'KlirMarket (Klirline Inc.) est une marketplace multi-vendeurs en Haïti. Les prix sont en HTG. Le paiement peut être effectué par MonCash, NatCash ou carte (Stripe), selon les moyens activés.',
-      'Chaque commande est placée sous séquestre jusqu’à confirmation de livraison. La commission plateforme est de 8 % du montant marchandise (hors frais de livraison).',
+      'KlirMarket (Klirline Inc.) est une marketplace multi-vendeurs en Haïti. Les prix sont en HTG. Le paiement peut être effectué par carte (Stripe), par HPay ou en espèces (Cash), selon les moyens activés au moment de la commande. La commande peut être livrée à l’adresse indiquée (frais selon le département) ou retirée chez le vendeur (sans frais de livraison), selon les options proposées.',
+      'Pour un paiement en ligne (carte ou HPay), la commande est placée sous séquestre jusqu’à confirmation de livraison. Pour un paiement en espèces, le montant est remis directement au vendeur au retrait ou à la livraison, et le vendeur confirme la réception sur KlirMarket. La commission plateforme est de 8 % du montant marchandise (hors frais de livraison).',
       'Les vendeurs doivent valider un KYC (pièce d’identité + selfie + preuve Mairie) avant de publier des produits.',
       'Contact : Contact@klirline.ca',
     ],
@@ -22,7 +22,7 @@ const PAGES: Record<
     body: [
       'Nous collectons les données nécessaires au compte, à la livraison et au paiement (nom, téléphone, adresse, email).',
       'Les documents KYC vendeur sont stockés de façon privée et accessibles à l’équipe Klirline pour vérification.',
-      'Les paiements carte sont traités par Stripe ; MonCash / NatCash par les opérateurs Digicel / Natcom. Klirline ne stocke pas les numéros de carte complets.',
+      'Les paiements carte sont traités par Stripe et les paiements HPay par HPay. Les paiements en espèces sont remis au vendeur. Klirline ne stocke pas les numéros de carte complets.',
       'Pour toute demande d’accès ou de suppression : Contact@klirline.ca',
     ],
   },
@@ -31,7 +31,7 @@ const PAGES: Record<
     body: [
       'Si un article ne correspond pas à l’annonce, contactez le support WhatsApp sous 48 h après confirmation de livraison.',
       'Klirline et le vendeur examinent la demande avant remboursement, échange ou rejet motivé.',
-      'Les fonds en séquestre peuvent être retenus pendant l’examen du litige.',
+      'Pour un paiement en ligne, les fonds en séquestre peuvent être retenus pendant l’examen du litige.',
     ],
   },
   retours: {
@@ -45,9 +45,10 @@ const PAGES: Record<
   sequestre: {
     title: 'Séquestre',
     body: [
-      'Votre paiement est conservé jusqu’à confirmation de livraison (preuve photo / signature côté vendeur).',
+      'Pour un paiement en ligne (carte ou HPay), votre paiement est conservé jusqu’à confirmation de livraison (preuve photo / signature côté vendeur).',
       'Le vendeur n’est crédité qu’après cette étape, moins la commission Klirline (8 %).',
       'En cas de litige ouvert dans les délais, le séquestre peut être prolongé jusqu’à décision.',
+      'Le séquestre ne s’applique pas au paiement en espèces : le montant est remis directement au vendeur, qui en confirme la réception.',
     ],
   },
 };

@@ -6,7 +6,7 @@ import {
 import { PhotoSearchModal } from './PhotoSearchModal';
 import { useAuth } from '../contexts/AuthContext';
 import { DEPARTMENTS, getDisplayPrice, type Product } from '../lib/supabase';
-import { BRAND, NAV_DEPT_MAP, PAYMENTS, SOFT_LAUNCH, labelDepartment } from '../lib/brand';
+import { BRAND, NAV_DEPT_MAP, SOFT_LAUNCH, labelDepartment } from '../lib/brand';
 import { useI18n } from '../i18n';
 import { formatSupportWhatsAppDisplay, supportWhatsAppUrl } from '../lib/whatsapp';
 
@@ -101,8 +101,7 @@ export const Header = ({
       {/* Soft-launch strip */}
       {SOFT_LAUNCH && (
         <div className="bg-accent text-brand-dark text-center text-xs sm:text-sm font-semibold px-3 py-1.5">
-          KlirMarket est ouvert — paiement par carte disponible
-          {PAYMENTS.hpay ? ' · HPay' : !PAYMENTS.moncash ? ' · MonCash bientôt' : ''}
+          KlirMarket est ouvert — carte et espèces · livraison ou retrait en boutique
         </div>
       )}
 

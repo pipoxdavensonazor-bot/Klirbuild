@@ -36,3 +36,16 @@ Séquestre : pour Cash, Klirline ne détient pas les fonds. Le vendeur garde les
 ## Migration
 
 `supabase/migrations/20261129060000_checkout_cash_pickup.sql` (additive, idempotente).
+
+## Mise en ligne (29 nov. 2026)
+
+- **Adresse de retrait** : table `seller_pickup_points` (migration `20261129070000`), éditée dans
+  l'espace vendeur (onglet Livraisons → « Adresse de retrait ») via la RPC `seller_set_pickup_point`
+  (vendeurs approuvés seulement). `get_pickup_shops` n'expose plus `business_address` (KYC) :
+  adresse de retrait si renseignée, sinon ville/département + « le vendeur vous contactera ».
+- **HPay « Bientôt »** : `GET /hpay-payment/rate` renvoie `available` / `mode`. Si `HPAY_MODE != live`
+  et que l'origine est klirline.com, www.klirline.com ou store.klirline.com, `available=false` :
+  le bouton HPay est désactivé (« Bientôt ») et Stripe est le défaut. La preview garde HPay.
+  Passer `HPAY_MODE=live` suffit à réactiver HPay en production, sans rebuild.
+- **Refus serveur** : `checkout-create` et `hpay-payment/create` refusent HPay depuis une origine de
+  production tant que `HPAY_MODE != live`.

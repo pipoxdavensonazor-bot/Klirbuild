@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   X, ShoppingBag, CheckCircle, AlertCircle, ExternalLink, Smartphone,
   ArrowRight, MapPin, CreditCard, Banknote, Store, Truck,
@@ -45,7 +45,9 @@ type DeliveryMethod = 'shipping' | 'pickup';
 type PickupShop = {
   seller_id: string;
   business_name: string | null;
-  business_address: string | null;
+  /** Adresse de retrait saisie par le vendeur (jamais l'adresse KYC). */
+  pickup_address: string | null;
+  pickup_instructions: string | null;
   city: string | null;
   department: string | null;
 };
@@ -139,7 +141,13 @@ export const CheckoutModal = ({
   const [orderId, setOrderId] = useState('');
   const [ship, setShip] = useState<ShipForm>(EMPTY_SHIP);
   const [waSellerUrl, setWaSellerUrl] = useState<string | null>(null);
-  const [payMethod, setPayMethod] = useState<PayMethod>(PAYMENTS.hpay ? 'hpay' : 'stripe');
+  const [payMethod, setPayMethod] = useState<PayMethod>('stripe');
+  /** L'acheteur a choisi lui-même : on ne bascule plus automatiquement vers HPay. */
+  const payPickedRef = useRef(false);
+  const pickPayMethod = (m: PayMethod) => {
+    payPickedRef.current = true;
+    setPayMethod(m);
+  };
   const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
   const [pickupShops, setPickupShops] = useState<PickupShop[] | null>(null);
   const [cashOrder, setCashOrder] = useState<{ total: number; delivery: DeliveryMethod } | null>(null);
@@ -150,7 +158,9 @@ export const CheckoutModal = ({
   const [hpayRate, setHpayRate] = useState<number | null>(null);
   /** Devise renvoyée par /hpay-payment/rate (HPAY_CURRENCY côté serveur), jamais codée en dur. */
   const [hpayCurrency, setHpayCurrency] = useState<string | null>(null);
-  const [hpayRateStatus, setHpayRateStatus] = useState<'idle' | 'loading' | 'ok' | 'unavailable'>('idle');
+  const [hpayRateStatus, setHpayRateStatus] = useState<'idle' | 'loading' | 'ok' | 'unavailable' | 'soon'>('idle');
+  /** HPay sélectionnable : drapeau serveur /hpay-payment/rate (available) + taux valide. */
+  const hpaySelectable = PAYMENTS.hpay && hpayRateStatus === 'ok';
 
   const sellerCount = new Set(
     cartItems.map(i => i.product.seller_id).filter((id): id is string => Boolean(id)),
@@ -181,8 +191,17 @@ export const CheckoutModal = ({
 
   useEffect(() => {
     if (!pickupAllowed && delivery === 'pickup') setDelivery('shipping');
-    if (!cashAllowed && payMethod === 'cash') setPayMethod(PAYMENTS.hpay ? 'hpay' : 'stripe');
-  }, [pickupAllowed, cashAllowed, delivery, payMethod]);
+    if (!cashAllowed && payMethod === 'cash') setPayMethod(hpaySelectable ? 'hpay' : 'stripe');
+  }, [pickupAllowed, cashAllowed, delivery, payMethod, hpaySelectable]);
+
+  // Stripe par défaut ; HPay seulement si le serveur le déclare disponible (preview / live).
+  useEffect(() => {
+    if (step !== 'summary') return;
+    if (hpaySelectable && !payPickedRef.current && payMethod === 'stripe') setPayMethod('hpay');
+    if (!hpaySelectable && payMethod === 'hpay' && hpayRateStatus !== 'loading' && hpayRateStatus !== 'idle') {
+      setPayMethod('stripe');
+    }
+  }, [hpaySelectable, hpayRateStatus, payMethod, step]);
 
   useEffect(() => {
     if (!isOpen || !PAYMENTS.hpay) return;
@@ -198,7 +217,15 @@ export const CheckoutModal = ({
     })
       .then(async (res) => {
         if (!res.ok) throw new Error('rate');
-        const data = await res.json() as { rate?: unknown; currency?: unknown };
+        const data = await res.json() as { rate?: unknown; currency?: unknown; available?: unknown };
+        if (data?.available === false) {
+          if (!cancelled) {
+            setHpayRate(null);
+            setHpayCurrency(null);
+            setHpayRateStatus('soon');
+          }
+          return;
+        }
         const rate = Number(data?.rate);
         if (!Number.isFinite(rate) || rate <= 0) throw new Error('rate');
         const currency = typeof data?.currency === 'string' ? data.currency.trim().toUpperCase() : '';
@@ -468,6 +495,9 @@ export const CheckoutModal = ({
   const setShipField = (k: keyof ShipForm, v: string) => setShip(s => ({ ...s, [k]: v }));
 
   const validateShip = (): string => {
+    if (payMethod === 'hpay' && !hpaySelectable) {
+      return 'HPay arrive bientôt. Choisissez la carte ou les espèces.';
+    }
     if (!user) {
       const email = guestEmail.trim();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -796,9 +826,17 @@ export const CheckoutModal = ({
                       pickupShops.map(shop => (
                         <p key={shop.seller_id} className="text-xs text-slate-600 mt-0.5">
                           <span className="font-medium">{shop.business_name || 'Boutique'}</span>
-                          {[shop.business_address, shop.city, shop.department].filter(Boolean).length > 0
-                            ? ` · ${[shop.business_address, shop.city, shop.department].filter(Boolean).join(', ')}`
+                          {[shop.pickup_address, shop.city, shop.department].filter(Boolean).length > 0
+                            ? ` · ${[shop.pickup_address, shop.city, shop.department].filter(Boolean).join(', ')}`
                             : ''}
+                          {shop.pickup_instructions ? (
+                            <span className="block text-[11px] text-slate-500">{shop.pickup_instructions}</span>
+                          ) : null}
+                          {!shop.pickup_address ? (
+                            <span className="block text-[11px] text-slate-500">
+                              Le vendeur vous contactera pour convenir du lieu et de l’heure de retrait.
+                            </span>
+                          ) : null}
                         </p>
                       ))
                     ) : (
@@ -901,33 +939,47 @@ export const CheckoutModal = ({
                 {PAYMENTS.hpay && (
                 <button
                   type="button"
-                  onClick={() => setPayMethod('hpay')}
+                  onClick={() => hpaySelectable && pickPayMethod('hpay')}
+                  disabled={!hpaySelectable}
+                  aria-disabled={!hpaySelectable}
+                  data-testid="pay-hpay"
                   className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
-                    payMethod === 'hpay'
-                      ? 'border-orange-600 bg-orange-50'
-                      : 'border-gray-200 hover:border-gray-300'
+                    !hpaySelectable
+                      ? 'border-gray-200 bg-gray-50 opacity-70 cursor-not-allowed'
+                      : payMethod === 'hpay'
+                        ? 'border-orange-600 bg-orange-50'
+                        : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
-                  <div className="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center flex-shrink-0">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${hpaySelectable ? 'bg-orange-600' : 'bg-gray-400'}`}>
                     <CreditCard className="w-5 h-5 text-white" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-slate-800">HPay</p>
+                    <p className="font-bold text-slate-800 flex items-center gap-2">
+                      HPay
+                      {hpayRateStatus === 'soon' && (
+                        <span className="text-[10px] font-semibold uppercase tracking-wide bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">
+                          Bientôt
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-gray-500">
-                      {hpayChargeDisplay.ok
-                        ? `Carte HPay · ≈ ${hpayChargeDisplay.amount} ${hpayCurrency}`
-                        : hpayRateStatus === 'unavailable'
-                          ? 'Carte HPay · taux de change indisponible pour le moment'
-                          : 'Carte HPay · paiement sécurisé'}
+                      {hpayRateStatus === 'soon'
+                        ? 'Bientôt disponible sur KlirMarket'
+                        : hpayChargeDisplay.ok
+                          ? `Carte HPay · ≈ ${hpayChargeDisplay.amount} ${hpayCurrency}`
+                          : hpayRateStatus === 'unavailable'
+                            ? 'Carte HPay · indisponible pour le moment'
+                            : 'Carte HPay · vérification…'}
                     </p>
                   </div>
-                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'hpay' ? 'border-orange-600 bg-orange-600' : 'border-gray-300'}`} />
+                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'hpay' && hpaySelectable ? 'border-orange-600 bg-orange-600' : 'border-gray-300'}`} />
                 </button>
                 )}
 
                 <button
                   type="button"
-                  onClick={() => setPayMethod('stripe')}
+                  onClick={() => pickPayMethod('stripe')}
                   className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
                     payMethod === 'stripe'
                       ? 'border-brand bg-brand-50'
@@ -962,7 +1014,7 @@ export const CheckoutModal = ({
                 <button
                   type="button"
                   disabled={!cashAllowed}
-                  onClick={() => cashAllowed && setPayMethod('cash')}
+                  onClick={() => cashAllowed && pickPayMethod('cash')}
                   className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
                     !cashAllowed
                       ? 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'

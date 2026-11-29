@@ -23,9 +23,9 @@ export const SITE = {
   ],
 } as const;
 
-const HOME_TITLE = 'KlirMarket — Marketplace Haïti | MonCash, NatCash, carte';
+const HOME_TITLE = 'KlirMarket — Marketplace Haïti | Carte, HPay, espèces';
 const HOME_DESC =
-  'Marketplace multi-vendeurs en Haïti : achetez local en HTG, payez avec HPay, carte (Stripe) ou en espèces. Livraison dans les 10 départements, fonds en séquestre jusqu’à livraison.';
+  'Marketplace multi-vendeurs en Haïti : achetez local en HTG, payez par carte (Stripe), HPay ou en espèces. Livraison dans les 10 départements ou retrait en boutique.';
 
 function ensureMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.querySelector(`meta[${attr}="${key}"]`);
@@ -107,7 +107,7 @@ export function siteGraphJsonLd() {
         description: HOME_DESC,
         parentOrganization: { '@id': `${SITE.url}/#organization` },
         currenciesAccepted: 'HTG',
-        paymentAccepted: 'MonCash, NatCash, Credit Card, Debit Card',
+        paymentAccepted: 'Credit Card, Debit Card, HPay, Cash',
         areaServed: {
           '@type': 'Country',
           name: 'Haiti',
@@ -145,7 +145,7 @@ export function siteGraphJsonLd() {
             name: 'Comment payer sur KlirMarket en Haïti ?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Vous pouvez payer en gourdes (HTG) via Digicel MonCash, NatCash (selon disponibilité) ou par carte bancaire via Stripe. Le guest checkout permet de commander avec un email sans créer de compte.',
+              text: 'Vous pouvez payer par carte bancaire via Stripe, par HPay (selon disponibilité) ou en espèces au retrait ou à la livraison. Le guest checkout permet de commander avec un email sans créer de compte.',
             },
           },
           {
@@ -153,7 +153,7 @@ export function siteGraphJsonLd() {
             name: 'Qu’est-ce que le séquestre KlirMarket ?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Le paiement est conservé jusqu’à confirmation de livraison. Le vendeur est crédité après livraison, moins la commission plateforme de 8 %.',
+              text: 'Pour un paiement en ligne, le paiement est conservé jusqu’à confirmation de livraison. Le vendeur est crédité après livraison, moins la commission plateforme de 8 %. Le paiement en espèces est remis directement au vendeur.',
             },
           },
           {
@@ -185,7 +185,7 @@ export function applyHomeSeo() {
   ensureMeta(
     'name',
     'keywords',
-    'marketplace Haïti, MonCash, NatCash, achat en ligne Haïti, vendeurs locaux, Port-au-Prince, HTG, KlirMarket, Digicel',
+    'marketplace Haïti, paiement carte Haïti, achat en ligne Haïti, vendeurs locaux, Port-au-Prince, HTG, KlirMarket',
   );
   ensureMeta('name', 'geo.region', 'HT');
   ensureMeta('name', 'geo.placename', `${SITE.city}, ${SITE.placeName}`);
@@ -235,7 +235,7 @@ export function applyProductSeo(p: ProductSeoInput) {
   const deptHint = p.seller_department || p.department;
   const desc = (
     deptHint
-      ? `${rawDesc} — vendeur ${SITE.placeName}${p.seller_department ? ` (${p.seller_department})` : ''}. Prix HTG, paiement MonCash.`
+      ? `${rawDesc} — vendeur ${SITE.placeName}${p.seller_department ? ` (${p.seller_department})` : ''}. Prix HTG, paiement carte ou espèces.`
       : `${rawDesc} — disponible sur ${SITE.name}, marketplace Haïti. Prix HTG.`
   ).slice(0, 160);
 

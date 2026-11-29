@@ -82,3 +82,11 @@ Si HPay renvoie une autre devise que `HPAY_CURRENCY`, la session n'est pas propo
 6. Tester avec une carte de test, sans paiement réel tant que `HPAY_MODE=test`
 
 Les versements vendeurs (`seller-payout`) restent sur l'API Digicel et ne sont pas modifiés ici.
+
+## Référence par tentative
+
+`transaction_id = <orderId>-<n>` (colonne `orders.hpay_attempt`, 1 ≤ n ≤ 999). HPay refuse un
+`transaction_id` déjà utilisé : chaque nouvelle session reçoit une référence neuve (incrément
+atomique avant l'appel HPay). Une session encore ouverte est réutilisée. Le règlement (`/verify`,
+callback) retrouve la commande depuis la référence (`<orderId>` historique accepté) et exige la
+référence de la tentative en cours (`orders.hpay_transaction_id`).

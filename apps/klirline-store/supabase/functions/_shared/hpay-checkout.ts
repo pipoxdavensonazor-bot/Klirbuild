@@ -46,6 +46,52 @@ export function hpayTransactionId(orderId: string): string | null {
   return isOrderUuid(orderId) && TRANSACTION_ID.test(orderId) ? orderId : null;
 }
 
+/** Nombre max de tentatives HPay par commande (référence `<orderId>-<n>`). */
+export const HPAY_MAX_ATTEMPTS = 999;
+const ATTEMPT_REFERENCE =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-([1-9][0-9]{0,2}))?$/i;
+
+/**
+ * Référence HPay propre à une tentative : `<orderId>-<n>` (n ≥ 1).
+ * HPay refuse un transaction_id déjà utilisé : chaque nouvelle session en reçoit un neuf.
+ */
+export function hpayAttemptReference(orderId: string, attempt: number): string | null {
+  if (!isOrderUuid(orderId)) return null;
+  if (!Number.isInteger(attempt) || attempt < 1 || attempt > HPAY_MAX_ATTEMPTS) return null;
+  const ref = `${orderId.toLowerCase()}-${attempt}`;
+  return TRANSACTION_ID.test(ref) ? ref : null;
+}
+
+/** Retrouve la commande depuis une référence HPay (`<orderId>` historique ou `<orderId>-<n>`). */
+export function parseHpayReference(
+  ref: unknown,
+): { orderId: string; attempt: number | null } | null {
+  if (typeof ref !== "string" || !TRANSACTION_ID.test(ref)) return null;
+  const m = ATTEMPT_REFERENCE.exec(ref);
+  if (!m) return null;
+  return { orderId: m[1].toLowerCase(), attempt: m[2] ? Number(m[2]) : null };
+}
+
+/** Origines publiques de production (klirline.com). */
+export const HPAY_PRODUCTION_ORIGINS = HPAY_EMBED_ORIGINS;
+
+export function isProductionOrigin(origin: string | null | undefined): boolean {
+  if (!origin) return false;
+  return (HPAY_PRODUCTION_ORIGINS as readonly string[]).includes(origin.replace(/\/+$/, ""));
+}
+
+/**
+ * HPay est proposé si HPAY_MODE=live, ou en mode test hors production (preview, localhost).
+ * En mode test, la production affiche « Bientôt » et le serveur refuse HPay.
+ */
+export function hpayAvailableForOrigin(
+  mode: string | null | undefined,
+  origin: string | null | undefined,
+): boolean {
+  if (hpayMode(mode) === "live") return true;
+  return !isProductionOrigin(origin);
+}
+
 /**
  * Montant HPay : chaîne à 2 décimales, point, sans arrondi silencieux
  * au-delà du centième.
@@ -238,7 +284,13 @@ export type HpayRejectReason =
   | "invalid_amount";
 
 export type HpaySettleDecision =
-  | { action: "settle"; sessionId: string; amount: string; currency: string }
+  | {
+    action: "settle";
+    sessionId: string;
+    amount: string;
+    currency: string;
+    transactionId: string;
+  }
   | { action: "already" }
   | { action: "reject"; reason: HpayRejectReason };
 
@@ -251,6 +303,8 @@ export type HpayOrderState = {
   hpaySessionId: string | null;
   hpayAmount: string | null;
   hpayCurrency: string | null;
+  /** Référence de la tentative en cours (`<orderId>-<n>`), null pour l'historique. */
+  hpayTransactionId?: string | null;
 };
 
 /**
@@ -302,7 +356,11 @@ export function decideHpaySettlement(
   if (!payment || !payment.success) {
     return { action: "reject", reason: "not_paid" };
   }
-  if (payment.transactionId !== order.id) {
+  const ref = parseHpayReference(payment.transactionId);
+  if (!ref || ref.orderId !== order.id.toLowerCase()) {
+    return { action: "reject", reason: "order_mismatch" };
+  }
+  if (order.hpayTransactionId && payment.transactionId !== order.hpayTransactionId) {
     return { action: "reject", reason: "order_mismatch" };
   }
   if (payment.amount !== expectedAmount.amount) {
@@ -330,6 +388,7 @@ export function decideHpaySettlement(
     sessionId: payment.sessionId,
     amount: payment.amount,
     currency: payment.currency,
+    transactionId: payment.transactionId,
   };
 }
 
