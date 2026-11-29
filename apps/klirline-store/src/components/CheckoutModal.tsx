@@ -11,6 +11,7 @@ import { PAYMENTS } from '../lib/brand';
 import { useI18n } from '../i18n';
 import { orderPaidWhatsAppUrl } from '../lib/whatsapp';
 import type { MoncashBrowserReturn } from '../lib/moncash-return';
+import type { HpayBrowserReturn } from '../lib/hpay-return';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -27,13 +28,16 @@ interface CheckoutModalProps {
   /** Browser return from MonCash. The query is not a receipt; verify calls the server. */
   moncashReturn?: MoncashBrowserReturn | null;
   onMoncashReturnHandled?: () => void;
-  /** Resume MonCash/NatCash after same-window redirect */
-  walletResume?: { orderId: string; method: 'moncash' | 'natcash' } | null;
+  /** Browser return from HPay. The query is not a receipt; verify calls the server. */
+  hpayReturn?: HpayBrowserReturn | null;
+  onHpayReturnHandled?: () => void;
+  /** Resume wallet payment after same-window redirect */
+  walletResume?: { orderId: string; method: 'hpay' | 'moncash' | 'natcash' } | null;
   onWalletResumeHandled?: () => void;
 }
 
 type Step = 'summary' | 'processing' | 'awaiting' | 'success' | 'error';
-type PayMethod = 'moncash' | 'stripe' | 'natcash';
+type PayMethod = 'hpay' | 'moncash' | 'stripe' | 'natcash';
 
 type ShipForm = {
   shipping_full_name: string;
@@ -51,6 +55,41 @@ const EMPTY_SHIP: ShipForm = {
   shipping_department: '',
 };
 
+
+type HpaySdk = {
+  monter: (target: string, opts: {
+    session: string;
+    onSucces?: (r: { transaction_id?: string; status?: string }) => void;
+    onAnnulation?: () => void;
+    onErreur?: (r: { message?: string }) => void;
+  }) => void;
+};
+
+/** Optional embed. Off by default (PAYMENTS.hpayEmbed). Never treats onSucces as paid. */
+async function mountHpayEmbed(sessionId: string): Promise<void> {
+  const holderId = 'hpay-paiement';
+  if (!document.getElementById(holderId)) {
+    const el = document.createElement('div');
+    el.id = holderId;
+    document.body.appendChild(el);
+  }
+  const existing = document.querySelector('script[data-hpay-sdk]');
+  if (!existing) {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://pay.hpay.cash/sdk/hpay.js';
+      script.async = true;
+      script.dataset.hpaySdk = '1';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('SDK HPay indisponible.'));
+      document.head.appendChild(script);
+    });
+  }
+  const sdk = (window as unknown as { HPay?: HpaySdk }).HPay;
+  if (!sdk?.monter) throw new Error('SDK HPay indisponible.');
+  sdk.monter('#hpay-paiement', { session: sessionId });
+}
+
 /** Display estimate — server uses STRIPE_HTG_PER_USD (default 132). */
 const HTG_PER_USD_HINT = 132;
 
@@ -66,6 +105,8 @@ export const CheckoutModal = ({
   onNatcashReturnHandled,
   moncashReturn = null,
   onMoncashReturnHandled,
+  hpayReturn = null,
+  onHpayReturnHandled,
   walletResume = null,
   onWalletResumeHandled,
 }: CheckoutModalProps) => {
@@ -77,11 +118,12 @@ export const CheckoutModal = ({
   const [ship, setShip] = useState<ShipForm>(EMPTY_SHIP);
   const [waSellerUrl, setWaSellerUrl] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<PayMethod>(
-    PAYMENTS.moncash ? 'moncash' : 'stripe',
+    PAYMENTS.hpay ? 'hpay' : PAYMENTS.moncash ? 'moncash' : 'stripe',
   );
   const [guestEmail, setGuestEmail] = useState('');
   const [guestToken, setGuestToken] = useState<string | null>(null);
   const [moncashTransactionId, setMoncashTransactionId] = useState<string | null>(null);
+  const [hpaySessionId, setHpaySessionId] = useState<string | null>(null);
 
   const shippingFee = getShippingFee(ship.shipping_department);
   const grandTotal = cartTotal + shippingFee;
@@ -204,6 +246,57 @@ export const CheckoutModal = ({
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, natcashReturn, session]);
+
+  // HPay return URL. Success is shown only after /verify confirms via retrieve.
+  useEffect(() => {
+    if (!isOpen || !hpayReturn) return;
+    if (!hpayReturn.orderId && !hpayReturn.sessionId) return;
+    const token = hpayReturn.guestToken || guestToken || sessionStorage.getItem('klirline_guest_token');
+    let cancelled = false;
+    (async () => {
+      if (hpayReturn.orderId) setOrderId(hpayReturn.orderId);
+      if (hpayReturn.sessionId) setHpaySessionId(hpayReturn.sessionId);
+      setPayMethod('hpay');
+      setStep('processing');
+      try {
+        const res = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/hpay-payment/verify`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+              apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              orderId: hpayReturn.orderId,
+              sessionId: hpayReturn.sessionId,
+              guestToken: token,
+            }),
+          },
+        );
+        const data = await res.json().catch(() => ({} as { success?: boolean; error?: string; orderId?: string }));
+        if (cancelled) return;
+        if (res.ok && data.success) {
+          sessionStorage.removeItem('klirline_guest_token');
+          sessionStorage.removeItem('klirline_pending_wallet');
+          await afterPaidSuccess(data.orderId || hpayReturn.orderId || '');
+        } else {
+          setErrorMsg(data.error || 'Paiement HPay non confirmé.');
+          setStep('error');
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setErrorMsg(e instanceof Error ? e.message : 'Erreur vérification HPay');
+          setStep('error');
+        }
+      } finally {
+        onHpayReturnHandled?.();
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, hpayReturn, session]);
 
   // MonCash alert/return URL. Success is shown only after /verify confirms via Retrieve*.
   useEffect(() => {
@@ -403,9 +496,12 @@ export const CheckoutModal = ({
         return;
       }
 
-      const fn =
-        payMethod === 'natcash' ? 'natcash-payment/create' : 'moncash-payment/create';
-      const label = payMethod === 'natcash' ? 'NatCash' : 'MonCash';
+      const fn = payMethod === 'natcash'
+        ? 'natcash-payment/create'
+        : payMethod === 'hpay'
+          ? 'hpay-payment/create'
+          : 'moncash-payment/create';
+      const label = payMethod === 'natcash' ? 'NatCash' : payMethod === 'hpay' ? 'HPay' : 'MonCash';
 
       const res = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${fn}`,
@@ -421,9 +517,13 @@ export const CheckoutModal = ({
         throw new Error(payData.error || `Échec d’initialisation ${label}.`);
       }
 
-      if (payMethod === 'moncash' && payData.alreadySettled) {
+      if ((payMethod === 'moncash' || payMethod === 'hpay') && payData.alreadySettled) {
         await confirmPayment(newOrderId);
         return;
+      }
+
+      if (payMethod === 'hpay' && typeof payData.sessionId === 'string') {
+        setHpaySessionId(payData.sessionId);
       }
 
       const { paymentUrl } = payData;
@@ -435,6 +535,15 @@ export const CheckoutModal = ({
         'klirline_pending_wallet',
         JSON.stringify({ orderId: newOrderId, method: payMethod }),
       );
+      if (payMethod === 'hpay' && PAYMENTS.hpayEmbed && typeof payData.sessionId === 'string') {
+        setStep('awaiting');
+        try {
+          await mountHpayEmbed(payData.sessionId as string);
+          return;
+        } catch {
+          // Fall back to the hosted payment page.
+        }
+      }
       window.location.href = paymentUrl as string;
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Erreur inattendue.');
@@ -445,9 +554,12 @@ export const CheckoutModal = ({
   const confirmPayment = async (explicitOrderId?: string) => {
     setStep('processing');
     try {
-      const fn =
-        payMethod === 'natcash' ? 'natcash-payment/verify' : 'moncash-payment/verify';
-      const label = payMethod === 'natcash' ? 'NatCash' : 'MonCash';
+      const fn = payMethod === 'natcash'
+        ? 'natcash-payment/verify'
+        : payMethod === 'hpay'
+          ? 'hpay-payment/verify'
+          : 'moncash-payment/verify';
+      const label = payMethod === 'natcash' ? 'NatCash' : payMethod === 'hpay' ? 'HPay' : 'MonCash';
       const token = guestToken || sessionStorage.getItem('klirline_guest_token');
       const id = explicitOrderId || orderId;
 
@@ -460,6 +572,7 @@ export const CheckoutModal = ({
             orderId: id,
             guestToken: token,
             transactionId: payMethod === 'moncash' ? moncashTransactionId : undefined,
+            sessionId: payMethod === 'hpay' ? hpaySessionId : undefined,
           }),
         },
       );
@@ -482,8 +595,8 @@ export const CheckoutModal = ({
     }
   };
 
-  const walletLabel = payMethod === 'natcash' ? 'NatCash' : 'MonCash';
-  const isWallet = payMethod === 'moncash' || payMethod === 'natcash';
+  const walletLabel = payMethod === 'natcash' ? 'NatCash' : payMethod === 'hpay' ? 'HPay' : 'MonCash';
+  const isWallet = payMethod === 'hpay' || payMethod === 'moncash' || payMethod === 'natcash';
 
   return (
     <>
@@ -604,6 +717,28 @@ export const CheckoutModal = ({
 
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Mode de paiement</p>
               <div className="space-y-2 mb-5">
+                {PAYMENTS.hpay && (
+                <button
+                  type="button"
+                  onClick={() => setPayMethod('hpay')}
+                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
+                    payMethod === 'hpay'
+                      ? 'border-orange-600 bg-orange-50'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center flex-shrink-0">
+                    <CreditCard className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-slate-800">HPay</p>
+                    <p className="text-xs text-gray-500">Carte HPay · paiement sécurisé</p>
+                  </div>
+                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'hpay' ? 'border-orange-600 bg-orange-600' : 'border-gray-300'}`} />
+                </button>
+                )}
+
+                {PAYMENTS.moncash && (
                 <button
                   type="button"
                   disabled={!PAYMENTS.moncash}
@@ -632,6 +767,7 @@ export const CheckoutModal = ({
                   </div>
                   <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'moncash' && PAYMENTS.moncash ? 'border-haiti-red bg-haiti-red' : 'border-gray-300'}`} />
                 </button>
+                )}
 
                 <button
                   type="button"
@@ -691,10 +827,12 @@ export const CheckoutModal = ({
                     ? 'bg-brand hover:bg-brand-mid'
                     : payMethod === 'natcash'
                       ? 'bg-amber-500 hover:bg-amber-600'
-                      : 'bg-red-600 hover:bg-red-700'
+                      : payMethod === 'hpay'
+                        ? 'bg-orange-600 hover:bg-orange-700'
+                        : 'bg-red-600 hover:bg-red-700'
                 }`}
               >
-                {payMethod === 'stripe' ? <CreditCard className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
+                {payMethod === 'stripe' || payMethod === 'hpay' ? <CreditCard className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
                 {payMethod === 'stripe'
                   ? `Payer par carte · ~$${usdEstimate}`
                   : `Payer ${formatHtg(grandTotal)}`}
@@ -713,9 +851,9 @@ export const CheckoutModal = ({
           {step === 'awaiting' && (
             <div className="p-6 text-center">
               <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${
-                payMethod === 'natcash' ? 'bg-amber-100' : 'bg-red-100'
+                payMethod === 'natcash' ? 'bg-amber-100' : payMethod === 'hpay' ? 'bg-orange-100' : 'bg-red-100'
               }`}>
-                <ExternalLink className={`w-8 h-8 ${payMethod === 'natcash' ? 'text-amber-600' : 'text-red-600'}`} />
+                <ExternalLink className={`w-8 h-8 ${payMethod === 'natcash' ? 'text-amber-600' : payMethod === 'hpay' ? 'text-orange-600' : 'text-red-600'}`} />
               </div>
               <h3 className="text-lg font-bold text-slate-800 mb-2">Terminez sur {walletLabel}</h3>
               <p className="text-sm text-gray-600 mb-6">

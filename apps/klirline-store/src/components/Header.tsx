@@ -101,7 +101,7 @@ export const Header = ({
       {SOFT_LAUNCH && (
         <div className="bg-accent text-brand-dark text-center text-xs sm:text-sm font-semibold px-3 py-1.5">
           KlirMarket est ouvert — paiement par carte disponible
-          {!PAYMENTS.moncash && ' · MonCash bientôt'}
+          {PAYMENTS.hpay ? ' · HPay' : !PAYMENTS.moncash ? ' · MonCash bientôt' : ''}
         </div>
       )}
 
