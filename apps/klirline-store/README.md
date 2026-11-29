@@ -172,7 +172,7 @@ npx supabase functions deploy moncash-payment --project-ref whybbqeeqpkbkatnkjjc
 Documentation : [`docs/hpay/HPAY.md`](./docs/hpay/HPAY.md).  
 Référence officielle : https://developers.hpay.cash/passerelle.php?lang=fr
 
-Le client paie sur `https://pay.hpay.cash/`. Une commande n'est `completed` qu'après un `retrieve` ou un webhook signé (`status=paid`, même `transaction_id`, montant et devise). `return_url` et `onSucces` ne suffisent pas.
+Le catalogue reste en HTG. À la création de session, le total est converti en USD (arrondi au cent supérieur) avec un taux HTG/USD du jour (BRH en priorité, puis open.er-api.com, puis Frankfurter), mis en cache ~1 h. Une commande n'est `completed` qu'après un `retrieve` ou un webhook signé (`status=paid`, même `transaction_id`, montant et devise enregistrés en USD sur la commande). Si HPay renvoie une autre devise que `HPAY_CURRENCY` (défaut USD), le règlement est refusé. `return_url` et `onSucces` ne suffisent pas.
 
 Secrets Edge (noms seulement, valeurs dans Supabase, jamais `VITE_*`) :
 
@@ -181,6 +181,8 @@ Secrets Edge (noms seulement, valeurs dans Supabase, jamais `VITE_*`) :
 - `HPAY_SECRET_KEY` (secret, sert aussi à vérifier `X-HPay-Signature`)
 - `HPAY_MERCHANT_ID` (identifiant du point de vente, envoyé comme `marchant_id`)
 - `HPAY_MODE` = `test` par défaut, `live` seulement après accord
+- `HPAY_CURRENCY` = `USD` par défaut (devise d'encaissement attendue)
+- `HPAY_FX_MIN_HTG_PER_USD` / `HPAY_FX_MAX_HTG_PER_USD` : bornes plausibles (défaut 80–200), pas un taux
 
 Webhook : `https://whybbqeeqpkbkatnkjjc.supabase.co/functions/v1/hpay-payment/webhook`  
 Retour : `https://klirline.com/?checkout=hpay_return&order_id=<uuid>`  
@@ -193,7 +195,7 @@ npx supabase functions deploy checkout-create --project-ref whybbqeeqpkbkatnkjjc
 npx supabase functions deploy hpay-payment --project-ref whybbqeeqpkbkatnkjjc --no-verify-jwt
 ```
 
-Avant ce deploy : appliquer `supabase/migrations/20261129020000_hpay_checkout.sql`. Ne pas poser `HPAY_MODE=live` sans clés live ni validation de la signature. Cette préparation ne déploie pas.
+Avant ce deploy : appliquer `supabase/migrations/20261129020000_hpay_checkout.sql` et `20261129030000_hpay_fx.sql`. Ne pas poser `HPAY_MODE=live` sans clés live ni validation de la signature. Cette préparation ne déploie pas.
 
 Front : HPay activé par défaut. `VITE_ENABLE_HPAY=false` le masque (drapeau, pas un secret). MonCash est masqué sauf `VITE_ENABLE_MONCASH=true`.
 
