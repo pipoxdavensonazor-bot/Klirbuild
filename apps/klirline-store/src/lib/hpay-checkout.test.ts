@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   HPAY_CHECKOUT_URL,
-  HPAY_DEFAULT_CURRENCY,
   HPAY_EMBED_ORIGINS,
   HPAY_TIMESTAMP_WINDOW_SECONDS,
   amountsEqual,
@@ -40,8 +39,8 @@ function order(partial: Partial<HpayOrderState> = {}): HpayOrderState {
     paymentMethod: "hpay",
     paymentCurrency: "HTG",
     hpaySessionId: SESSION,
-    hpayAmount: "2500.00",
-    hpayCurrency: "HTG",
+    hpayAmount: "19.08",
+    hpayCurrency: "USD",
     ...partial,
   };
 }
@@ -51,8 +50,8 @@ const paidView = {
   errorCode: 0,
   sessionId: SESSION,
   url: `https://pay.hpay.cash/?s=${SESSION}`,
-  amount: "2500.00",
-  currency: "HTG",
+  amount: "19.08",
+  currency: "USD",
   transactionId: ORDER,
   status: "paid",
   message: "ok",
@@ -143,17 +142,17 @@ describe("hpay session parsing and settlement", () => {
       success: true,
       sessionId: SESSION,
       amount: "2500.00",
-      currency: HPAY_DEFAULT_CURRENCY,
+      currency: "HTG",
       transactionId: ORDER,
     });
   });
 
   it("settles only when status is paid and identifiers match", () => {
-    expect(decideHpaySettlement(order(), paidView)).toEqual({
+    expect(decideHpaySettlement(order(), paidView, "USD")).toEqual({
       action: "settle",
       sessionId: SESSION,
-      amount: "2500.00",
-      currency: "HTG",
+      amount: "19.08",
+      currency: "USD",
     });
     expect(decideHpaySettlement(order(), { ...paidView, status: "open" })).toEqual({
       action: "reject",
@@ -167,15 +166,39 @@ describe("hpay session parsing and settlement", () => {
       action: "reject",
       reason: "amount_mismatch",
     });
-    expect(decideHpaySettlement(order(), { ...paidView, currency: "USD" })).toEqual({
+    expect(decideHpaySettlement(order(), { ...paidView, currency: "CAD" }, "USD")).toEqual({
       action: "reject",
       reason: "currency",
+    });
+    expect(
+      decideHpaySettlement(
+        order({ hpayAmount: "2500.00", hpayCurrency: "CAD" }),
+        { ...paidView, amount: "2500.00", currency: "CAD" },
+        "USD",
+      ),
+    ).toEqual({ action: "reject", reason: "currency" });
+    expect(decideHpaySettlement(order({ hpayAmount: null }), paidView, "USD")).toEqual({
+      action: "reject",
+      reason: "invalid_amount",
     });
     expect(decideHpaySettlement(order(), { ...paidView, transactionId: "OTHER-REF" })).toEqual({
       action: "reject",
       reason: "order_mismatch",
     });
-    expect(expectedHpayAmount(order({ hpayAmount: "10.00" })).ok).toBe(false);
+    expect(expectedHpayAmount(order({ hpayAmount: null }))).toEqual({
+      ok: false,
+      reason: "invalid_amount",
+    });
+    expect(decideHpaySettlement(order({ hpayAmount: "10.00" }), paidView, "USD")).toEqual({
+      action: "reject",
+      reason: "amount_mismatch",
+    });
+    expect(decideHpaySettlement(order({ total: 2500, hpayAmount: "19.08" }), paidView, "USD")).toEqual({
+      action: "settle",
+      sessionId: SESSION,
+      amount: "19.08",
+      currency: "USD",
+    });
   });
 
   it("is idempotent once the order is already completed", () => {
@@ -221,8 +244,8 @@ describe("hpay webhook signature", () => {
     event: "payment.succeeded",
     session_id: SESSION,
     transaction_id: ORDER,
-    amount: "2500.00",
-    currency: "HTG",
+    amount: "19.08",
+    currency: "USD",
     status: "paid",
     mode: "test",
     paid_at: "2026-11-18 14:07:41",
@@ -244,13 +267,13 @@ describe("hpay webhook signature", () => {
       event: "payment.succeeded",
       status: "paid",
       transactionId: ORDER,
-      amount: "2500.00",
+      amount: "19.08",
     });
-    expect(decideHpaySettlement(order(), webhookEventToSessionView(event!))).toEqual({
+    expect(decideHpaySettlement(order(), webhookEventToSessionView(event!), "USD")).toEqual({
       action: "settle",
       sessionId: SESSION,
-      amount: "2500.00",
-      currency: "HTG",
+      amount: "19.08",
+      currency: "USD",
     });
   });
 
@@ -268,7 +291,7 @@ describe("hpay webhook signature", () => {
 
   it("rejects a tampered body", async () => {
     const signature = await hmacSha256Hex(SECRET, `${timestamp}.${body}`);
-    const tampered = body.replace("2500.00", "1.00");
+    const tampered = body.replace("19.08", "1.00");
     const check = await verifyHpayWebhookSignature({
       rawBody: tampered,
       signature,
