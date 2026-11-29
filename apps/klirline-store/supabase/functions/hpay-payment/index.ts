@@ -3,12 +3,9 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { sendOrderConfirmationEmail } from "../_shared/order-confirm-email.ts";
 import {
   HPAY_CHECKOUT_URL,
-  HPAY_DEFAULT_CURRENCY,
   buildCreateSessionBody,
   buildRetrieveSessionBody,
   decideHpaySettlement,
-  expectedHpayAmount,
-  expectedHpayCurrency,
   hpayCancelUrl,
   hpayMode,
   hpayPaymentUrl,
@@ -29,6 +26,14 @@ import {
   type HpayRejectReason,
   type HpaySessionView,
 } from "../_shared/hpay-checkout.ts";
+import {
+  convertHtgToUsd,
+  hpayChargeCurrency,
+  parseFxBounds,
+  resolveHtgPerUsdRate,
+  type FxCache,
+  type FxQuote,
+} from "../_shared/hpay-fx.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ??
   "https://klirline-store.pages.dev,https://store.klirline.com,https://klirline.com,https://www.klirline.com,http://localhost:5173,http://localhost:4173")
@@ -69,10 +74,13 @@ type OrderRow = {
   hpay_amount: string | null;
   hpay_currency: string | null;
   hpay_transaction_id: string | null;
+  fx_rate_htg_per_usd: number | string | null;
+  fx_source: string | null;
+  fx_fetched_at: string | null;
 };
 
 const ORDER_COLUMNS =
-  "id, user_id, total, status, guest_token, payment_method, payment_currency, hpay_session_id, hpay_amount, hpay_currency, hpay_transaction_id";
+  "id, user_id, total, status, guest_token, payment_method, payment_currency, hpay_session_id, hpay_amount, hpay_currency, hpay_transaction_id, fx_rate_htg_per_usd, fx_source, fx_fetched_at";
 
 function toState(order: OrderRow): HpayOrderState {
   return {
@@ -103,6 +111,62 @@ function credentials(): HpayCredentials {
     merchantId,
     mode: hpayMode(Deno.env.get("HPAY_MODE")),
   };
+}
+
+function configuredChargeCurrency(): string {
+  return hpayChargeCurrency(Deno.env.get("HPAY_CURRENCY"));
+}
+
+function logCurrencyMismatch(): void {
+  console.error("hpay_currency_mismatch");
+}
+
+let memoryQuote: { quote: FxQuote; storedAtMs: number } | null = null;
+
+function fxCache(admin: Admin): FxCache {
+  return {
+    async readLatest() {
+      const { data, error } = await admin
+        .from("hpay_fx_quotes")
+        .select("rate, source, fetched_at, published_at")
+        .order("fetched_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error || !data) return null;
+      const rate = Number(data.rate);
+      if (!Number.isFinite(rate) || rate <= 0) return null;
+      return {
+        rate,
+        source: String(data.source),
+        fetchedAt: String(data.fetched_at),
+        publishedAt: data.published_at ? String(data.published_at) : null,
+      };
+    },
+    async write(quote: FxQuote) {
+      const { error } = await admin.from("hpay_fx_quotes").insert({
+        rate: quote.rate,
+        source: quote.source,
+        fetched_at: quote.fetchedAt,
+        published_at: quote.publishedAt,
+      });
+      if (error) throw error;
+    },
+  };
+}
+
+async function resolveRate(admin: Admin, nowMs = Date.now()) {
+  const result = await resolveHtgPerUsdRate({
+    cache: fxCache(admin),
+    fetchImpl: fetch,
+    nowMs,
+    bounds: parseFxBounds(
+      Deno.env.get("HPAY_FX_MIN_HTG_PER_USD"),
+      Deno.env.get("HPAY_FX_MAX_HTG_PER_USD"),
+    ),
+    memory: memoryQuote,
+  });
+  if (result.ok) memoryQuote = { quote: result.quote, storedAtMs: nowMs };
+  return result;
 }
 
 async function hpayCheckout(
@@ -182,6 +246,9 @@ const USER_ERRORS: Record<HpayRejectReason, string> = {
   invalid_amount: "Montant HPay invalide.",
 };
 
+const FX_UNAVAILABLE = "Le taux HTG/USD n'est pas disponible. Réessayez plus tard.";
+const CURRENCY_UNAVAILABLE = "Paiement HPay indisponible dans la devise attendue.";
+
 async function runSideEffects(admin: Admin, orderId: string) {
   const { error: fulfillErr } = await admin.rpc("create_order_fulfillments", {
     p_order_id: orderId,
@@ -205,8 +272,11 @@ async function settle(
   order: OrderRow,
   payment: HpaySessionView | null,
 ): Promise<{ outcome: "settled" | "already" | "reject"; reason?: HpayRejectReason }> {
-  const decision = decideHpaySettlement(toState(order), payment);
-  if (decision.action === "reject") return { outcome: "reject", reason: decision.reason };
+  const decision = decideHpaySettlement(toState(order), payment, configuredChargeCurrency());
+  if (decision.action === "reject") {
+    if (decision.reason === "currency") logCurrencyMismatch();
+    return { outcome: "reject", reason: decision.reason };
+  }
   if (decision.action === "already") return { outcome: "already" };
 
   const { data: updated, error: upErr } = await admin
@@ -214,9 +284,6 @@ async function settle(
     .update({
       status: "completed",
       payment_method: "hpay",
-      payment_currency: decision.currency === HPAY_DEFAULT_CURRENCY
-        ? HPAY_DEFAULT_CURRENCY
-        : order.payment_currency,
       hpay_session_id: decision.sessionId,
       hpay_amount: decision.amount,
       hpay_currency: decision.currency,
@@ -275,9 +342,11 @@ Deno.serve(async (req: Request) => {
   const isWebhook = path === "/webhook" || path.endsWith("/webhook");
   const isCreate = path === "/create" || path.endsWith("/create");
   const isVerify = path === "/verify" || path.endsWith("/verify");
+  const isRate = path === "/rate" || path.endsWith("/rate");
 
   try {
     if (isWebhook) return await handleWebhook(req, cors);
+    if (isRate) return await handleRate(req, cors);
     if (req.method !== "POST" || (!isCreate && !isVerify)) {
       return json(404, { error: "Not found" }, cors);
     }
@@ -302,6 +371,22 @@ Deno.serve(async (req: Request) => {
     return json(unavailable ? 503 : 500, { error: "Paiement HPay indisponible." }, cors);
   }
 });
+
+async function handleRate(req: Request, cors: Record<string, string>) {
+  if (req.method !== "GET") return json(405, { error: "Method not allowed" }, cors);
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+  const resolved = await resolveRate(admin);
+  if (!resolved.ok) return json(503, { error: FX_UNAVAILABLE }, cors);
+  return json(200, {
+    rate: resolved.quote.rate,
+    source: resolved.quote.source,
+    fetchedAt: resolved.quote.fetchedAt,
+    currency: "USD",
+  }, cors);
+}
 
 async function handleWebhook(req: Request, cors: Record<string, string>) {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" }, cors);
@@ -377,18 +462,12 @@ async function handleCreate(
   if (order.status === "completed") return json(200, { alreadySettled: true, orderId: order.id }, cors);
   if (order.status !== "pending") return json(400, { error: "Order is not pending" }, cors);
 
-  const amount = expectedHpayAmount(toState(order));
-  if (!amount.ok) {
-    return json(400, {
-      error: amount.reason === "amount_mismatch"
-        ? USER_ERRORS.amount_mismatch
-        : USER_ERRORS.invalid_amount,
-    }, cors);
-  }
-  const currency = expectedHpayCurrency(toState(order));
-  if (currency !== HPAY_DEFAULT_CURRENCY) {
-    return json(400, { error: USER_ERRORS.currency }, cors);
-  }
+  const chargeCurrency = configuredChargeCurrency();
+  const resolved = await resolveRate(admin);
+  if (!resolved.ok) return json(503, { error: FX_UNAVAILABLE }, cors);
+  const usd = convertHtgToUsd(order.total, resolved.quote.rate);
+  if (!usd.ok) return json(400, { error: USER_ERRORS.invalid_amount }, cors);
+  const amount = usd;
 
   const creds = credentials();
   if (order.hpay_session_id) {
@@ -404,6 +483,10 @@ async function handleCreate(
       return json(200, { alreadySettled: true, orderId: order.id }, cors);
     }
     if (existing.kind === "ok" && isReusableSessionStatus(existing.view.status)) {
+      if (existing.view.currency !== chargeCurrency) {
+        logCurrencyMismatch();
+        return json(409, { error: CURRENCY_UNAVAILABLE }, cors);
+      }
       const paymentUrl = existing.view.url ?? paymentUrlFromSession(existing.view.sessionId);
       if (!paymentUrl) throw new Error("hpay_create");
       return json(200, { paymentUrl, sessionId: existing.view.sessionId, orderId: order.id }, cors);
@@ -431,8 +514,12 @@ async function handleCreate(
     console.error("hpay create reference mismatch");
     throw new Error("hpay_create");
   }
-  if (created.view.amount !== amount.amount || created.view.currency !== currency) {
-    console.error("hpay create amount or currency mismatch");
+  if (created.view.currency !== chargeCurrency) {
+    logCurrencyMismatch();
+    return json(409, { error: CURRENCY_UNAVAILABLE }, cors);
+  }
+  if (created.view.amount !== amount.amount) {
+    console.error("hpay create amount mismatch");
     throw new Error("hpay_create");
   }
   const paymentUrl = created.view.url ?? hpayPaymentUrl(paymentUrlFromSession(created.view.sessionId));
@@ -445,11 +532,13 @@ async function handleCreate(
     .from("orders")
     .update({
       payment_method: "hpay",
-      payment_currency: currency,
       hpay_session_id: created.view.sessionId,
       hpay_amount: created.view.amount,
       hpay_currency: created.view.currency,
       hpay_transaction_id: order.id,
+      fx_rate_htg_per_usd: resolved.quote.rate,
+      fx_source: resolved.quote.source,
+      fx_fetched_at: resolved.quote.fetchedAt,
     })
     .eq("id", order.id)
     .eq("status", "pending");
