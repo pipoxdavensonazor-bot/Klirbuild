@@ -8,7 +8,7 @@
  * en-têtes X-HPay-Timestamp et X-HPay-Signature, fenêtre 300 s.
  * Livrer seulement si status === "paid" et que transaction_id, amount et
  * currency correspondent aux valeurs HPay enregistrées sur la commande
- * (USD converti, pas le total HTG affiché). return_url / onSucces ne sont pas une preuve.
+ * (montant converti dans HPAY_CURRENCY, pas le total HTG affiché). return_url / onSucces ne sont pas une preuve.
  */
 import { HPAY_DEFAULT_CHARGE_CURRENCY, hpayChargeCurrency } from "./hpay-fx.ts";
 export const HPAY_CHECKOUT_URL = "https://api.hpay.cash/checkout/";
@@ -17,7 +17,7 @@ export const HPAY_RETURN_ORIGIN = "https://klirline.com";
 export const HPAY_WEBHOOK_PATH = "/functions/v1/hpay-payment/webhook";
 export const KLIRLINE_SUPABASE_URL = "https://whybbqeeqpkbkatnkjjc.supabase.co";
 export const HPAY_TIMESTAMP_WINDOW_SECONDS = 300;
-/** Devise d'encaissement HPay (défaut USD). Le total boutique reste en HTG. */
+/** Devise d'encaissement HPay (HPAY_CURRENCY : USD par défaut, ou CAD). Le total boutique reste en HTG. */
 export const HPAY_DEFAULT_CURRENCY = HPAY_DEFAULT_CHARGE_CURRENCY;
 export const HPAY_EMBED_ORIGINS = [
   "https://klirline.com",
@@ -254,7 +254,7 @@ export type HpayOrderState = {
 };
 
 /**
- * Le règlement compare au montant HPay enregistré (USD), jamais au total HTG.
+ * Le règlement compare au montant HPay enregistré (devise HPAY_CURRENCY), jamais au total HTG.
  * Sans montant stocké, on refuse : on ne reconvertit pas au moment du callback.
  */
 export function expectedHpayAmount(order: HpayOrderState):

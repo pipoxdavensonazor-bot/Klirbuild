@@ -27,10 +27,10 @@ import {
   type HpaySessionView,
 } from "../_shared/hpay-checkout.ts";
 import {
-  convertHtgToUsd,
+  convertHtgToCharge,
+  fxBoundsFromEnv,
   hpayChargeCurrency,
-  parseFxBounds,
-  resolveHtgPerUsdRate,
+  resolveHtgPerUnitRate,
   type FxCache,
   type FxQuote,
 } from "../_shared/hpay-fx.ts";
@@ -75,12 +75,14 @@ type OrderRow = {
   hpay_currency: string | null;
   hpay_transaction_id: string | null;
   fx_rate_htg_per_usd: number | string | null;
+  fx_rate_htg_per_unit: number | string | null;
+  fx_currency: string | null;
   fx_source: string | null;
   fx_fetched_at: string | null;
 };
 
 const ORDER_COLUMNS =
-  "id, user_id, total, status, guest_token, payment_method, payment_currency, hpay_session_id, hpay_amount, hpay_currency, hpay_transaction_id, fx_rate_htg_per_usd, fx_source, fx_fetched_at";
+  "id, user_id, total, status, guest_token, payment_method, payment_currency, hpay_session_id, hpay_amount, hpay_currency, hpay_transaction_id, fx_rate_htg_per_usd, fx_rate_htg_per_unit, fx_currency, fx_source, fx_fetched_at";
 
 function toState(order: OrderRow): HpayOrderState {
   return {
@@ -121,14 +123,16 @@ function logCurrencyMismatch(): void {
   console.error("hpay_currency_mismatch");
 }
 
-let memoryQuote: { quote: FxQuote; storedAtMs: number } | null = null;
+/** Cache mémoire par devise (USD / CAD). */
+const memoryQuotes = new Map<string, { quote: FxQuote; storedAtMs: number }>();
 
 function fxCache(admin: Admin): FxCache {
   return {
-    async readLatest() {
+    async readLatest(currency: string) {
       const { data, error } = await admin
         .from("hpay_fx_quotes")
-        .select("rate, source, fetched_at, published_at")
+        .select("rate, currency, source, fetched_at, published_at")
+        .eq("currency", currency)
         .order("fetched_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -137,6 +141,7 @@ function fxCache(admin: Admin): FxCache {
       if (!Number.isFinite(rate) || rate <= 0) return null;
       return {
         rate,
+        currency: String(data.currency),
         source: String(data.source),
         fetchedAt: String(data.fetched_at),
         publishedAt: data.published_at ? String(data.published_at) : null,
@@ -145,6 +150,7 @@ function fxCache(admin: Admin): FxCache {
     async write(quote: FxQuote) {
       const { error } = await admin.from("hpay_fx_quotes").insert({
         rate: quote.rate,
+        currency: quote.currency ?? "USD",
         source: quote.source,
         fetched_at: quote.fetchedAt,
         published_at: quote.publishedAt,
@@ -154,18 +160,16 @@ function fxCache(admin: Admin): FxCache {
   };
 }
 
-async function resolveRate(admin: Admin, nowMs = Date.now()) {
-  const result = await resolveHtgPerUsdRate({
+async function resolveRate(admin: Admin, currency: string, nowMs = Date.now()) {
+  const result = await resolveHtgPerUnitRate({
     cache: fxCache(admin),
     fetchImpl: fetch,
     nowMs,
-    bounds: parseFxBounds(
-      Deno.env.get("HPAY_FX_MIN_HTG_PER_USD"),
-      Deno.env.get("HPAY_FX_MAX_HTG_PER_USD"),
-    ),
-    memory: memoryQuote,
+    currency,
+    bounds: fxBoundsFromEnv((name) => Deno.env.get(name), currency),
+    memory: memoryQuotes.get(currency) ?? null,
   });
-  if (result.ok) memoryQuote = { quote: result.quote, storedAtMs: nowMs };
+  if (result.ok) memoryQuotes.set(currency, { quote: result.quote, storedAtMs: nowMs });
   return result;
 }
 
@@ -246,7 +250,7 @@ const USER_ERRORS: Record<HpayRejectReason, string> = {
   invalid_amount: "Montant HPay invalide.",
 };
 
-const FX_UNAVAILABLE = "Le taux HTG/USD n'est pas disponible. Réessayez plus tard.";
+const FX_UNAVAILABLE = "Le taux de change HTG n'est pas disponible. Réessayez plus tard.";
 const CURRENCY_UNAVAILABLE = "Paiement HPay indisponible dans la devise attendue.";
 
 async function runSideEffects(admin: Admin, orderId: string) {
@@ -378,13 +382,14 @@ async function handleRate(req: Request, cors: Record<string, string>) {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
-  const resolved = await resolveRate(admin);
+  const currency = configuredChargeCurrency();
+  const resolved = await resolveRate(admin, currency);
   if (!resolved.ok) return json(503, { error: FX_UNAVAILABLE }, cors);
   return json(200, {
     rate: resolved.quote.rate,
     source: resolved.quote.source,
     fetchedAt: resolved.quote.fetchedAt,
-    currency: "USD",
+    currency,
   }, cors);
 }
 
@@ -463,11 +468,11 @@ async function handleCreate(
   if (order.status !== "pending") return json(400, { error: "Order is not pending" }, cors);
 
   const chargeCurrency = configuredChargeCurrency();
-  const resolved = await resolveRate(admin);
+  const resolved = await resolveRate(admin, chargeCurrency);
   if (!resolved.ok) return json(503, { error: FX_UNAVAILABLE }, cors);
-  const usd = convertHtgToUsd(order.total, resolved.quote.rate);
-  if (!usd.ok) return json(400, { error: USER_ERRORS.invalid_amount }, cors);
-  const amount = usd;
+  const converted = convertHtgToCharge(order.total, resolved.quote.rate);
+  if (!converted.ok) return json(400, { error: USER_ERRORS.invalid_amount }, cors);
+  const amount = converted;
 
   const creds = credentials();
   if (order.hpay_session_id) {
@@ -536,7 +541,10 @@ async function handleCreate(
       hpay_amount: created.view.amount,
       hpay_currency: created.view.currency,
       hpay_transaction_id: order.id,
-      fx_rate_htg_per_usd: resolved.quote.rate,
+      // fx_rate_htg_per_usd n'est rempli que pour un encaissement USD (sens historique).
+      fx_rate_htg_per_usd: chargeCurrency === "USD" ? resolved.quote.rate : null,
+      fx_rate_htg_per_unit: resolved.quote.rate,
+      fx_currency: chargeCurrency,
       fx_source: resolved.quote.source,
       fx_fetched_at: resolved.quote.fetchedAt,
     })

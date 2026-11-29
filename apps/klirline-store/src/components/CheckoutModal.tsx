@@ -12,7 +12,7 @@ import { useI18n } from '../i18n';
 import { orderPaidWhatsAppUrl } from '../lib/whatsapp';
 import type { MoncashBrowserReturn } from '../lib/moncash-return';
 import type { HpayBrowserReturn } from '../lib/hpay-return';
-import { convertHtgToUsd } from '../../supabase/functions/_shared/hpay-fx.ts';
+import { convertHtgToCharge } from '../../supabase/functions/_shared/hpay-fx.ts';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -126,12 +126,16 @@ export const CheckoutModal = ({
   const [moncashTransactionId, setMoncashTransactionId] = useState<string | null>(null);
   const [hpaySessionId, setHpaySessionId] = useState<string | null>(null);
   const [hpayRate, setHpayRate] = useState<number | null>(null);
+  /** Devise renvoyée par /hpay-payment/rate (HPAY_CURRENCY côté serveur), jamais codée en dur. */
+  const [hpayCurrency, setHpayCurrency] = useState<string | null>(null);
   const [hpayRateStatus, setHpayRateStatus] = useState<'idle' | 'loading' | 'ok' | 'unavailable'>('idle');
 
   const shippingFee = getShippingFee(ship.shipping_department);
   const grandTotal = cartTotal + shippingFee;
   const usdEstimate = (grandTotal / HTG_PER_USD_HINT).toFixed(2);
-  const hpayUsdDisplay = hpayRate != null ? convertHtgToUsd(grandTotal, hpayRate) : { ok: false as const };
+  const hpayChargeDisplay = hpayRate != null && hpayCurrency
+    ? convertHtgToCharge(grandTotal, hpayRate)
+    : { ok: false as const };
 
   useEffect(() => {
     if (!isOpen || !PAYMENTS.hpay) return;
@@ -147,17 +151,21 @@ export const CheckoutModal = ({
     })
       .then(async (res) => {
         if (!res.ok) throw new Error('rate');
-        const data = await res.json() as { rate?: unknown };
+        const data = await res.json() as { rate?: unknown; currency?: unknown };
         const rate = Number(data?.rate);
         if (!Number.isFinite(rate) || rate <= 0) throw new Error('rate');
+        const currency = typeof data?.currency === 'string' ? data.currency.trim().toUpperCase() : '';
+        if (!/^[A-Z]{3}$/.test(currency)) throw new Error('rate');
         if (!cancelled) {
           setHpayRate(rate);
+          setHpayCurrency(currency);
           setHpayRateStatus('ok');
         }
       })
       .catch(() => {
         if (!cancelled) {
           setHpayRate(null);
+          setHpayCurrency(null);
           setHpayRateStatus('unavailable');
         }
       });
@@ -770,10 +778,10 @@ export const CheckoutModal = ({
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-slate-800">HPay</p>
                     <p className="text-xs text-gray-500">
-                      {hpayUsdDisplay.ok
-                        ? `Carte HPay · ≈ ${hpayUsdDisplay.amount} USD`
+                      {hpayChargeDisplay.ok
+                        ? `Carte HPay · ≈ ${hpayChargeDisplay.amount} ${hpayCurrency}`
                         : hpayRateStatus === 'unavailable'
-                          ? 'Carte HPay · taux USD indisponible pour le moment'
+                          ? 'Carte HPay · taux de change indisponible pour le moment'
                           : 'Carte HPay · paiement sécurisé'}
                     </p>
                   </div>
@@ -879,8 +887,8 @@ export const CheckoutModal = ({
                 {payMethod === 'stripe'
                   ? `Payer par carte · ~$${usdEstimate}`
                   : payMethod === 'hpay'
-                    ? (hpayUsdDisplay.ok
-                      ? `Payer ${formatHtg(grandTotal)} · ≈ ${hpayUsdDisplay.amount} USD`
+                    ? (hpayChargeDisplay.ok
+                      ? `Payer ${formatHtg(grandTotal)} · ≈ ${hpayChargeDisplay.amount} ${hpayCurrency}`
                       : `Payer ${formatHtg(grandTotal)}`)
                     : `Payer ${formatHtg(grandTotal)}`}
                 <ArrowRight className="w-4 h-4" />
