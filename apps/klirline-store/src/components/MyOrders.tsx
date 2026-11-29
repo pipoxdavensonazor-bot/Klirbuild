@@ -12,7 +12,7 @@ interface MyOrdersProps {
 }
 
 const STATUS_CONFIG: Record<string, { label: string; classes: string }> = {
-  pending:   { label: 'En attente MonCash',   classes: 'bg-amber-100 text-amber-700' },
+  pending:   { label: 'En attente de paiement', classes: 'bg-amber-100 text-amber-700' },
   completed: { label: 'Payé (séquestre)', classes: 'bg-green-100 text-green-700' },
   failed:    { label: 'Échoué',    classes: 'bg-red-100 text-red-600' },
   cancelled: { label: 'Annulé', classes: 'bg-gray-100 text-gray-500' },
@@ -121,7 +121,7 @@ export const MyOrders = ({ onBack }: MyOrdersProps) => {
             </div>
             <h2 className="text-lg font-bold text-slate-800 mb-1">Aucune commande</h2>
             <p className="text-gray-500 text-sm">
-              Votre historique apparaîtra ici après un achat MonCash.
+              Votre historique apparaîtra ici après votre première commande.
             </p>
             <button
               onClick={onBack}

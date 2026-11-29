@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   X, ShoppingBag, CheckCircle, AlertCircle, ExternalLink, Smartphone,
-  ArrowRight, MapPin, CreditCard,
+  ArrowRight, MapPin, CreditCard, Banknote, Store, Truck,
 } from 'lucide-react';
 import { HAITI_DEPARTMENTS, type Address, type CartItem, type Product } from '../lib/supabase';
 import { getDisplayPrice, supabase } from '../lib/supabase';
@@ -38,7 +38,28 @@ interface CheckoutModalProps {
 }
 
 type Step = 'summary' | 'processing' | 'awaiting' | 'success' | 'error';
-type PayMethod = 'hpay' | 'moncash' | 'stripe' | 'natcash';
+/** moncash / natcash : gardés pour les retours de paiement des commandes existantes, plus proposés. */
+type PayMethod = 'hpay' | 'stripe' | 'cash' | 'moncash' | 'natcash';
+type DeliveryMethod = 'shipping' | 'pickup';
+
+type PickupShop = {
+  seller_id: string;
+  business_name: string | null;
+  business_address: string | null;
+  city: string | null;
+  department: string | null;
+};
+
+/** Logos Stripe (cartes + wallets). SVG locaux : activemerchant/payment_icons (MIT), badge Link maison. */
+const STRIPE_LOGOS: { src: string; alt: string }[] = [
+  { src: '/payment-icons/visa.svg', alt: 'Visa' },
+  { src: '/payment-icons/master.svg', alt: 'Mastercard' },
+  { src: '/payment-icons/american_express.svg', alt: 'American Express' },
+  { src: '/payment-icons/discover.svg', alt: 'Discover' },
+  { src: '/payment-icons/apple_pay.svg', alt: 'Apple Pay' },
+  { src: '/payment-icons/google_pay.svg', alt: 'Google Pay' },
+  { src: '/payment-icons/link.svg', alt: 'Link' },
+];
 
 type ShipForm = {
   shipping_full_name: string;
@@ -118,9 +139,10 @@ export const CheckoutModal = ({
   const [orderId, setOrderId] = useState('');
   const [ship, setShip] = useState<ShipForm>(EMPTY_SHIP);
   const [waSellerUrl, setWaSellerUrl] = useState<string | null>(null);
-  const [payMethod, setPayMethod] = useState<PayMethod>(
-    PAYMENTS.hpay ? 'hpay' : PAYMENTS.moncash ? 'moncash' : 'stripe',
-  );
+  const [payMethod, setPayMethod] = useState<PayMethod>(PAYMENTS.hpay ? 'hpay' : 'stripe');
+  const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
+  const [pickupShops, setPickupShops] = useState<PickupShop[] | null>(null);
+  const [cashOrder, setCashOrder] = useState<{ total: number; delivery: DeliveryMethod } | null>(null);
   const [guestEmail, setGuestEmail] = useState('');
   const [guestToken, setGuestToken] = useState<string | null>(null);
   const [moncashTransactionId, setMoncashTransactionId] = useState<string | null>(null);
@@ -130,12 +152,37 @@ export const CheckoutModal = ({
   const [hpayCurrency, setHpayCurrency] = useState<string | null>(null);
   const [hpayRateStatus, setHpayRateStatus] = useState<'idle' | 'loading' | 'ok' | 'unavailable'>('idle');
 
-  const shippingFee = getShippingFee(ship.shipping_department);
+  const sellerCount = new Set(
+    cartItems.map(i => i.product.seller_id).filter((id): id is string => Boolean(id)),
+  ).size;
+  const singleSeller = sellerCount <= 1;
+  const pickupAllowed = singleSeller;
+  const cashAllowed = PAYMENTS.cash && singleSeller;
+  // Affichage seulement : checkout-create recalcule les frais (0 en retrait).
+  const shippingFee = delivery === 'pickup' ? 0 : getShippingFee(ship.shipping_department);
   const grandTotal = cartTotal + shippingFee;
   const usdEstimate = (grandTotal / HTG_PER_USD_HINT).toFixed(2);
   const hpayChargeDisplay = hpayRate != null && hpayCurrency
     ? convertHtgToCharge(grandTotal, hpayRate)
     : { ok: false as const };
+
+  useEffect(() => {
+    if (!isOpen || cartItems.length === 0) return;
+    let cancelled = false;
+    const ids = [...new Set(cartItems.map(i => i.product_id))].slice(0, 50);
+    void supabase
+      .rpc('get_pickup_shops', { p_product_ids: ids })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setPickupShops(error ? [] : ((data as PickupShop[] | null) ?? []));
+      });
+    return () => { cancelled = true; };
+  }, [isOpen, cartItems]);
+
+  useEffect(() => {
+    if (!pickupAllowed && delivery === 'pickup') setDelivery('shipping');
+    if (!cashAllowed && payMethod === 'cash') setPayMethod(PAYMENTS.hpay ? 'hpay' : 'stripe');
+  }, [pickupAllowed, cashAllowed, delivery, payMethod]);
 
   useEffect(() => {
     if (!isOpen || !PAYMENTS.hpay) return;
@@ -414,6 +461,7 @@ export const CheckoutModal = ({
     setStep('summary');
     setErrorMsg('');
     setOrderId('');
+    setCashOrder(null);
     onClose();
   };
 
@@ -427,7 +475,8 @@ export const CheckoutModal = ({
       }
     }
     if (!ship.shipping_full_name.trim()) return 'Nom du destinataire obligatoire.';
-    if (!ship.shipping_phone.trim()) return 'Téléphone de livraison obligatoire.';
+    if (!ship.shipping_phone.trim()) return 'Téléphone obligatoire.';
+    if (delivery === 'pickup') return '';
     if (!ship.shipping_street.trim()) return 'Adresse (rue) obligatoire.';
     if (!ship.shipping_city.trim()) return 'Ville obligatoire.';
     if (!ship.shipping_department) return 'Département obligatoire.';
@@ -470,7 +519,7 @@ export const CheckoutModal = ({
     setStep('success');
   };
 
-  const createPendingOrder = async (): Promise<{ orderId: string; guestToken: string | null }> => {
+  const createPendingOrder = async (): Promise<{ orderId: string; guestToken: string | null; total: number }> => {
     const res = await fetch(
       `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/checkout-create`,
       {
@@ -482,12 +531,13 @@ export const CheckoutModal = ({
             quantity: item.quantity,
           })),
           payment_method: payMethod,
+          delivery_method: delivery,
           guest_email: user ? undefined : guestEmail.trim().toLowerCase(),
           shipping_full_name: ship.shipping_full_name.trim(),
           shipping_phone: ship.shipping_phone.trim(),
-          shipping_street: ship.shipping_street.trim(),
-          shipping_city: ship.shipping_city.trim(),
-          shipping_department: ship.shipping_department,
+          shipping_street: delivery === 'pickup' ? '' : ship.shipping_street.trim(),
+          shipping_city: delivery === 'pickup' ? '' : ship.shipping_city.trim(),
+          shipping_department: delivery === 'pickup' ? '' : ship.shipping_department,
         }),
       },
     );
@@ -500,7 +550,11 @@ export const CheckoutModal = ({
       setGuestToken(token);
       sessionStorage.setItem('klirline_guest_token', token);
     }
-    return { orderId: data.orderId as string, guestToken: token };
+    return {
+      orderId: data.orderId as string,
+      guestToken: token,
+      total: Number(data.total),
+    };
   };
 
   const initiatePayment = async () => {
@@ -514,8 +568,15 @@ export const CheckoutModal = ({
     setErrorMsg('');
 
     try {
-      const { orderId: newOrderId, guestToken: token } = await createPendingOrder();
+      const { orderId: newOrderId, guestToken: token, total: serverTotal } = await createPendingOrder();
       setOrderId(newOrderId);
+
+      if (payMethod === 'cash') {
+        // Aucun encaissement en ligne : le vendeur confirme la réception des espèces.
+        setCashOrder({ total: Number.isFinite(serverTotal) ? serverTotal : grandTotal, delivery });
+        setStep('success');
+        return;
+      }
 
       if (payMethod === 'stripe') {
         const origin = window.location.origin;
@@ -689,10 +750,73 @@ export const CheckoutModal = ({
                 })}
               </div>
 
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Mode de livraison</p>
+              <div className="grid grid-cols-2 gap-2 mb-3" role="radiogroup" aria-label="Mode de livraison">
+                {([
+                  ['pickup', 'Retrait en boutique', 'Gratuit', Store],
+                  ['shipping', 'Livraison', 'Selon le département', Truck],
+                ] as const).map(([id, label, hint, Icon]) => {
+                  const disabled = id === 'pickup' && !pickupAllowed;
+                  const active = delivery === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={disabled}
+                      onClick={() => setDelivery(id)}
+                      className={`flex flex-col items-start gap-1 p-3 rounded-xl border-2 text-left transition-colors ${
+                        disabled
+                          ? 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'
+                          : active
+                            ? 'border-brand bg-brand-50'
+                            : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <Icon className={`w-5 h-5 ${active ? 'text-brand' : 'text-slate-500'}`} />
+                      <span className="text-sm font-bold text-slate-800">{label}</span>
+                      <span className="text-[11px] text-gray-500">{hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!pickupAllowed && (
+                <p className="text-[11px] text-gray-500 -mt-1 mb-3">
+                  Retrait en boutique possible quand le panier vient d’une seule boutique.
+                </p>
+              )}
+
+              {delivery === 'pickup' && (
+                <div className="bg-brand-50 border border-brand/20 rounded-xl p-3 mb-3 text-sm text-slate-700 flex gap-2">
+                  <Store className="w-4 h-4 text-brand flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-slate-800">Retrait chez le vendeur</p>
+                    {pickupShops && pickupShops.length > 0 ? (
+                      pickupShops.map(shop => (
+                        <p key={shop.seller_id} className="text-xs text-slate-600 mt-0.5">
+                          <span className="font-medium">{shop.business_name || 'Boutique'}</span>
+                          {[shop.business_address, shop.city, shop.department].filter(Boolean).length > 0
+                            ? ` · ${[shop.business_address, shop.city, shop.department].filter(Boolean).join(', ')}`
+                            : ''}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Le vendeur vous contactera pour convenir du lieu et de l’heure de retrait.
+                      </p>
+                    )}
+                    <p className="text-[11px] text-gray-500 mt-1">Aucun frais de livraison.</p>
+                  </div>
+                </div>
+              )}
+
               <div className="border border-gray-200 rounded-xl p-4 mb-5 space-y-3">
                 <div className="flex items-center gap-2 mb-1">
                   <MapPin className="w-4 h-4 text-brand" />
-                  <p className="text-sm font-semibold text-slate-800">Adresse de livraison</p>
+                  <p className="text-sm font-semibold text-slate-800">
+                    {delivery === 'pickup' ? 'Vos coordonnées' : 'Adresse de livraison'}
+                  </p>
                 </div>
                 {!user && (
                   <div>
@@ -708,12 +832,17 @@ export const CheckoutModal = ({
                   </div>
                 )}
                 {(
-                  [
-                    ['shipping_full_name', 'Nom complet', 'text'],
-                    ['shipping_phone', 'Téléphone +509', 'tel'],
-                    ['shipping_street', 'Rue / adresse', 'text'],
-                    ['shipping_city', 'Ville', 'text'],
-                  ] as [keyof ShipForm, string, string][]
+                  (delivery === 'pickup'
+                    ? [
+                      ['shipping_full_name', 'Nom complet', 'text'],
+                      ['shipping_phone', 'Téléphone +509', 'tel'],
+                    ]
+                    : [
+                      ['shipping_full_name', 'Nom complet', 'text'],
+                      ['shipping_phone', 'Téléphone +509', 'tel'],
+                      ['shipping_street', 'Rue / adresse', 'text'],
+                      ['shipping_city', 'Ville', 'text'],
+                    ]) as [keyof ShipForm, string, string][]
                 ).map(([key, label, type]) => (
                   <div key={key}>
                     <label className="block text-xs font-medium text-gray-600 mb-1">{label} *</label>
@@ -725,6 +854,7 @@ export const CheckoutModal = ({
                     />
                   </div>
                 ))}
+                {delivery === 'shipping' && (
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Département *</label>
                   <select
@@ -738,6 +868,7 @@ export const CheckoutModal = ({
                     ))}
                   </select>
                 </div>
+                )}
               </div>
 
               <div className="border-t border-gray-200 pt-4 mb-4 space-y-1.5">
@@ -747,16 +878,21 @@ export const CheckoutModal = ({
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-slate-600">{t('shippingFee')}</span>
-                  <span className="font-medium">{formatHtg(shippingFee)}</span>
+                  <span className="font-medium">
+                    {delivery === 'pickup' ? 'Gratuit (retrait)' : formatHtg(shippingFee)}
+                  </span>
                 </div>
-                <p className="text-[11px] text-gray-500">{t('zoneHint')}</p>
+                {delivery === 'shipping' && (
+                  <p className="text-[11px] text-gray-500">{t('zoneHint')}</p>
+                )}
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-base font-semibold text-slate-700">{t('total')}</span>
                   <span className="text-2xl font-bold text-slate-900">{formatHtg(grandTotal)}</span>
                 </div>
                 <p className="text-[11px] text-gray-500 mt-2">
-                  Séquestre KlirMarket (commission {Math.round(KLIRLINE_COMMISSION_RATE * 100)} %)
-                  jusqu’à confirmation de livraison.
+                  {payMethod === 'cash'
+                    ? 'Espèces remises directement au vendeur, qui confirme la réception sur KlirMarket.'
+                    : `Séquestre KlirMarket (commission ${Math.round(KLIRLINE_COMMISSION_RATE * 100)} %) jusqu’à confirmation de livraison.`}
                 </p>
               </div>
 
@@ -789,66 +925,6 @@ export const CheckoutModal = ({
                 </button>
                 )}
 
-                {PAYMENTS.moncash && (
-                <button
-                  type="button"
-                  disabled={!PAYMENTS.moncash}
-                  onClick={() => PAYMENTS.moncash && setPayMethod('moncash')}
-                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
-                    !PAYMENTS.moncash
-                      ? 'border-gray-100 bg-gray-50 opacity-70 cursor-not-allowed'
-                      : payMethod === 'moncash'
-                        ? 'border-haiti-red bg-red-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className="w-10 h-10 bg-red-600 rounded-full flex items-center justify-center flex-shrink-0">
-                    <Smartphone className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-slate-800 flex items-center gap-2">
-                      MonCash
-                      {!PAYMENTS.moncash && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">
-                          Bientôt
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-gray-500">Digicel Haïti · mobile money</p>
-                  </div>
-                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'moncash' && PAYMENTS.moncash ? 'border-haiti-red bg-haiti-red' : 'border-gray-300'}`} />
-                </button>
-                )}
-
-                <button
-                  type="button"
-                  disabled={!PAYMENTS.natcash}
-                  onClick={() => PAYMENTS.natcash && setPayMethod('natcash')}
-                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
-                    !PAYMENTS.natcash
-                      ? 'border-gray-100 bg-gray-50 opacity-70 cursor-not-allowed'
-                      : payMethod === 'natcash'
-                        ? 'border-amber-500 bg-amber-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className="w-10 h-10 bg-amber-500 rounded-full flex items-center justify-center flex-shrink-0">
-                    <Smartphone className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-slate-800 flex items-center gap-2">
-                      NatCash
-                      {!PAYMENTS.natcash && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">
-                          Bientôt
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-gray-500">Natcom Haïti · mobile money</p>
-                  </div>
-                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'natcash' && PAYMENTS.natcash ? 'border-amber-500 bg-amber-500' : 'border-gray-300'}`} />
-                </button>
-
                 <button
                   type="button"
                   onClick={() => setPayMethod('stripe')}
@@ -862,13 +938,55 @@ export const CheckoutModal = ({
                     <CreditCard className="w-5 h-5 text-white" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-slate-800">Carte · Stripe Link</p>
+                    <p className="font-bold text-slate-800">Carte · Stripe</p>
+                    <p className="text-xs text-gray-500">≈ ${usdEstimate} USD · paiement sécurisé Stripe</p>
+                    <div className="flex flex-wrap gap-1 mt-1.5" aria-label="Moyens acceptés par Stripe">
+                      {STRIPE_LOGOS.map(logo => (
+                        <img
+                          key={logo.alt}
+                          src={logo.src}
+                          alt={logo.alt}
+                          title={logo.alt}
+                          width={38}
+                          height={24}
+                          loading="lazy"
+                          className="h-6 w-[38px]"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <span className={`w-4 h-4 rounded-full border-2 flex-shrink-0 ${payMethod === 'stripe' ? 'border-brand bg-brand' : 'border-gray-300'}`} />
+                </button>
+
+                {PAYMENTS.cash && (
+                <button
+                  type="button"
+                  disabled={!cashAllowed}
+                  onClick={() => cashAllowed && setPayMethod('cash')}
+                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
+                    !cashAllowed
+                      ? 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'
+                      : payMethod === 'cash'
+                        ? 'border-emerald-600 bg-emerald-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="w-10 h-10 bg-emerald-600 rounded-full flex items-center justify-center flex-shrink-0">
+                    <Banknote className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-slate-800">Cash · espèces</p>
                     <p className="text-xs text-gray-500">
-                      Visa / Mastercard / Link · ~${usdEstimate} USD
+                      {!cashAllowed
+                        ? 'Possible quand le panier vient d’une seule boutique'
+                        : delivery === 'pickup'
+                          ? 'Payez en gourdes au retrait en boutique'
+                          : 'Payez en gourdes à la livraison'}
                     </p>
                   </div>
-                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'stripe' ? 'border-brand bg-brand' : 'border-gray-300'}`} />
+                  <span className={`w-4 h-4 rounded-full border-2 ${payMethod === 'cash' ? 'border-emerald-600 bg-emerald-600' : 'border-gray-300'}`} />
                 </button>
+                )}
               </div>
 
               <button
@@ -876,15 +994,19 @@ export const CheckoutModal = ({
                 className={`w-full text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors shadow-lg ${
                   payMethod === 'stripe'
                     ? 'bg-brand hover:bg-brand-mid'
-                    : payMethod === 'natcash'
-                      ? 'bg-amber-500 hover:bg-amber-600'
+                    : payMethod === 'cash'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
                       : payMethod === 'hpay'
                         ? 'bg-orange-600 hover:bg-orange-700'
                         : 'bg-red-600 hover:bg-red-700'
                 }`}
               >
-                {payMethod === 'stripe' || payMethod === 'hpay' ? <CreditCard className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
-                {payMethod === 'stripe'
+                {payMethod === 'cash'
+                  ? <Banknote className="w-5 h-5" />
+                  : payMethod === 'stripe' || payMethod === 'hpay' ? <CreditCard className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
+                {payMethod === 'cash'
+                  ? `Commander · ${formatHtg(grandTotal)} en espèces`
+                  : payMethod === 'stripe'
                   ? `Payer par carte · ~$${usdEstimate}`
                   : payMethod === 'hpay'
                     ? (hpayChargeDisplay.ok
@@ -929,9 +1051,15 @@ export const CheckoutModal = ({
               <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4">
                 <CheckCircle className="w-10 h-10 text-green-600" />
               </div>
-              <h3 className="text-2xl font-bold text-slate-800 mb-2">Paiement réussi</h3>
+              <h3 className="text-2xl font-bold text-slate-800 mb-2">
+                {cashOrder ? 'Commande enregistrée' : 'Paiement réussi'}
+              </h3>
               <p className="text-gray-600 text-sm mb-2">
-                Fonds en séquestre. Le vendeur sera payé après confirmation de livraison (+ photo).
+                {cashOrder
+                  ? `Payez ${formatHtg(cashOrder.total)} en espèces ${
+                    cashOrder.delivery === 'pickup' ? 'au retrait en boutique' : 'à la livraison'
+                  }. Rien n’a été débité en ligne : le vendeur confirme la réception des espèces.`
+                  : 'Fonds en séquestre. Le vendeur sera payé après confirmation de livraison (+ photo).'}
               </p>
               {orderId && (
                 <p className="text-xs text-gray-400 font-mono mb-6">Commande : {orderId.slice(0, 8).toUpperCase()}</p>

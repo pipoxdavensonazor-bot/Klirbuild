@@ -492,7 +492,7 @@ export const ProductDetailPage = ({
               <div className="border-t pt-3 space-y-2 text-xs text-gray-600">
                 <div className="flex items-start gap-1.5">
                   <Shield className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-brand" />
-                  <span>Paiement sécurisé (MonCash, NatCash, carte). Fonds en séquestre jusqu’à confirmation de livraison.</span>
+                  <span>Paiement sécurisé (HPay, carte Stripe ou espèces). Fonds en séquestre jusqu’à confirmation de livraison.</span>
                 </div>
                 <div className="flex items-start gap-1.5">
                   <RefreshCw className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-brand" />

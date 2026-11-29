@@ -28,6 +28,7 @@ export function getShippingFee(department: string | null | undefined): number {
 }
 
 export type FulfillmentStatus =
+  | 'awaiting_cash'
   | 'paid'
   | 'preparing'
   | 'shipped'
@@ -37,6 +38,7 @@ export type FulfillmentStatus =
   | 'disputed';
 
 export const FULFILLMENT_LABELS_FR: Record<FulfillmentStatus, string> = {
+  awaiting_cash: 'En attente des espèces',
   paid: 'Payé — en séquestre',
   preparing: 'En préparation',
   shipped: 'Expédié',

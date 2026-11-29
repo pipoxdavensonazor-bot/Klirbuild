@@ -25,7 +25,7 @@ export const SITE = {
 
 const HOME_TITLE = 'KlirMarket — Marketplace Haïti | MonCash, NatCash, carte';
 const HOME_DESC =
-  'Marketplace multi-vendeurs en Haïti : achetez local en HTG, payez Digicel MonCash, NatCash ou carte. Livraison dans les 10 départements, fonds en séquestre jusqu’à livraison.';
+  'Marketplace multi-vendeurs en Haïti : achetez local en HTG, payez avec HPay, carte (Stripe) ou en espèces. Livraison dans les 10 départements, fonds en séquestre jusqu’à livraison.';
 
 function ensureMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.querySelector(`meta[${attr}="${key}"]`);
@@ -308,7 +308,7 @@ export function applyProductSeo(p: ProductSeoInput) {
 
 export function applyLegalSeo(slug: string, pageTitle: string) {
   const title = `${pageTitle} | ${SITE.name} Haïti`;
-  const desc = `${pageTitle} — ${SITE.name}, marketplace multi-vendeurs en Haïti (MonCash, séquestre, livraison nationale).`;
+  const desc = `${pageTitle} — ${SITE.name}, marketplace multi-vendeurs en Haïti (HPay, carte, espèces, livraison ou retrait en boutique).`;
   const url = `${SITE.url}/${slug}`;
   document.title = title;
   ensureMeta('name', 'description', desc);

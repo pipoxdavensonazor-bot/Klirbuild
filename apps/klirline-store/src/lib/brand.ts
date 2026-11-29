@@ -24,8 +24,10 @@ export const BRAND = {
  * Soft-launch payment flags (build-time via Cloudflare / .env).
  * HPay is the default checkout method. These flags are not secrets and must
  * never hold API keys (no VITE_* for HPAY_API_KEY / SECRET / PUBLIC / MERCHANT).
- * MonCash remains in the code but is off unless VITE_ENABLE_MONCASH=true.
- * NatCash stays off until secrets exist.
+ * Checkout v2 offers exactly HPay, Stripe (card + wallets) and Cash.
+ * MonCash / NatCash stay in the code (returns of existing orders) but are no
+ * longer offered in the checkout UI, whatever their flag.
+ * cash: on unless VITE_ENABLE_CASH=false.
  * hpayEmbed: form embedded via pay.hpay.cash/sdk/hpay.js; default is a redirect
  * to the session url.
  */
@@ -37,6 +39,7 @@ export const PAYMENTS = {
   hpayEmbed: false,
   moncash: viteEnv.VITE_ENABLE_MONCASH === 'true',
   natcash: viteEnv.VITE_ENABLE_NATCASH === 'true',
+  cash: viteEnv.VITE_ENABLE_CASH !== 'false',
 } as const;
 
 export const SOFT_LAUNCH = true;

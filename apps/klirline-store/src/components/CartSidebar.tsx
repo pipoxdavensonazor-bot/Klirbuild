@@ -139,7 +139,7 @@ export const CartSidebar = ({
                 {t('proceedCheckout')}
               </button>
               <p className="text-xs text-center text-gray-500 mt-2">
-                MonCash · NatCash · Carte
+                HPay · Carte (Stripe) · Cash
               </p>
               <button
                 type="button"

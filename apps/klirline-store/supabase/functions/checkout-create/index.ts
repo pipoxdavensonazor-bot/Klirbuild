@@ -2,27 +2,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { moncashAmountHtg } from "../_shared/moncash-protocol.ts";
 import { hpayAmountString } from "../_shared/hpay-checkout.ts";
+import {
+  isCheckoutPaymentMethod,
+  readShipFields,
+  resolveDelivery,
+  singleSellerError,
+} from "../_shared/checkout-delivery.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ??
   "https://klirline-store.pages.dev,https://store.klirline.com,https://klirline.com,https://www.klirline.com,http://localhost:5173,http://localhost:4173")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
-
-/** Keep in sync with apps/klirline-store/src/lib/commerce.ts */
-const SHIPPING_FEES_HTG: Record<string, number> = {
-  Ouest: 250,
-  Nord: 400,
-  "Nord-Est": 450,
-  "Nord-Ouest": 450,
-  Artibonite: 350,
-  Centre: 350,
-  Sud: 400,
-  "Sud-Est": 400,
-  "Grand'Anse": 500,
-  Nippes: 450,
-};
-const DEFAULT_SHIPPING_FEE_HTG = 350;
 
 const MAX_LINE_ITEMS = 50;
 const MAX_QTY_PER_PRODUCT = 20;
@@ -56,10 +47,6 @@ function corsHeadersFor(req: Request): Record<string, string> {
 
 function isEmail(v: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 200;
-}
-
-function getShippingFee(department: string): number {
-  return SHIPPING_FEES_HTG[department] ?? DEFAULT_SHIPPING_FEE_HTG;
 }
 
 function displayPrice(row: { price: number; deal_price: number | null }): number {
@@ -141,13 +128,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const rawItems = body.items as ItemIn[] | undefined;
     const payment_method = body.payment_method as string | undefined;
-    const ship = {
-      shipping_full_name: String(body.shipping_full_name ?? "").trim().slice(0, 200),
-      shipping_phone: String(body.shipping_phone ?? "").trim().slice(0, 40),
-      shipping_street: String(body.shipping_street ?? "").trim().slice(0, 300),
-      shipping_city: String(body.shipping_city ?? "").trim().slice(0, 120),
-      shipping_department: String(body.shipping_department ?? "").trim().slice(0, 80),
-    };
+    const shipInput = readShipFields(body as Record<string, unknown>);
     const guest_email = String(body.guest_email ?? "").trim().toLowerCase();
 
     // Optional client totals — accepted only when they match server recalculation (compat).
@@ -160,18 +141,14 @@ Deno.serve(async (req: Request) => {
     if (rawItems.length > MAX_LINE_ITEMS) {
       return json(corsHeaders, 400, { error: `Maximum ${MAX_LINE_ITEMS} articles` });
     }
-    if (!["hpay", "moncash", "natcash", "stripe"].includes(payment_method ?? "")) {
+    if (!isCheckoutPaymentMethod(payment_method)) {
       return json(corsHeaders, 400, { error: "Moyen de paiement invalide" });
     }
-    if (
-      !ship.shipping_full_name || !ship.shipping_phone || !ship.shipping_street ||
-      !ship.shipping_city || !ship.shipping_department
-    ) {
-      return json(corsHeaders, 400, { error: "Adresse de livraison incomplète" });
+    const delivery = resolveDelivery(body.delivery_method, shipInput);
+    if (!delivery.ok) {
+      return json(corsHeaders, 400, { error: delivery.error });
     }
-    if (!(ship.shipping_department in SHIPPING_FEES_HTG)) {
-      return json(corsHeaders, 400, { error: "Département de livraison invalide" });
-    }
+    const ship = delivery.ship;
 
     const user = await optionalUser(req);
     if (!user && !isEmail(guest_email)) {
@@ -272,7 +249,17 @@ Deno.serve(async (req: Request) => {
       rows.push({ product_id: productId, quantity, price: unit });
     }
 
-    const shipping_fee = getShippingFee(ship.shipping_department);
+    const sellerError = singleSellerError(
+      payment_method,
+      delivery.deliveryMethod,
+      products.map((p) => String(p.seller_id)),
+    );
+    if (sellerError) {
+      return json(corsHeaders, 400, { error: sellerError });
+    }
+
+    // Frais toujours recalculés ici : 0 en retrait, barème département en livraison.
+    const shipping_fee = delivery.shippingFee;
     const total = Math.round((subtotal + shipping_fee) * 100) / 100;
 
     if (!Number.isFinite(total) || total <= 0) {
@@ -325,6 +312,7 @@ Deno.serve(async (req: Request) => {
         payment_method,
         ...(payment_method === "hpay" ? { payment_currency: "HTG" } : {}),
         shipping_fee,
+        delivery_method: delivery.deliveryMethod,
         ...ship,
       })
       .select("id")
@@ -344,11 +332,25 @@ Deno.serve(async (req: Request) => {
       return json(corsHeaders, 500, { error: itemsError.message });
     }
 
+    if (payment_method === "cash") {
+      // Aucun encaissement en ligne : fiches vendeur « en attente des espèces ».
+      const { error: cashError } = await admin.rpc("create_cash_order_fulfillments", {
+        p_order_id: order.id,
+      });
+      if (cashError) {
+        console.error("cash fulfillments", cashError.code);
+        await admin.from("orders").delete().eq("id", order.id);
+        return json(corsHeaders, 500, { error: "Création commande échouée" });
+      }
+    }
+
     return json(corsHeaders, 200, {
       orderId: order.id,
       guestToken: guest_token,
       total,
       shipping_fee,
+      delivery_method: delivery.deliveryMethod,
+      payment_method,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

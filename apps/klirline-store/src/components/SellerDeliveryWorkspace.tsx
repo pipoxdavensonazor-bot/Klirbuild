@@ -121,6 +121,20 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
     setBusy(false);
   };
 
+  const awaitingCash = status === 'awaiting_cash';
+
+  const confirmCash = async () => {
+    if (!window.confirm('Confirmer que vous avez reçu le paiement en espèces pour cette commande ?')) return;
+    setBusy(true);
+    setError('');
+    const { error: err } = await supabase.rpc('confirm_cash_payment', {
+      p_order_id: row.order_id,
+    });
+    if (err) setError(err.message);
+    else onUpdated();
+    setBusy(false);
+  };
+
   const onPhoto = async (file: File | null) => {
     if (!file) return;
     setBusy(true);
@@ -229,6 +243,28 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>
+      )}
+
+      {awaitingCash && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+          <p className="text-sm font-semibold text-emerald-900 flex items-center gap-2">
+            <Wallet className="w-4 h-4" /> Paiement en espèces
+          </p>
+          <p className="text-xs text-emerald-800">
+            Encaissez le montant total de la commande au retrait ou à la livraison, puis confirmez ici.
+            Aucun versement en ligne : vous gardez les espèces. La commission Klirline
+            ({formatHtg(Number(row.commission_amount))}) reste due.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={confirmCash}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-bold px-4 py-2.5 rounded-xl"
+          >
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            J’ai reçu les espèces
+          </button>
+        </div>
       )}
 
       <Step n={1} title="Plan de livraison & itinéraire" done={planDone} active={canEditPlan && !shipped}>
