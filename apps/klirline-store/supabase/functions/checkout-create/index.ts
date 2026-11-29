@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { moncashAmountHtg } from "../_shared/moncash-protocol.ts";
+import { hpayAmountString } from "../_shared/hpay-checkout.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ??
   "https://klirline-store.pages.dev,https://store.klirline.com,https://klirline.com,https://www.klirline.com,http://localhost:5173,http://localhost:4173")
@@ -159,7 +160,7 @@ Deno.serve(async (req: Request) => {
     if (rawItems.length > MAX_LINE_ITEMS) {
       return json(corsHeaders, 400, { error: `Maximum ${MAX_LINE_ITEMS} articles` });
     }
-    if (!["moncash", "natcash", "stripe"].includes(payment_method ?? "")) {
+    if (!["hpay", "moncash", "natcash", "stripe"].includes(payment_method ?? "")) {
       return json(corsHeaders, 400, { error: "Moyen de paiement invalide" });
     }
     if (
@@ -282,6 +283,11 @@ Deno.serve(async (req: Request) => {
         error: "MonCash n'accepte qu'un montant entier en gourdes (HTG).",
       });
     }
+    if (payment_method === "hpay" && !hpayAmountString(total).ok) {
+      return json(corsHeaders, 400, {
+        error: "HPay n'accepte qu'un montant avec au plus deux décimales.",
+      });
+    }
 
     // Reject obvious client tampering when optional fields are still sent.
     if (clientShipping != null && Number.isFinite(clientShipping) && clientShipping !== shipping_fee) {
@@ -317,6 +323,7 @@ Deno.serve(async (req: Request) => {
         total,
         status: "pending",
         payment_method,
+        ...(payment_method === "hpay" ? { payment_currency: "HTG" } : {}),
         shipping_fee,
         ...ship,
       })
