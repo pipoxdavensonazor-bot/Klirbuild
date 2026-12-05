@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { supabase, type Category, type Product, BADGE_CONFIG } from '../lib/supabase';
 import { resolveProductImageUrl, uploadProductImage } from '../lib/kyc-upload';
+import { barcodeSaveError, parseBarcode } from '../lib/product-barcode';
+import { BarcodeField } from './BarcodeField';
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -26,6 +28,7 @@ const EMPTY_FORM = {
   brand: '',
   badge: '',
   about_items: [] as string[],
+  barcode: '',
 };
 
 const BADGES = Object.entries(BADGE_CONFIG).map(([value, cfg]) => ({ value, label: cfg.label }));
@@ -71,6 +74,7 @@ export const AddProductModal = ({ isOpen, onClose, onSuccess, editProduct }: Add
         brand: editProduct.brand ?? '',
         badge: editProduct.badge ?? '',
         about_items: Array.isArray(editProduct.about_items) ? editProduct.about_items : [],
+        barcode: editProduct.barcode ?? '',
       });
       setPhotos(normalizeGallery(editProduct));
     } else {
@@ -151,6 +155,15 @@ export const AddProductModal = ({ isOpen, onClose, onSuccess, editProduct }: Add
       return;
     }
 
+    const barcodeRaw = form.barcode.trim();
+    if (barcodeRaw) {
+      const parsed = parseBarcode(barcodeRaw);
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+    }
+
     setLoading(true);
     const payload = {
       name: form.name.trim(),
@@ -165,6 +178,7 @@ export const AddProductModal = ({ isOpen, onClose, onSuccess, editProduct }: Add
       brand: form.brand.trim() || null,
       badge: form.badge || null,
       about_items: form.about_items.length > 0 ? form.about_items : null,
+      barcode: barcodeRaw ? barcodeRaw : null,
     };
 
     const { error: dbError } = isEdit
@@ -172,7 +186,7 @@ export const AddProductModal = ({ isOpen, onClose, onSuccess, editProduct }: Add
       : await supabase.from('products').insert({ ...payload, rating: 0, review_count: 0 });
 
     if (dbError) {
-      setError(dbError.message);
+      setError(barcodeSaveError(dbError.message, dbError.code));
     } else {
       setForm(EMPTY_FORM);
       setPhotos([]);
@@ -460,6 +474,16 @@ export const AddProductModal = ({ isOpen, onClose, onSuccess, editProduct }: Add
                 </div>
               </div>
             </div>
+
+            <BarcodeField
+              value={form.barcode}
+              onChange={v => set('barcode', v)}
+              productId={editProduct?.id}
+              productName={form.name}
+              productPrice={form.price ? parseFloat(form.price) : null}
+              isNew={!isEdit}
+              disabled={loading}
+            />
 
             <div className="space-y-3">
               <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-lg">

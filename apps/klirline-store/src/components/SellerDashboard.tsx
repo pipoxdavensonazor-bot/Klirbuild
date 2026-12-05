@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Package, TrendingUp, ShoppingBag, Clock, CreditCard as Edit2, Trash2, ToggleLeft, ToggleRight, Plus, AlertCircle, BarChart2, ArrowLeft, RefreshCw, Truck, Sparkles } from 'lucide-react';
 import { supabase, type Product } from '../lib/supabase';
+import { BarcodeLabel } from './BarcodeLabel';
 import { SellerFulfillmentsPanel } from './SellerFulfillmentsPanel';
 import { SellerPayoutSettings } from './SellerPayoutSettings';
 import { SellerPickupSettings } from './SellerPickupSettings';
@@ -379,6 +380,20 @@ function ProductCard({
       <div className="p-4">
         <p className="font-semibold text-slate-800 truncate">{product.name}</p>
         <p className="text-brand font-bold text-lg mt-0.5">HTG {product.price.toLocaleString()}</p>
+        {product.barcode ? (
+          <div className="mt-2">
+            <BarcodeLabel
+              barcode={product.barcode}
+              format={product.barcode_format}
+              name={product.name}
+              price={product.price}
+              compact
+              showPrint
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400 mt-2">Pas encore de code-barres — ouvrez Modifier pour en générer un.</p>
+        )}
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
           <div className="flex items-center gap-2">
             <button

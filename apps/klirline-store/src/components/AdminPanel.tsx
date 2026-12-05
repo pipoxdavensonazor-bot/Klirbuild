@@ -11,12 +11,13 @@ import { FULFILLMENT_LABELS_FR, formatHtg, type FulfillmentStatus } from '../lib
 import { AdminCashPanel } from './AdminCashPanel';
 import { AdminCouriersPanel } from './AdminCouriersPanel';
 import { ReturnsPanel } from './ReturnsPanel';
+import { AdminProductsPanel } from './AdminProductsPanel';
 
 interface AdminPanelProps {
   onBack: () => void;
 }
 
-type Tab = 'kyc' | 'conflicts' | 'cash' | 'returns' | 'couriers' | 'clients' | 'sponsors';
+type Tab = 'kyc' | 'conflicts' | 'cash' | 'returns' | 'couriers' | 'clients' | 'sponsors' | 'products';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 const STATUS_CONFIG = {
@@ -294,6 +295,7 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
             ['cash', 'Commandes Cash', stats.awaitingCash],
             ['returns', 'Retours', null],
             ['couriers', 'Livreurs', null],
+            ['products', 'Produits', null],
             ['clients', 'Clients', clients.length],
           ] as const).map(([key, label, count]) => (
             <button
@@ -398,6 +400,8 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
           <ReturnsPanel mode="admin" />
         ) : tab === 'couriers' ? (
           <AdminCouriersPanel />
+        ) : tab === 'products' ? (
+          <AdminProductsPanel />
         ) : tab === 'clients' ? (
           <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b">
