@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
     p_reason: reason,
   });
   if (rpcErr) {
-    const status = /Forbidden|Authentication/i.test(rpcErr.message) ? 403 : 400;
+    const status = /Forbidden|Authentication|permission denied/i.test(rpcErr.message) ? 403 : 400;
     return json(cors, status, { error: rpcErr.message });
   }
   const result = (rpc ?? {}) as { status?: string; already?: boolean; stock_released?: boolean };
