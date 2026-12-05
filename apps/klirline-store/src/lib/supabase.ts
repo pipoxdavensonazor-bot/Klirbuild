@@ -127,6 +127,9 @@ export type Product = {
   sponsored?: boolean;
   view_count: number;
   brand: string | null;
+  /** Normalized barcode (EAN-13, EAN-8, UPC-A or Code128). Optional on existing rows. */
+  barcode?: string | null;
+  barcode_format?: 'EAN-13' | 'EAN-8' | 'UPC-A' | 'CODE128' | null;
   /** True when seller has an approved Klirline KYC application. */
   seller_verified?: boolean | null;
   /** Shop / commerce name from approved vendor application. */
