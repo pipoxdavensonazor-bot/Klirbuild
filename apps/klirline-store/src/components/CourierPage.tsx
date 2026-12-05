@@ -17,6 +17,7 @@ import {
 } from '../lib/couriers';
 import { resolveDeliveryUrl, uploadDeliveryProof, uploadDeliverySignature } from '../lib/kyc-upload';
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad';
+import { CourierReturns } from './CourierReturns';
 
 type Props = {
   onBack: () => void;
@@ -144,6 +145,7 @@ export function CourierPage({ onBack, onSignIn }: Props) {
             )}
           </>
         )}
+        <CourierReturns />
       </div>
     </div>
   );

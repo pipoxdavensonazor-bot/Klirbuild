@@ -10,12 +10,13 @@ import { resolveKycUrl } from '../lib/kyc-upload';
 import { FULFILLMENT_LABELS_FR, formatHtg, type FulfillmentStatus } from '../lib/commerce';
 import { AdminCashPanel } from './AdminCashPanel';
 import { AdminCouriersPanel } from './AdminCouriersPanel';
+import { ReturnsPanel } from './ReturnsPanel';
 
 interface AdminPanelProps {
   onBack: () => void;
 }
 
-type Tab = 'kyc' | 'conflicts' | 'cash' | 'couriers' | 'clients' | 'sponsors';
+type Tab = 'kyc' | 'conflicts' | 'cash' | 'returns' | 'couriers' | 'clients' | 'sponsors';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 const STATUS_CONFIG = {
@@ -291,6 +292,7 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
             ['sponsors', 'Sponsored', stats.sponsorsPending],
             ['conflicts', 'Litiges / commandes', stats.disputed],
             ['cash', 'Commandes Cash', stats.awaitingCash],
+            ['returns', 'Retours', null],
             ['couriers', 'Livreurs', null],
             ['clients', 'Clients', clients.length],
           ] as const).map(([key, label, count]) => (
@@ -392,6 +394,8 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
           </div>
         ) : tab === 'cash' ? (
           <AdminCashPanel />
+        ) : tab === 'returns' ? (
+          <ReturnsPanel mode="admin" />
         ) : tab === 'couriers' ? (
           <AdminCouriersPanel />
         ) : tab === 'clients' ? (

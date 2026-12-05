@@ -6,6 +6,7 @@ import { SellerPayoutSettings } from './SellerPayoutSettings';
 import { SellerPickupSettings } from './SellerPickupSettings';
 import { SellerCashCommissions } from './SellerCashCommissions';
 import { SellerSponsoredPanel } from './SellerSponsoredPanel';
+import { ReturnsPanel } from './ReturnsPanel';
 
 interface SellerStats {
   total_products: number;
@@ -32,7 +33,7 @@ interface SellerDashboardProps {
   onAddProduct: () => void;
   onEditProduct: (product: Product) => void;
   /** Open Sponsored tab (e.g. after Stripe return) */
-  initialTab?: 'overview' | 'products' | 'sales' | 'fulfillments' | 'sponsored';
+  initialTab?: 'overview' | 'products' | 'sales' | 'fulfillments' | 'returns' | 'sponsored';
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -50,7 +51,7 @@ export const SellerDashboard = ({
   const [sales, setSales] = useState<RecentSale[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'overview' | 'products' | 'sales' | 'fulfillments' | 'sponsored'>(initialTab);
+  const [tab, setTab] = useState<'overview' | 'products' | 'sales' | 'fulfillments' | 'returns' | 'sponsored'>(initialTab);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -157,6 +158,7 @@ export const SellerDashboard = ({
         <div className="max-w-7xl mx-auto px-4 flex gap-1 pb-0 overflow-x-auto">
           {([
             ['fulfillments', 'Livraisons'],
+            ['returns', 'Retours'],
             ['sponsored', 'Sponsored'],
             ['overview', 'Aperçu'],
             ['products', 'Produits'],
@@ -187,6 +189,8 @@ export const SellerDashboard = ({
             <SellerCashCommissions />
             <SellerFulfillmentsPanel />
           </div>
+        ) : tab === 'returns' ? (
+          <ReturnsPanel mode="seller" />
         ) : tab === 'sponsored' ? (
           <SellerSponsoredPanel onActivated={load} />
         ) : loading ? (

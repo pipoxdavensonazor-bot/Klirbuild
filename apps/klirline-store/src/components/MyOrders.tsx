@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ArrowLeft, ShoppingBag, ChevronDown, ChevronUp, Package, Truck, PenLine } from 'lucide-react';
 import { supabase, type Order, type OrderItem, type Product } from '../lib/supabase';
 import { FULFILLMENT_LABELS_FR, type FulfillmentStatus } from '../lib/commerce';
+import { BuyerOrderReturns } from './BuyerOrderReturns';
 
 interface OrderWithItems extends Order {
   order_items: (OrderItem & { product: Product | null })[];
@@ -226,6 +227,8 @@ export const MyOrders = ({ onBack }: MyOrdersProps) => {
                       )}
 
                       {order.status === 'completed' && <BuyerDeliveryStatus orderId={order.id} />}
+
+                      <BuyerOrderReturns orderId={order.id} orderStatus={order.status} items={order.order_items} />
 
                       <div className="border-t border-gray-100 pt-3 flex items-center justify-between">
                         <span className="text-sm text-gray-500">Total</span>
