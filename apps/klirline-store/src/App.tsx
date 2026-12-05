@@ -21,6 +21,7 @@ import { StoreFooter } from './components/StoreFooter';
 import { LegalPage } from './components/LegalPage';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
 import { CourierPage } from './components/CourierPage';
+import { CourierInvitePage } from './components/CourierInvitePage';
 import { useCart } from './hooks/useCart';
 import { useWishlist } from './hooks/useWishlist';
 import { LocaleProvider } from './i18n';
@@ -36,6 +37,8 @@ import {
   legalPath,
   isResetPasswordPath,
   isLivreurPath,
+  isCourierInvitePath,
+  parseCourierInviteToken,
   LIVREUR_PATH,
   type LegalSlug,
 } from './lib/routing';
@@ -50,7 +53,7 @@ import { SlidersHorizontal, Clock, XCircle } from 'lucide-react';
 const CATALOG_CACHE_KEY = 'klirline_catalog_cache_v3';
 const CATALOG_TTL_MS = 60_000;
 
-type View = 'shop' | 'dashboard' | 'orders' | 'product' | 'wishlist' | 'account' | 'admin' | 'legal' | 'reset-password' | 'livreur';
+type View = 'shop' | 'dashboard' | 'orders' | 'product' | 'wishlist' | 'account' | 'admin' | 'legal' | 'reset-password' | 'livreur' | 'livreur-invite';
 
 const DEFAULT_FILTERS: Filters = {
   categoryId: '', department: '', minPrice: '', maxPrice: '',
@@ -59,7 +62,7 @@ const DEFAULT_FILTERS: Filters = {
 
 function ShopApp() {
   const { user } = useAuth();
-  const [view, setView] = useState<View>(() => (isResetPasswordPath() ? 'reset-password' : isLivreurPath() ? 'livreur' : 'shop'));
+  const [view, setView] = useState<View>(() => (isResetPasswordPath() ? 'reset-password' : isCourierInvitePath() ? 'livreur-invite' : isLivreurPath() ? 'livreur' : 'shop'));
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -127,6 +130,13 @@ function ShopApp() {
         return;
       }
 
+      if (isCourierInvitePath()) {
+        setLegalSlug(null);
+        setSelectedProduct(null);
+        setView('livreur-invite');
+        return;
+      }
+
       if (isLivreurPath()) {
         setLegalSlug(null);
         setSelectedProduct(null);
@@ -156,7 +166,7 @@ function ShopApp() {
       setSelectedProduct(null);
       setLegalSlug(null);
       setView(current => (
-        current === 'product' || current === 'legal' || current === 'reset-password' || current === 'livreur' ? 'shop' : current
+        current === 'product' || current === 'legal' || current === 'reset-password' || current === 'livreur' || current === 'livreur-invite' ? 'shop' : current
       ));
     };
 
@@ -621,6 +631,16 @@ function ShopApp() {
 
   if (view === 'reset-password') {
     return <ResetPasswordPage onDone={() => goShop(true)} />;
+  }
+
+  if (view === 'livreur-invite') {
+    return (
+      <CourierInvitePage
+        token={parseCourierInviteToken()}
+        onAccepted={() => { navigateTo(LIVREUR_PATH); setView('livreur'); }}
+        onHome={() => goShop()}
+      />
+    );
   }
 
   if (view === 'livreur') {

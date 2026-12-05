@@ -11,7 +11,7 @@ import { SellerCouriersPanel } from './SellerCouriersPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { courierDisplayName, couriersApi, type SellerCourier } from '../lib/couriers';
 
-export type CourierAssignment = { courier_id: string | null; delivered_by_role: string | null };
+export type CourierAssignment = { courier_id: string | null; delivered_by_role: string | null; courier_picked_up_at?: string | null };
 
 export type SellerFulfillmentRow = {
   fulfillment_id: string;
@@ -102,12 +102,12 @@ export function SellerFulfillmentsPanel() {
     if (ids.length === 0) { setAssignments({}); return; }
     const { data: fx, error: fxErr } = await supabase
       .from('order_fulfillments')
-      .select('id, courier_id, delivered_by_role')
+      .select('id, courier_id, delivered_by_role, courier_picked_up_at')
       .in('id', ids);
     if (fxErr) { setAssignments({}); return; }
     const map: Record<string, CourierAssignment> = {};
-    for (const r of (fx ?? []) as Array<{ id: string; courier_id: string | null; delivered_by_role: string | null }>) {
-      map[r.id] = { courier_id: r.courier_id, delivered_by_role: r.delivered_by_role };
+    for (const r of (fx ?? []) as Array<{ id: string; courier_id: string | null; delivered_by_role: string | null; courier_picked_up_at: string | null }>) {
+      map[r.id] = { courier_id: r.courier_id, delivered_by_role: r.delivered_by_role, courier_picked_up_at: r.courier_picked_up_at };
     }
     setAssignments(map);
   };
@@ -212,6 +212,7 @@ export function SellerFulfillmentsPanel() {
                   {assignments[row.fulfillment_id]?.courier_id && (
                     <span className="inline-flex items-center gap-1 text-brand">
                       <Truck className="w-3 h-3" /> {courierName(assignments[row.fulfillment_id]?.courier_id)}
+                      {assignments[row.fulfillment_id]?.courier_picked_up_at ? ' · récupéré' : ''}
                     </span>
                   )}
                   <span className="font-semibold text-slate-700 ml-auto">

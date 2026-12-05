@@ -6,16 +6,27 @@ import { returnsApi, RETURN_STATUS_LABELS_FR, type CourierReturn } from '../lib/
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad';
 
 /** Espace livreur : colis retour à collecter chez le client (KLI-11, réutilise KLI-9). */
-export function CourierReturns() {
+export function CourierReturns({ onCount }: { onCount?: (n: number) => void } = {}) {
   const [rows, setRows] = useState<CourierReturn[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setRows(await returnsApi.courierReturns()); } catch { setRows([]); }
-  }, []);
+    try {
+      const list = await returnsApi.courierReturns();
+      setRows(list);
+      onCount?.(list.filter(r => r.status === 'approved').length);
+    } catch { setRows([]); onCount?.(0); }
+  }, [onCount]);
   useEffect(() => { load(); }, [load]);
 
-  if (!rows.length) return null;
+  if (!rows.length) {
+    return (
+      <div className="bg-white rounded-2xl border p-6 text-center text-sm text-gray-600" data-testid="courier-returns-empty">
+        <p className="font-semibold text-slate-900">Aucun retour à collecter</p>
+        <p>Quand un vendeur vous assigne la collecte d’un retour chez un client, il apparaît ici.</p>
+      </div>
+    );
+  }
   const active = rows.find(r => r.return_id === activeId);
 
   return (

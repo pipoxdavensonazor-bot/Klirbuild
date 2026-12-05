@@ -62,3 +62,21 @@ export function isLivreurPath(pathname = window.location.pathname): boolean {
   const clean = pathname.replace(/\/$/, '') || '/';
   return clean === LIVREUR_PATH;
 }
+
+export const COURIER_INVITE_PREFIX = '/livreur/invitation/';
+
+/** Jeton d'invitation livreur : 64 caractères hexadécimaux. */
+export function parseCourierInviteToken(pathname = window.location.pathname): string | null {
+  if (!pathname.startsWith(COURIER_INVITE_PREFIX)) return null;
+  const raw = decodeURIComponent(pathname.slice(COURIER_INVITE_PREFIX.length).split('/')[0] ?? '').trim().toLowerCase();
+  return /^[0-9a-f]{64}$/.test(raw) ? raw : null;
+}
+
+/** /livreur/invitation/<jeton>, y compris un jeton mal formé (la page affichera « lien invalide »). */
+export function isCourierInvitePath(pathname = window.location.pathname): boolean {
+  return pathname.startsWith(COURIER_INVITE_PREFIX) || pathname.replace(/\/$/, '') === COURIER_INVITE_PREFIX.replace(/\/$/, '');
+}
+
+export function courierInvitePath(token: string): string {
+  return `${COURIER_INVITE_PREFIX}${token}`;
+}

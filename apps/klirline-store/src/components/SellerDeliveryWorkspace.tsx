@@ -610,9 +610,16 @@ function CourierAssignBlock({
         <Truck className="w-4 h-4 text-brand" /> Livreur
         {current && <span className="text-xs font-normal text-gray-500">· assigné à {courierName ?? 'un livreur'}</span>}
       </p>
+      {current && (
+        <p className="text-xs" data-testid="courier-pickup-step">
+          {assignment?.courier_picked_up_at
+            ? <span className="text-emerald-700 font-semibold">✓ Récupéré chez vous le {new Date(assignment.courier_picked_up_at).toLocaleString('fr-FR')}</span>
+            : <span className="text-amber-700">En attente de récupération par le livreur</span>}
+        </p>
+      )}
       {couriers.length === 0 ? (
         <p className="text-xs text-gray-500">
-          Aucun livreur actif. Ajoutez-en dans « Mes livreurs » (il devient actif quand il ouvre /livreur avec son e-mail).
+          Aucun livreur actif. Créez un lien d’invitation dans « Mes livreurs » : le livreur devient actif dès qu’il crée son compte avec ce lien.
         </p>
       ) : (
         <div className="flex flex-col sm:flex-row gap-2">
