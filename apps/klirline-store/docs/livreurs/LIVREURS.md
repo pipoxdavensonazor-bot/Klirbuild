@@ -28,3 +28,26 @@ Tous les liens vendeur ↔ livreur, nombre de livraisons en cours / livrées, bo
 - Storage : politique `delivery_proofs_seller_select` (le vendeur lit les preuves de SES fiches).
 - Rollback : `supabase/rollbacks/20261205030000_courier_access.rollback.sql`.
 - Tests SQL (BEGIN … ROLLBACK) : `supabase/tests/20261205030000_courier_access.test.sql`.
+
+## Invitation par lien + tableau de bord (KLI-12, migration `20261205070000_courier_invitations.sql`)
+
+**Parcours**
+1. Le vendeur (onglet Livraisons → « Mes livreurs ») crée un lien : nom, téléphone/WhatsApp, e-mail **facultatif**.
+   Le lien `https://klirline.com/livreur/invitation/<jeton>` s'affiche **une seule fois** avec les boutons Copier et WhatsApp.
+   Valable 7 jours, usage unique, régénérable (l'ancien lien meurt) et révocable (« Annuler »).
+2. Le livreur ouvre le lien : page publique avec le nom de la boutique, puis « Créer mon compte » (nom, téléphone facultatif,
+   e-mail, mot de passe — Supabase Auth) ou « J'ai déjà un compte » (connexion). La connexion par SMS n'est pas activée sur
+   le projet Supabase (`external_phone_enabled=false`).
+3. Après connexion, `accept_courier_invitation(jeton)` valide le jeton côté serveur et lie le compte au vendeur (plus de
+   contrainte « même e-mail »). Un livreur peut accepter plusieurs vendeurs.
+4. `/livreur` : compteurs (à récupérer, en cours, livrés aujourd'hui, Cash à encaisser), onglets À livrer / Retours à
+   collecter / Historique, colis groupés par vendeur (boutique, point de retrait + Itinéraire, appel, horaires), filtre vendeur,
+   recherche (n°, client, produit, code-barres).
+5. Par colis : étape **« J'ai récupéré le colis chez le vendeur »** (heure enregistrée ; un colis payé passe à `shipped`),
+   puis remise avec signature + photo (+ Cash) comme avant.
+
+**Sécurité** : seul le hachage SHA-256 du jeton est stocké (colonne illisible par les rôles API) ; 20 jetons inconnus / 10 min /
+appelant puis blocage temporaire ; `get_courier_invitation` est la seule fonction ouverte à `anon` et ne renvoie que le nom de
+boutique + l'état ; RLS stricte inchangée ; garde-fou `paid_out` non touché.
+
+**Rollback** : `supabase/rollbacks/20261205070000_courier_invitations.rollback.sql`.

@@ -2,21 +2,27 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, RefreshCw, Truck, UserMinus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import {
-  COURIER_STATUS_LABELS_FR,
   courierDisplayName,
   couriersApi,
+  INVITE_STATUS_LABELS_FR,
+  inviteDisplayStatus,
+  inviteExpiryLabel,
   isOpenDelivery,
-  type CourierLinkStatus,
+  type InviteDisplayStatus,
   type SellerCourier,
 } from '../lib/couriers';
 
-const STATUS_STYLE: Record<CourierLinkStatus, string> = {
-  invited: 'bg-amber-100 text-amber-800',
+const STATUS_STYLE: Record<InviteDisplayStatus, string> = {
+  pending: 'bg-amber-100 text-amber-800',
+  expired: 'bg-red-100 text-red-700',
   active: 'bg-emerald-100 text-emerald-800',
   revoked: 'bg-gray-100 text-gray-500',
 };
 
-type FulfillmentLite = { id: string; seller_id: string; courier_id: string | null; status: string; delivered_by_role: string | null };
+type FulfillmentLite = {
+  id: string; seller_id: string; courier_id: string | null; status: string; delivered_by_role: string | null;
+  courier_picked_up_at: string | null;
+};
 
 /** Admin : tous les livreurs de tous les vendeurs (KLI-9). */
 export function AdminCouriersPanel() {
@@ -26,7 +32,7 @@ export function AdminCouriersPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<CourierLinkStatus | 'all'>('active');
+  const [filter, setFilter] = useState<InviteDisplayStatus | 'all'>('active');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,7 +54,7 @@ export function AdminCouriersPanel() {
         setSellers(map);
         const { data: f } = await supabase
           .from('order_fulfillments')
-          .select('id, seller_id, courier_id, status, delivered_by_role')
+          .select('id, seller_id, courier_id, status, delivered_by_role, courier_picked_up_at')
           .not('courier_id', 'is', null)
           .limit(1000);
         setFx((f ?? []) as FulfillmentLite[]);
@@ -66,12 +72,12 @@ export function AdminCouriersPanel() {
   useEffect(() => { load(); }, [load]);
 
   const counts = useMemo(() => {
-    const m: Record<string, { open: number; delivered: number }> = {};
+    const m: Record<string, { open: number; pickedUp: number; delivered: number }> = {};
     for (const f of fx) {
       if (!f.courier_id) continue;
       const k = `${f.seller_id}:${f.courier_id}`;
-      m[k] ??= { open: 0, delivered: 0 };
-      if (isOpenDelivery(f.status)) m[k].open += 1;
+      m[k] ??= { open: 0, pickedUp: 0, delivered: 0 };
+      if (isOpenDelivery(f.status)) { m[k].open += 1; if (f.courier_picked_up_at) m[k].pickedUp += 1; }
       else if (f.delivered_by_role === 'courier') m[k].delivered += 1;
     }
     return m;
@@ -91,17 +97,17 @@ export function AdminCouriersPanel() {
     }
   };
 
-  const visible = links.filter(l => filter === 'all' || l.status === filter);
+  const visible = links.filter(l => filter === 'all' || inviteDisplayStatus(l) === filter);
 
   return (
     <div className="space-y-4" data-testid="admin-couriers">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Truck className="w-5 h-5 text-brand" /> Livreurs</h2>
         <div className="ml-auto flex gap-1">
-          {(['active', 'invited', 'revoked', 'all'] as const).map(f => (
+          {(['active', 'pending', 'expired', 'revoked', 'all'] as const).map(f => (
             <button key={f} type="button" onClick={() => setFilter(f)}
               className={`px-3 py-1 text-xs rounded-full border ${filter === f ? 'bg-brand text-white border-brand' : 'bg-white text-gray-600'}`}>
-              {f === 'all' ? 'Tous' : COURIER_STATUS_LABELS_FR[f]} ({f === 'all' ? links.length : links.filter(l => l.status === f).length})
+              {f === 'all' ? 'Tous' : INVITE_STATUS_LABELS_FR[f]} ({f === 'all' ? links.length : links.filter(l => inviteDisplayStatus(l) === f).length})
             </button>
           ))}
           <button type="button" onClick={load} className="p-1 text-gray-500" aria-label="Actualiser"><RefreshCw className="w-4 h-4" /></button>
@@ -132,13 +138,14 @@ export function AdminCouriersPanel() {
                   <tr key={l.id}>
                     <td className="px-3 py-2">
                       <p className="font-medium text-slate-900">{courierDisplayName(l)}</p>
-                      <p className="text-xs text-gray-500">{l.email}{l.phone ? ` · ${l.phone}` : ''}</p>
+                      <p className="text-xs text-gray-500">{[(l.display_name ?? '').trim() ? l.email : null, l.phone].filter(Boolean).join(' · ') || 'Invitation par lien'}</p>
                     </td>
                     <td className="px-3 py-2 text-gray-700">{sellers[l.seller_id] ?? l.seller_id.slice(0, 8)}</td>
                     <td className="px-3 py-2">
-                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLE[l.status]}`}>{COURIER_STATUS_LABELS_FR[l.status]}</span>
+                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLE[inviteDisplayStatus(l)]}`}>{INVITE_STATUS_LABELS_FR[inviteDisplayStatus(l)]}</span>
+                      {inviteDisplayStatus(l) === 'pending' && l.invite_expires_at && <p className="text-[11px] text-gray-500 mt-0.5">{inviteExpiryLabel(l.invite_expires_at)}</p>}
                     </td>
-                    <td className="px-3 py-2 text-right">{c?.open ?? 0}</td>
+                    <td className="px-3 py-2 text-right">{c?.open ?? 0}{c?.pickedUp ? <span className="block text-[11px] text-gray-500">dont {c.pickedUp} récupéré{c.pickedUp > 1 ? 's' : ''}</span> : null}</td>
                     <td className="px-3 py-2 text-right">{c?.delivered ?? 0}</td>
                     <td className="px-3 py-2 text-right">
                       {l.status !== 'revoked' && (
