@@ -163,7 +163,8 @@ describe("parse rate sources", () => {
     // an injected script/style whose closing tag is "</script >" / "</style >".
     const html = `
       <html><head>
-        <script type="text/javascript">var decoy = "Taux de Référence 999.9999 Gourdes pour 1 dollar EU";</script >
+        <script type="text/javascript">var decoy = "Taux de Référence 999.9999 Gourdes pour 1 dollar EU";</script	
+ bar>
         <style type="text/css">/* Taux de Référence 888.8888 Gourdes pour 1 dollar EU */</style >
       </head><body>
         <div class="elementor-widget-container">

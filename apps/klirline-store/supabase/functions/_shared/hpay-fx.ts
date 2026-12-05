@@ -188,9 +188,9 @@ function parseFrenchDate(text: string): string | null {
 
 function stripTags(html: string): string {
   return html
-    // \s* before ">" so </script > / </style > are stripped too (CodeQL js/bad-tag-filter).
-    .replace(/<script[\s\S]*?<\/script\s*>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style\s*>/gi, " ")
+    // [^>]* so end tags like </script > or </script\t\n bar> are stripped (CodeQL js/bad-tag-filter).
+    .replace(/<script[\s\S]*?<\/script[^>]*>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style[^>]*>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/\s+/g, " ")
