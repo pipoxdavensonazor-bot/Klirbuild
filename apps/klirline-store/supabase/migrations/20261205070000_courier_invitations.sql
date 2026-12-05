@@ -20,7 +20,7 @@
      (valid / expired / used / revoked / invalid / rate_limited).
      accept_courier_invitation(token) (connecté) : valide le jeton côté serveur et
      lie le compte (e-mail OU autre) au vendeur — plus de contrainte « même e-mail ».
-     Limite de tentatives : 20 jetons inconnus / 10 min par appelant (+ IP si connue).
+     Limite de tentatives : 20 jetons inconnus / 10 min par appelant (compte si connecté, sinon IP).
   4. order_fulfillments.courier_picked_up_at : étape « récupéré chez le vendeur »
      (courier_mark_picked_up). Une fiche payée/en préparation passe à shipped.
   5. get_courier_parcels() / get_courier_sellers() : tableau de bord livreur
@@ -85,7 +85,8 @@ BEGIN
     h := NULL;
   END;
   v_ip := COALESCE(h ->> 'cf-connecting-ip', h ->> 'x-real-ip', split_part(COALESCE(h ->> 'x-forwarded-for', ''), ',', 1), '');
-  RETURN COALESCE(auth.uid()::text, 'anon') || '|' || btrim(v_ip);
+  -- connecté : clé = compte (stable, non contournable en changeant d'IP) ; anonyme : clé = IP
+  RETURN CASE WHEN auth.uid() IS NOT NULL THEN auth.uid()::text ELSE 'anon|' || btrim(v_ip) END;
 END $$;
 
 CREATE OR REPLACE FUNCTION public._courier_invite_rate_limited(p_key text)

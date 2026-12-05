@@ -231,6 +231,13 @@ SELECT pg_temp.check('RLS activée sur courier_invite_attempts', (SELECT relrows
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('C');
 SELECT set_config('request.headers','{"cf-connecting-ip":"203.0.113.11"}', true);
+-- connecté : la limite suit le compte, même si l'IP change
+DO $$ BEGIN FOR i IN 1..20 LOOP PERFORM set_config('request.headers', format('{"cf-connecting-ip":"198.51.100.%s"}', i), true); PERFORM public.accept_courier_invitation(lpad((i+100)::text,64,'0')); END LOOP; END $$;
+SELECT set_config('request.headers','{"cf-connecting-ip":"198.51.100.200"}', true);
+SELECT pg_temp.check('connecté : bloqué après 20 échecs même en changeant d''IP', pg_temp.accept('T1') = 'rate_limited');
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('Z');
 SELECT pg_temp.check('accept : jeton inconnu = invalid (pas d''exception)', pg_temp.accept('T1') IS NOT NULL AND (public.accept_courier_invitation('0'))->>'state'='invalid');
 RESET ROLE;
 
