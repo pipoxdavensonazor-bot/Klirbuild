@@ -56,6 +56,28 @@ function memoryCache(initial: FxQuote | null = null): FxCache & { writes: FxQuot
     },
   };
 }
+/** Hostname only — avoids CodeQL js/incomplete-url-substring-sanitization on URL.includes. */
+function hostnameOf(input: RequestInfo | URL): string | null {
+  try {
+    const raw = typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+    return new URL(raw).hostname;
+  } catch {
+    return null;
+  }
+}
+
+function isBrhHost(input: RequestInfo | URL): boolean {
+  const host = hostnameOf(input);
+  return host === "www.brh.ht" || host === "brh.ht";
+}
+
+function isOpenErApiHost(input: RequestInfo | URL): boolean {
+  return hostnameOf(input) === "open.er-api.com";
+}
 
 describe("convertHtgToCharge (CAD)", () => {
   it("converts HTG to CAD at the HTG/CAD rate, rounded up to the cent", () => {
@@ -132,7 +154,31 @@ describe("parse rate sources", () => {
       rate: 130.7568,
       publishedAt: "2026-11-28T12:00:00.000Z",
     });
+
     expect(parseBrhReferenceHtml("<p>130.7568</p>")).toBeNull();
+  });
+
+  it("ignores decoy rates in script/style even when the end tag has spaces", () => {
+    // Typical BRH page shape (labels + published date + reference rate), plus
+    // an injected script/style whose closing tag is "</script >" / "</style >".
+    const html = `
+      <html><head>
+        <script type="text/javascript">var decoy = "Taux de Référence 999.9999 Gourdes pour 1 dollar EU";</script	
+ bar>
+        <style type="text/css">/* Taux de Référence 888.8888 Gourdes pour 1 dollar EU */</style >
+      </head><body>
+        <div class="elementor-widget-container">
+          <p>28 Novembre 2026</p>
+          <h1>130.7568</h1>
+          <h6>Taux de Référence</h6>
+          <p>Gourdes pour 1 dollar EU</p>
+        </div>
+      </body></html>
+    `;
+    expect(parseBrhReferenceHtml(html)).toEqual({
+      rate: 130.7568,
+      publishedAt: "2026-11-28T12:00:00.000Z",
+    });
   });
 
   it("builds /v6/latest/<CUR> and parses CAD→HTG from rates.HTG", () => {
@@ -300,9 +346,8 @@ describe("resolveHtgPerUsdRate", () => {
       rates: { HTG: OBSERVED_ER_RATE },
     };
     const fetchImpl = (async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("brh.ht")) return new Response("not html", { status: 200 });
-      if (url.includes("open.er-api.com")) {
+      if (isBrhHost(input)) return new Response("not html", { status: 200 });
+      if (isOpenErApiHost(input)) {
         return new Response(JSON.stringify(body), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -330,7 +375,7 @@ describe("resolveHtgPerUsdRate", () => {
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input);
       calls.push(url);
-      if (url.includes("brh.ht")) return new Response("down", { status: 503 });
+      if (isBrhHost(input)) return new Response("down", { status: 503 });
       if (url === "https://open.er-api.com/v6/latest/CAD") {
         return new Response(JSON.stringify({
           result: "success",
@@ -363,7 +408,7 @@ describe("resolveHtgPerUsdRate", () => {
     const html = "<p>28 Novembre 2026</p><h1>130.7568</h1><h6>Taux de Référence</h6><p>Gourdes pour 1 dollar EU</p>";
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes("brh.ht")) return new Response(html, { status: 200 });
+      if (isBrhHost(input)) return new Response(html, { status: 200 });
       if (url === "https://open.er-api.com/v6/latest/USD") {
         return new Response(JSON.stringify({
           result: "success",
