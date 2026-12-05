@@ -126,6 +126,7 @@ export function courierErrorFr(message: string | null | undefined): string {
     [/Multi-seller cash order/i, 'Commande Cash avec plusieurs vendeurs : la confirmation des espèces est faite par Klirline.'],
     [/Signer name/i, 'Indiquez le nom de la personne qui signe.'],
     [/signature is required/i, 'Signature du client obligatoire.'],
+    [/Delivery photo is required/i, 'Photo de livraison obligatoire.'],
     [/Invalid delivery photo/i, 'Photo de livraison invalide, reprenez-la.'],
     [/Cannot confirm delivery from status/i, 'Cette livraison ne peut plus être confirmée (statut déjà changé).'],
     [/not paid|not payable/i, 'Commande non payée : ne remettez pas le colis, contactez le vendeur.'],
@@ -162,7 +163,7 @@ export const couriersApi = {
     fulfillmentId: string;
     signaturePath: string;
     signedName: string;
-    photoPath?: string | null;
+    photoPath: string;
     note?: string | null;
     cashReceived?: boolean;
   }) =>
@@ -170,7 +171,7 @@ export const couriersApi = {
       p_fulfillment_id: args.fulfillmentId,
       p_signature_path: args.signaturePath,
       p_signed_name: args.signedName.trim(),
-      p_photo_path: args.photoPath || null,
+      p_photo_path: args.photoPath,
       p_note: args.note?.trim() || null,
       p_cash_received: Boolean(args.cashReceived),
     }),

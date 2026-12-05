@@ -5,8 +5,8 @@
 2. Envoyer l'invitation (bouton « Copier l'invitation » ou WhatsApp) : le livreur crée / ouvre
    son compte klirline.com **avec cet e-mail confirmé**, puis ouvre `/livreur` → statut **Actif**.
 3. Dans chaque fiche livraison : bloc « Livreur » → choisir le livreur → Enregistrer.
-4. Après la remise : la fiche passe **Livré**, signature + photo visibles dans la fiche.
-   Le vendeur demande ensuite son versement comme avant (« Demander le versement »).
+4. Après la remise : la fiche passe **Versement prêt**, signature + photo visibles dans la fiche.
+   Le versement reste à effectuer par Klirline (le garde-fou interdit « versé » sans versement réel).
 5. « Retirer » un livreur : ses livraisons non terminées lui sont retirées.
 
 ## Livreur — `/livreur` (mobile)
@@ -15,7 +15,7 @@
 - Remise : nom du signataire, signature au doigt, photo facultative, note. Cash : case
   « J'ai reçu X HTG » obligatoire → commande `completed` + journal `cash_order_events`
   (`cash_confirmed_courier`, rôle `courier`). Cash multi-vendeurs : refusé (admin).
-- La fiche passe à `delivered` (jamais `payout_ready` / `paid_out`).
+- Photo obligatoire. La fiche passe à `payout_ready` (jamais `paid_out`).
 
 ## Admin — onglet « Livreurs »
 Tous les liens vendeur ↔ livreur, nombre de livraisons en cours / livrées, bouton Retirer.

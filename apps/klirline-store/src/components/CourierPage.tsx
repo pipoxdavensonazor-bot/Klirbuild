@@ -217,6 +217,7 @@ function CourierDeliveryDetail({ row, onDone }: { row: CourierDelivery; onDone: 
   const confirm = async () => {
     setError('');
     if (signedName.trim().length < 2) { setError('Indiquez le nom de la personne qui signe.'); return; }
+    if (!photoPath) { setError('Photo de livraison obligatoire.'); return; }
     if (!sigRef.current?.hasInk()) { setError('Faites signer le client dans le cadre.'); return; }
     if (cash && !cashOk) { setError(`Encaissez ${formatHtg(Number(row.cash_to_collect))} et cochez la case.`); return; }
     setBusy(true);
@@ -319,7 +320,7 @@ function CourierDeliveryDetail({ row, onDone }: { row: CourierDelivery; onDone: 
           ) : (
             <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}
               className="w-full border-2 border-dashed border-gray-300 rounded-xl py-4 text-sm text-gray-700 flex items-center justify-center gap-2">
-              <Camera className="w-5 h-5 text-brand" /> Photo du colis (facultatif)
+              <Camera className="w-5 h-5 text-brand" /> Photo du colis (obligatoire)
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"
@@ -359,7 +360,7 @@ function CourierDeliveryDetail({ row, onDone }: { row: CourierDelivery; onDone: 
             Heure enregistrée automatiquement à la validation : {new Date().toLocaleString('fr-FR')} (approx.).
           </p>
 
-          <button type="button" disabled={busy || !hasSig || (cash && !cashOk)} onClick={confirm}
+          <button type="button" disabled={busy || !hasSig || !photoPath || (cash && !cashOk)} onClick={confirm}
             className="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-semibold disabled:opacity-50 flex items-center justify-center gap-2">
             {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
             Valider la livraison

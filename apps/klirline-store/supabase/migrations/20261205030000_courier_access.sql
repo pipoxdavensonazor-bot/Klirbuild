@@ -20,14 +20,14 @@
      assignées par un vendeur dont il est livreur actif. Adresse, téléphone,
      articles du vendeur, montant à encaisser si Cash.
 
-  4. courier_confirm_delivery() : signature obligatoire (fichier déjà envoyé
+  4. courier_confirm_delivery() : signature + photo obligatoires (fichiers déjà envoyés
      dans le bucket privé delivery-proofs, dossier du livreur), nom du
-     signataire, photo facultative. Cash : le livreur doit cocher « espèces
+     signataire. Cash : le livreur doit cocher « espèces
      reçues » ; la commande passe completed + journal cash_order_events
      (action cash_confirmed_courier, rôle courier). Commande Cash multi-vendeurs :
-     refusée (confirmation par l'admin). La fiche passe à delivered — jamais
-     payout_ready ni paid_out : le vendeur demande ensuite son versement comme
-     aujourd'hui. Le trigger order_fulfillments_paid_out_guard n'est pas modifié.
+     refusée (confirmation par l'admin). La fiche passe à payout_ready (comme
+     seller_confirm_delivery) — jamais paid_out. Le trigger
+     order_fulfillments_paid_out_guard n'est pas modifié.
 
   5. Storage : le vendeur peut lire la photo / signature référencées par SES
      fiches (le livreur les envoie dans son propre dossier). L'admin les lit
@@ -408,9 +408,12 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM storage.objects so WHERE so.bucket_id = 'delivery-proofs' AND so.name = v_sig) THEN
     RAISE EXCEPTION 'Client signature is required' USING ERRCODE = '22023';
   END IF;
-  IF v_photo IS NOT NULL AND (
-     split_part(v_photo, '/', 1) <> v_uid::text
-     OR NOT EXISTS (SELECT 1 FROM storage.objects so WHERE so.bucket_id = 'delivery-proofs' AND so.name = v_photo)) THEN
+  -- Photo de livraison OBLIGATOIRE (comme pour le vendeur), envoyée par CE livreur.
+  IF v_photo IS NULL THEN
+    RAISE EXCEPTION 'Delivery photo is required' USING ERRCODE = '22023';
+  END IF;
+  IF split_part(v_photo, '/', 1) <> v_uid::text
+     OR NOT EXISTS (SELECT 1 FROM storage.objects so WHERE so.bucket_id = 'delivery-proofs' AND so.name = v_photo) THEN
     RAISE EXCEPTION 'Invalid delivery photo' USING ERRCODE = '22023';
   END IF;
 
@@ -438,9 +441,11 @@ BEGIN
     RAISE EXCEPTION 'Order is not paid (status %)', o.status USING ERRCODE = '22023';
   END IF;
 
-  -- Livré seulement : jamais payout_ready / paid_out ici.
+  -- payout_ready comme seller_confirm_delivery ; JAMAIS paid_out (garde-fou intact :
+  -- seul un versement réel enregistré par l'admin peut y mener).
   UPDATE public.order_fulfillments
-  SET status = 'delivered',
+  SET status = 'payout_ready',
+      payout_ready_at = COALESCE(payout_ready_at, now()),
       delivered_at = now(),
       shipped_at = COALESCE(shipped_at, now()),
       client_signature_path = v_sig,

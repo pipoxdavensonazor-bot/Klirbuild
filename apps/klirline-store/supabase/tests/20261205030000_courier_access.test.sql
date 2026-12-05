@@ -1,5 +1,5 @@
 -- Tests KLI-9 : à exécuter APRÈS la migration, dans BEGIN … ROLLBACK (rien n’est conservé).
--- Ex. : { echo BEGIN; cat migrations/20261205030000_courier_access.sql tests/20261205030000_courier_access.test.sql; echo ROLLBACK; } | API Management /database/query
+-- Ex. : { echo "BEGIN;"; cat migrations/20261205030000_courier_access.sql tests/20261205030000_courier_access.test.sql; echo "ROLLBACK;"; } | API Management /database/query
 
 -- ===== fixtures (postgres)
 CREATE TEMP TABLE t(n serial, name text, ok boolean, detail text);
@@ -35,7 +35,9 @@ INSERT INTO public.order_fulfillments(order_id,seller_id,status,gross_amount,com
 INSERT INTO ids SELECT 'F'||right(order_id::text,1), id FROM public.order_fulfillments WHERE order_id::text LIKE '22222222-%' AND seller_id=(SELECT v FROM ids WHERE k='S');
 INSERT INTO storage.objects(bucket_id,name,owner) VALUES
  ('delivery-proofs',(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png',(SELECT v FROM ids WHERE k='C')),
- ('delivery-proofs',(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png',(SELECT v FROM ids WHERE k='Z'));
+ ('delivery-proofs',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg',(SELECT v FROM ids WHERE k='C')),
+ ('delivery-proofs',(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png',(SELECT v FROM ids WHERE k='Z')),
+ ('delivery-proofs',(SELECT v FROM ids WHERE k='Z')||'/delivery-kli9.jpg',(SELECT v FROM ids WHERE k='Z'));
 
 CREATE OR REPLACE FUNCTION pg_temp.as_user(k text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -86,23 +88,26 @@ SELECT pg_temp.check('montant à encaisser F2 = 0 (payé en ligne)', (SELECT cas
 SELECT pg_temp.check('C ne lit pas order_fulfillments en direct', (SELECT count(*)=0 FROM public.order_fulfillments));
 SELECT pg_temp.as_user('Z');
 SELECT pg_temp.check('Z : 0 livraison', (SELECT count(*)=0 FROM public.get_courier_deliveries()));
-SELECT pg_temp.expect_err('Z ne peut pas confirmer F1', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png','Client'), 'Forbidden');
+SELECT pg_temp.expect_err('Z ne peut pas confirmer F1', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png','Client',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'), 'Forbidden');
 SELECT pg_temp.as_user('C');
-SELECT pg_temp.expect_err('Cash sans espèces cochées refusé', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,false)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un'), 'Cash must be collected');
-SELECT pg_temp.expect_err('signature dans le dossier d''un autre refusée', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png','Client Un'), 'signature is required');
-SELECT pg_temp.expect_err('signature inexistante refusée', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/nope.png','Client Un'), 'signature is required');
-SELECT pg_temp.expect_err('nom signataire obligatoire', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png',' '), 'Signer name');
-SELECT pg_temp.expect_err('Cash multi-vendeurs refusé', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,true)',(SELECT v FROM ids WHERE k='F4'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Quatre'), 'Multi-seller');
-SELECT pg_temp.check('remise Cash F1 OK', (SELECT (r->>'status')='delivered' AND (r->>'cash_confirmed')::boolean FROM public.courier_confirm_delivery((SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un',null,'remis en main propre',true) r));
-SELECT pg_temp.check('remise F1 idempotente', (SELECT (r->>'already')::boolean FROM public.courier_confirm_delivery((SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un',null,null,true) r));
-SELECT pg_temp.check('remise en ligne F2 OK', (SELECT (r->>'status')='delivered' AND NOT (r->>'cash_confirmed')::boolean FROM public.courier_confirm_delivery((SELECT v FROM ids WHERE k='F2'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Deux') r));
+SELECT pg_temp.expect_err('Cash sans espèces cochées refusé', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,false)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'), 'Cash must be collected');
+SELECT pg_temp.expect_err('signature dans le dossier d''un autre refusée', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png','Client Un',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'), 'signature is required');
+SELECT pg_temp.expect_err('signature inexistante refusée', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/nope.png','Client Un',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'), 'signature is required');
+SELECT pg_temp.expect_err('nom signataire obligatoire', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png',' ',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'), 'Signer name');
+SELECT pg_temp.expect_err('photo obligatoire', format('SELECT public.courier_confirm_delivery(%L,%L,%L,null,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un'), 'photo is required');
+SELECT pg_temp.expect_err('photo d''un autre refusée', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,true)',(SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un',(SELECT v FROM ids WHERE k='Z')||'/delivery-kli9.jpg'), 'Invalid delivery photo');
+SELECT pg_temp.expect_err('Cash multi-vendeurs refusé', format('SELECT public.courier_confirm_delivery(%L,%L,%L,%L,null,true)',(SELECT v FROM ids WHERE k='F4'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Quatre',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'), 'Multi-seller');
+SELECT pg_temp.check('remise Cash F1 OK -> payout_ready', (SELECT (r->>'status')='payout_ready' AND (r->>'cash_confirmed')::boolean FROM public.courier_confirm_delivery((SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg','remis en main propre',true) r));
+SELECT pg_temp.check('remise F1 idempotente', (SELECT (r->>'already')::boolean FROM public.courier_confirm_delivery((SELECT v FROM ids WHERE k='F1'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Un',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg',null,true) r));
+SELECT pg_temp.check('remise en ligne F2 OK -> payout_ready', (SELECT (r->>'status')='payout_ready' AND NOT (r->>'cash_confirmed')::boolean FROM public.courier_confirm_delivery((SELECT v FROM ids WHERE k='F2'),(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png','Client Deux',(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg') r));
 SELECT pg_temp.expect_err('C ne peut pas passer paid_out (UPDATE direct)', format('UPDATE public.order_fulfillments SET status=%L WHERE id=%L','paid_out',(SELECT v FROM ids WHERE k='F2')), 'permission denied');
 SELECT pg_temp.expect_err('C ne peut pas demander le versement', format('SELECT public.seller_claim_payout(%L)',(SELECT v FROM ids WHERE k='F2')), 'Forbidden');
 SELECT pg_temp.check('C ne lit pas cash_order_events', (SELECT count(*)=0 FROM public.cash_order_events));
 SELECT pg_temp.as_user('S');
 SELECT pg_temp.check('vendeur lit la signature du livreur (storage)', (SELECT count(*)=1 FROM storage.objects WHERE bucket_id='delivery-proofs' AND name=(SELECT v FROM ids WHERE k='C')||'/signature-kli9.png'));
 SELECT pg_temp.check('vendeur ne lit pas un fichier non lié', (SELECT count(*)=0 FROM storage.objects WHERE bucket_id='delivery-proofs' AND name=(SELECT v FROM ids WHERE k='Z')||'/signature-kli9.png'));
-SELECT pg_temp.check('versement vendeur après livraison livreur = payout_ready', (SELECT status='payout_ready' FROM public.seller_claim_payout((SELECT v FROM ids WHERE k='F2'))));
+SELECT pg_temp.check('seller_claim_payout idempotent (déjà payout_ready)', (SELECT status='payout_ready' FROM public.seller_claim_payout((SELECT v FROM ids WHERE k='F2'))));
+SELECT pg_temp.check('vendeur lit la photo du livreur (storage)', (SELECT count(*)=1 FROM storage.objects WHERE bucket_id='delivery-proofs' AND name=(SELECT v FROM ids WHERE k='C')||'/delivery-kli9.jpg'));
 SELECT pg_temp.as_user('S2');
 SELECT pg_temp.expect_err('autre vendeur ne peut pas retirer le livreur', format('SELECT public.seller_revoke_courier(%L)',(SELECT id FROM public.seller_couriers LIMIT 1)), 'not found|Forbidden');
 RESET ROLE;
@@ -110,7 +115,7 @@ SELECT pg_temp.expect_err('S2 retrait refusé (id réel)', format($q$SET LOCAL R
 RESET ROLE;
 SELECT pg_temp.check('O1 completed, encaissé par C', (SELECT status='completed' AND cash_received_by=(SELECT v FROM ids WHERE k='C') FROM public.orders WHERE id='22222222-0000-0000-0000-000000000001'));
 SELECT pg_temp.check('journal cash_confirmed_courier', (SELECT count(*)=1 FROM public.cash_order_events WHERE order_id='22222222-0000-0000-0000-000000000001' AND action='cash_confirmed_courier' AND actor_role='courier'));
-SELECT pg_temp.check('F1 livré par livreur', (SELECT status='delivered' AND delivered_by_role='courier' AND client_signed_name='Client Un' AND client_signed_at IS NOT NULL FROM public.order_fulfillments WHERE id=(SELECT v FROM ids WHERE k='F1')));
+SELECT pg_temp.check('F1 payout_ready par livreur', (SELECT status='payout_ready' AND payout_ready_at IS NOT NULL AND delivery_photo_url IS NOT NULL AND delivered_by_role='courier' AND client_signed_name='Client Un' AND client_signed_at IS NOT NULL FROM public.order_fulfillments WHERE id=(SELECT v FROM ids WHERE k='F1')));
 SELECT pg_temp.expect_err('garde-fou paid_out intact', format('UPDATE public.order_fulfillments SET status=%L WHERE id=%L','paid_out',(SELECT v FROM ids WHERE k='F2')), 'paid_out requires');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('S');

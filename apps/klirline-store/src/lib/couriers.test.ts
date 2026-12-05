@@ -69,6 +69,7 @@ describe('courier helpers', () => {
     expect(courierErrorFr('Cash must be collected before confirming delivery')).toMatch(/espèces/);
     expect(courierErrorFr('Could not find the function public.get_courier_deliveries')).toMatch(/migration/);
     expect(courierErrorFr('Forbidden')).toMatch(/refusé/);
+    expect(courierErrorFr('Delivery photo is required')).toMatch(/Photo de livraison obligatoire/);
   });
 
   it('routes /livreur', () => {
@@ -80,11 +81,12 @@ describe('courier helpers', () => {
 });
 
 describe('courier migration safety', () => {
-  it('never moves a fulfillment to payout_ready or paid_out', () => {
+  it('moves to payout_ready (never paid_out) and requires a photo', () => {
     const confirm = migration.slice(migration.indexOf('FUNCTION public.courier_confirm_delivery'));
     const body = confirm.slice(0, confirm.indexOf('$$;'));
-    expect(body).toContain("status = 'delivered'");
-    expect(body).not.toMatch(/status\s*=\s*'(payout_ready|paid_out)'/);
+    expect(body).toContain("status = 'payout_ready'");
+    expect(body).not.toMatch(/status\s*=\s*'paid_out'/);
+    expect(body).toContain("'Delivery photo is required'");
   });
 
   it('keeps the paid_out guard untouched and has RLS on the new table', () => {
