@@ -84,8 +84,7 @@ export function SellerCouriersPanel({ onChanged }: Props) {
       const invite = await couriersApi.createInvite(email, name, phone);
       setFresh({ invite, phone: phone.trim() || null, name: name.trim() || null });
       setEmail(''); setName(''); setPhone('');
-      await load();
-      onChanged?.();
+      await load(); // pas de onChanged ici : un lien en attente ne change aucune assignation (et le rechargement parent masquerait le lien affiché)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Création impossible');
     } finally {
@@ -205,7 +204,7 @@ export function SellerCouriersPanel({ onChanged }: Props) {
                 <div className="flex-1 min-w-[12rem]">
                   <p className="text-sm font-semibold text-slate-900">{courierDisplayName(l)}</p>
                   <p className="text-xs text-gray-500">
-                    {[l.email, l.phone].filter(Boolean).join(' · ') || 'Aucun contact enregistré'}
+                    {[(l.display_name ?? '').trim() ? l.email : null, l.phone].filter(Boolean).join(' · ') || 'Aucun contact enregistré'}
                     {st === 'pending' && l.invite_expires_at ? ` · ${inviteExpiryLabel(l.invite_expires_at)}` : ''}
                     {st === 'active' && l.accepted_at ? ` · depuis le ${new Date(l.accepted_at).toLocaleDateString('fr-FR')}` : ''}
                   </p>

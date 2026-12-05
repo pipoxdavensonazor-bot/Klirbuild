@@ -138,7 +138,7 @@ export function AdminCouriersPanel() {
                   <tr key={l.id}>
                     <td className="px-3 py-2">
                       <p className="font-medium text-slate-900">{courierDisplayName(l)}</p>
-                      <p className="text-xs text-gray-500">{[l.email, l.phone].filter(Boolean).join(' · ') || 'Invitation par lien'}</p>
+                      <p className="text-xs text-gray-500">{[(l.display_name ?? '').trim() ? l.email : null, l.phone].filter(Boolean).join(' · ') || 'Invitation par lien'}</p>
                     </td>
                     <td className="px-3 py-2 text-gray-700">{sellers[l.seller_id] ?? l.seller_id.slice(0, 8)}</td>
                     <td className="px-3 py-2">

@@ -178,7 +178,7 @@ export function CourierPage({ onBack, onSignIn }: Props) {
           <div className="flex gap-2">
             <label className="flex-1 relative">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher (n°, client, produit, code-barres)"
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un colis…"
                 aria-label="Rechercher un colis" data-testid="parcel-search"
                 className="w-full border border-gray-300 rounded-xl pl-9 pr-3 py-2.5 text-sm bg-white" />
             </label>
