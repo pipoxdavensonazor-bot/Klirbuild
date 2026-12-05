@@ -35,6 +35,7 @@ export function ReturnsPanel({ mode }: { mode: Mode }) {
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [scan, setScan] = useState('');
   const [sellerId, setSellerId] = useState<string | undefined>();
+  const [hasPickup, setHasPickup] = useState(true);
   const scanRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -45,6 +46,10 @@ export function ReturnsPanel({ mode }: { mode: Mode }) {
         const { data: { user } } = await supabase.auth.getUser();
         uid = user?.id;
         setSellerId(uid);
+        if (uid) {
+          const { data: pp } = await supabase.from('seller_pickup_points').select('address').eq('seller_id', uid).maybeSingle();
+          setHasPickup(Boolean(pp?.address));
+        }
       }
       let q = supabase.from('return_requests')
         .select('*, return_request_items(*), return_events(*), orders(payment_method, total, shipping_full_name, shipping_phone, status), order_fulfillments(status, commission_rate, net_amount, commission_settled_at)')
@@ -110,15 +115,15 @@ export function ReturnsPanel({ mode }: { mode: Mode }) {
       ) : rows.length === 0 ? (
         <div className="bg-white rounded-xl border py-12 text-center text-gray-500 text-sm">Aucun retour.</div>
       ) : (
-        rows.map(r => <ReturnCard key={r.id} r={r} mode={mode} busy={busy} run={run} sellerId={sellerId} onTicket={() => setTicketId(r.id)} />)
+        rows.map(r => <ReturnCard key={r.id} r={r} mode={mode} busy={busy} run={run} sellerId={sellerId} missingPickup={mode === 'seller' && !hasPickup} onTicket={() => setTicketId(r.id)} />)
       )}
       {ticketId && <ReturnTicket returnId={ticketId} onClose={() => { setTicketId(null); load(); }} />}
     </div>
   );
 }
 
-function ReturnCard({ r, mode, busy, run, sellerId, onTicket }: {
-  r: Row; mode: Mode; busy: boolean; sellerId?: string; onTicket: () => void;
+function ReturnCard({ r, mode, busy, run, sellerId, onTicket, missingPickup }: {
+  r: Row; mode: Mode; busy: boolean; sellerId?: string; onTicket: () => void; missingPickup?: boolean;
   run: (fn: () => Promise<string | void>) => Promise<void>;
 }) {
   const actions = availableReturnActions(mode, r);
@@ -180,6 +185,11 @@ function ReturnCard({ r, mode, busy, run, sellerId, onTicket }: {
       )}
       {actions.includes('approve') && (
         <div className="border-t pt-2 space-y-2">
+          {missingPickup && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-testid="missing-pickup">
+              Vous n’avez pas encore de point de retrait : renseignez-le (onglet Livraisons › Point de retrait) avant d’approuver ce retour. Vous pouvez refuser sans point de retrait.
+            </p>
+          )}
           <input value={note} onChange={e => setNote(e.target.value)} placeholder="Motif (obligatoire pour refuser)" className="w-full border rounded-lg px-3 py-1.5 text-xs" />
           {mode === 'admin' && (
             <select value={dest} onChange={e => setDest(e.target.value as typeof dest)} className="border rounded-lg px-2 py-1.5 text-xs">
@@ -190,7 +200,7 @@ function ReturnCard({ r, mode, busy, run, sellerId, onTicket }: {
           )}
           <div className="flex gap-2">
             <button disabled={busy} onClick={() => run(async () => { const x = await returnsApi.decide(r.id, true, note, dest || undefined); void returnsApi.notify(x.id, 'approved'); return `Retour ${x.rma} approuvé.`; })}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white disabled:opacity-50"><CheckCircle className="w-3.5 h-3.5" /> Approuver</button>
+              className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white disabled:opacity-50" ><CheckCircle className="w-3.5 h-3.5" /> Approuver</button>
             <button disabled={busy} onClick={() => run(async () => { const x = await returnsApi.decide(r.id, false, note); void returnsApi.notify(x.id, 'rejected'); return `Retour ${x.rma} refusé.`; })}
               className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white disabled:opacity-50"><XCircle className="w-3.5 h-3.5" /> Refuser</button>
           </div>
@@ -282,7 +292,7 @@ function AdminReturnSettings() {
             <input type="number" min={1} max={90} value={s.window_days} onChange={e => set('window_days', Number(e.target.value))} className="w-full border rounded px-2 py-1.5" /></label>
           <label className="text-xs">Adresse de retour par défaut
             <select value={s.default_destination} onChange={e => set('default_destination', e.target.value)} className="w-full border rounded px-2 py-1.5">
-              <option value="seller">Point de retrait du vendeur (sinon bureau)</option>
+              <option value="seller">Point de retrait du vendeur</option>
               <option value="klirline">Bureau Klirline</option>
             </select></label>
           <input placeholder="Nom (ex. Bureau Klirline)" value={s.office_label ?? ''} onChange={e => set('office_label', e.target.value)} className="border rounded px-2 py-1.5 text-xs" />

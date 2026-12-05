@@ -86,7 +86,9 @@ export function buildReturnEmail(input: ReturnEmailInput): { subject: string; te
         lines.push("", `Adresse de retour : ${[input.addressLabel?.trim(), input.address.trim()].filter(Boolean).join(" — ")}`);
       }
       if (input.instructions?.trim()) lines.push(`Instructions : ${input.instructions.trim().slice(0, 300)}`);
-      if (input.returnMethod === "taxi") lines.push("Les frais de taxi sont à régler selon les conditions de retour affichées sur le site.");
+      if (input.returnMethod === "taxi" || input.returnMethod === "courier") {
+        lines.push("Les frais de taxi ou de livreur pour renvoyer le colis sont toujours à votre charge et ne sont jamais remboursés. Seul le prix des articles retournés est remboursé.");
+      }
       break;
     case "rejected":
       subject = `Retour ${input.rma} refusé — KlirMarket`;

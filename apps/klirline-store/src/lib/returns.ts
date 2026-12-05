@@ -101,7 +101,10 @@ export type CourierReturn = {
 };
 
 // ---------------------------------------------------------------- constantes / libellés
-export const RETURN_WINDOW_DAYS_DEFAULT = 14;
+export const RETURN_WINDOW_DAYS_DEFAULT = 7;
+/** Frais de taxi / livreur pour renvoyer le colis : toujours au client, jamais remboursés (choix de Philippe). */
+export const RETURN_SHIPPING_COST_NOTICE_FR =
+  'Les frais de taxi ou de livreur pour renvoyer le colis sont toujours à votre charge et ne sont jamais remboursés. Seul le prix des articles retournés est remboursé.';
 export const RETURN_MAX_PHOTOS = 5;
 export const RETURN_DESCRIPTION_MIN = 10;
 export const RETURN_NOTE_MIN = 5;
@@ -265,7 +268,8 @@ export function returnErrorFr(message: string | null | undefined): string {
     [/Description must be/i, 'Décrivez le problème (10 caractères minimum).'],
     [/Quantity not returnable/i, 'Quantité trop élevée (déjà en retour ?).'],
     [/single seller/i, 'Une demande par vendeur : sélectionnez les articles d’une seule boutique.'],
-    [/No return address/i, 'Aucune adresse de retour : renseignez votre point de retrait ou demandez à l’admin l’adresse du bureau.'],
+    [/Seller pickup point missing/i, 'Ce vendeur n’a pas de point de retrait : il doit d’abord le renseigner (Tableau de bord › Livraisons › Point de retrait) avant d’approuver un retour.'],
+    [/office address not configured/i, 'L’adresse du bureau Klirline n’est pas encore renseignée : choisissez l’adresse du vendeur.'],
     [/reason \(>= 5/i, 'Motif obligatoire (5 caractères minimum).'],
     [/note \(>= 5/i, 'Note obligatoire (5 caractères minimum).'],
     [/only after the product is received/i, 'Remboursement possible seulement après réception du produit.'],

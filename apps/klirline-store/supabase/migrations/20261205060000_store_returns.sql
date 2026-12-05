@@ -13,6 +13,10 @@
   - Le trigger order_fulfillments_paid_out_guard n'est pas modifié ; le statut des fiches
     vendeur n'est jamais changé ici (seuls montants / colonnes de remboursement).
 
+  Choix de Philippe (2026-12-05) : délai 7 jours après livraison ; frais de taxi / livreur du retour toujours
+  à la charge du client, jamais remboursés ; adresse par défaut = point de retrait du vendeur (pas de repli sur
+  le bureau : sans point de retrait, l'approbation est refusée) ; adresse du bureau Klirline laissée vide.
+
   Statuts : requested → approved | rejected → in_transit → received → refunded | refund_partial
             (cancelled : l'acheteur retire sa demande avant réception).
 */
@@ -20,7 +24,7 @@
 -- ---------------------------------------------------------------- 0. réglages (une seule ligne)
 CREATE TABLE IF NOT EXISTS public.return_settings (
   id boolean PRIMARY KEY DEFAULT true CHECK (id),
-  window_days integer NOT NULL DEFAULT 14 CHECK (window_days BETWEEN 1 AND 90),
+  window_days integer NOT NULL DEFAULT 7 CHECK (window_days BETWEEN 1 AND 90),
   default_destination text NOT NULL DEFAULT 'seller' CHECK (default_destination IN ('seller', 'klirline')),
   office_label text CHECK (office_label IS NULL OR length(office_label) <= 80),
   office_address text CHECK (office_address IS NULL OR length(office_address) BETWEEN 3 AND 300),
@@ -276,8 +280,8 @@ BEGIN
     RAISE EXCEPTION 'This order cannot be returned (seller fulfillment %)', COALESCE(f.status, 'missing') USING ERRCODE = '22023';
   END IF;
   SELECT * INTO s FROM public.return_settings WHERE id;
-  IF f.delivered_at IS NOT NULL AND now() > f.delivered_at + make_interval(days => COALESCE(s.window_days, 14)) THEN
-    RAISE EXCEPTION 'Return window expired (% days after delivery)', COALESCE(s.window_days, 14) USING ERRCODE = '22023';
+  IF f.delivered_at IS NOT NULL AND now() > f.delivered_at + make_interval(days => COALESCE(s.window_days, 7)) THEN
+    RAISE EXCEPTION 'Return window expired (% days after delivery)', COALESCE(s.window_days, 7) USING ERRCODE = '22023';
   END IF;
   SELECT count(*) INTO v_count FROM public.return_requests WHERE order_id = o.id;
   IF v_count >= 10 THEN RAISE EXCEPTION 'Too many return requests for this order' USING ERRCODE = '22023'; END IF;
@@ -371,20 +375,19 @@ BEGIN
   v_dest := COALESCE(NULLIF(p_destination, ''), s.default_destination, 'seller');
   IF v_dest NOT IN ('seller', 'klirline') THEN RAISE EXCEPTION 'Invalid destination' USING ERRCODE = '22023'; END IF;
   IF v_dest = 'seller' THEN
+    -- Pas de repli silencieux : sans point de retrait, le vendeur doit d'abord le renseigner.
     SELECT * INTO pp FROM public.seller_pickup_points WHERE seller_id = r.seller_id;
-    IF FOUND AND pp.address IS NOT NULL THEN
-      v_label := COALESCE((SELECT va.business_name FROM public.vendor_applications va
-                           WHERE va.user_id = r.seller_id AND va.status = 'approved'
-                           ORDER BY va.created_at DESC LIMIT 1), 'Boutique du vendeur');
-      v_addr := concat_ws(', ', pp.address, pp.city, pp.department);
-      v_instr := pp.instructions;
-    ELSE
-      v_dest := 'klirline'; -- pas d'adresse vendeur : repli sur le bureau Klirline
+    IF NOT FOUND OR pp.address IS NULL THEN
+      RAISE EXCEPTION 'Seller pickup point missing: the seller must set a pickup point before approving a return' USING ERRCODE = '22023';
     END IF;
-  END IF;
-  IF v_dest = 'klirline' THEN
+    v_label := COALESCE((SELECT va.business_name FROM public.vendor_applications va
+                         WHERE va.user_id = r.seller_id AND va.status = 'approved'
+                         ORDER BY va.created_at DESC LIMIT 1), 'Boutique du vendeur');
+    v_addr := concat_ws(', ', pp.address, pp.city, pp.department);
+    v_instr := pp.instructions;
+  ELSE
     IF s.office_address IS NULL THEN
-      RAISE EXCEPTION 'No return address configured (seller pickup point or Klirline office)' USING ERRCODE = '22023';
+      RAISE EXCEPTION 'Klirline office address not configured' USING ERRCODE = '22023';
     END IF;
     v_label := COALESCE(s.office_label, 'Bureau Klirline');
     v_addr := concat_ws(', ', s.office_address, s.office_city);

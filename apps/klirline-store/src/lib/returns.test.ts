@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  OPEN_RETURN_STATUSES, RETURN_STATUS_LABELS_FR, availableReturnActions, canRefund, conditionNeedsNote, isReturnEligible,
+  OPEN_RETURN_STATUSES, RETURN_SHIPPING_COST_NOTICE_FR, RETURN_STATUS_LABELS_FR, RETURN_WINDOW_DAYS_DEFAULT, availableReturnActions, canRefund, conditionNeedsNote, isReturnEligible,
   isValidRma, normalizeRma, refundMethodsFor, returnDeadline, returnErrorFr, returnItemsTotal, returnableQuantity, splitRefund,
   type ReturnRequest,
 } from './returns';
@@ -14,14 +14,15 @@ const notifyFn = readFileSync(new URL('../../supabase/functions/return-notify/in
 
 describe('délai et éligibilité', () => {
   const now = new Date('2026-12-20T12:00:00Z');
-  it('14 jours après la livraison par défaut', () => {
-    expect(returnDeadline('2026-12-01T12:00:00Z')?.toISOString()).toBe('2026-12-15T12:00:00.000Z');
+  it('7 jours après la livraison par défaut', () => {
+    expect(RETURN_WINDOW_DAYS_DEFAULT).toBe(7);
+    expect(returnDeadline('2026-12-01T12:00:00Z')?.toISOString()).toBe('2026-12-08T12:00:00.000Z');
     expect(returnDeadline(null)).toBeNull();
   });
   it('commande payée et livrée dans le délai', () => {
-    expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'payout_ready', deliveredAt: '2026-12-10T00:00:00Z', now })).toBe(true);
-    expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'payout_ready', deliveredAt: '2026-12-01T00:00:00Z', now })).toBe(false);
-    expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'payout_ready', deliveredAt: '2026-12-01T00:00:00Z', windowDays: 30, now })).toBe(true);
+    expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'payout_ready', deliveredAt: '2026-12-15T00:00:00Z', now })).toBe(true);
+    expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'payout_ready', deliveredAt: '2026-12-10T00:00:00Z', now })).toBe(false);
+    expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'payout_ready', deliveredAt: '2026-12-10T00:00:00Z', windowDays: 14, now })).toBe(true);
   });
   it('payée non livrée : possible ; non payée / annulée : non', () => {
     expect(isReturnEligible({ orderStatus: 'completed', fulfillmentStatus: 'paid', deliveredAt: null, now })).toBe(true);
@@ -121,6 +122,26 @@ describe('remboursements prestataires (désactivés par défaut)', () => {
     expect(hpayRefundEligibility({ ...base, paidAt: '2026-12-01T00:00:00Z' })).toEqual({ ok: false, reason: 'too_late' });
     expect(hpayRefundEligibility({ ...base, refundHtg: 100, paidAt: '2026-12-05T01:58:00Z' })).toEqual({ ok: false, reason: 'partial' });
     expect(hpayRefundEligibility({ ...base, paymentMethod: 'stripe', paidAt: '2026-12-05T01:58:00Z' })).toEqual({ ok: false, reason: 'not_hpay' });
+  });
+});
+
+describe('choix de Philippe (2026-12-05)', () => {
+  it('frais de taxi / livreur : au client, jamais remboursés, dits clairement', () => {
+    expect(RETURN_SHIPPING_COST_NOTICE_FR).toMatch(/toujours à votre charge/);
+    expect(RETURN_SHIPPING_COST_NOTICE_FR).toMatch(/jamais remboursés/);
+    expect(readFileSync(new URL('../components/BuyerOrderReturns.tsx', import.meta.url), 'utf8')).toContain('RETURN_SHIPPING_COST_NOTICE_FR');
+    expect(readFileSync(new URL('../components/ReturnTicket.tsx', import.meta.url), 'utf8')).toContain('RETURN_SHIPPING_COST_NOTICE_FR');
+    const mail = buildReturnEmail({ kind: 'approved', rma: 'RET-ABC234', orderId: 'x', returnMethod: 'courier' });
+    expect(mail.text).toContain('toujours à votre charge');
+  });
+  it('base : 7 jours, destination vendeur, pas de repli bureau, bureau vide', () => {
+    expect(migration).toContain('window_days integer NOT NULL DEFAULT 7');
+    expect(migration).toContain("default_destination text NOT NULL DEFAULT 'seller'");
+    expect(migration).toContain('Seller pickup point missing');
+    expect(migration).not.toMatch(/INSERT INTO public\.return_settings[^;]*office_address/);
+  });
+  it('message clair pour un vendeur sans point de retrait', () => {
+    expect(returnErrorFr('Seller pickup point missing: the seller must set a pickup point before approving a return')).toMatch(/point de retrait/);
   });
 });
 

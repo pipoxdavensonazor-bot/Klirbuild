@@ -17,7 +17,7 @@ VALUES ((SELECT v FROM ids WHERE k='S'), (SELECT v FROM ids WHERE k='C'), 'c-kli
 INSERT INTO public.products(id,name,description,price,image_url,seller_id,published) VALUES
  ('11111111-0000-0000-0000-0000000000a1','KLI11 P1','t',100,'x',(SELECT v FROM ids WHERE k='S'),false),
  ('11111111-0000-0000-0000-0000000000a2','KLI11 P2','t',50,'x',(SELECT v FROM ids WHERE k='S2'),false);
--- O1 hpay livrée J-2 · O2 en attente · O3 stripe livrée J-20 · O4 cash livrée · O5 hpay déjà versée · O6 multi-vendeurs · O7 stripe livrée J-1
+-- O1 hpay livrée J-2 · O2 en attente · O3 stripe livrée J-8 · O4 cash livrée · O5 hpay déjà versée · O6 multi-vendeurs · O7 stripe livrée J-1
 INSERT INTO public.orders(id,user_id,total,status,payment_method,shipping_full_name,shipping_phone,shipping_street,shipping_city,stripe_payment_intent_id) VALUES
  ('22222222-0000-0000-0000-0000000000b1',(SELECT v FROM ids WHERE k='Z'),200,'completed','hpay','Client Z','+50900000011','Rue 1','Delmas',null),
  ('22222222-0000-0000-0000-0000000000b2',(SELECT v FROM ids WHERE k='Z'),100,'pending','stripe','Client Z',null,null,'PV',null),
@@ -38,7 +38,7 @@ INSERT INTO public.order_items(id,order_id,product_id,quantity,price) VALUES
 INSERT INTO public.order_fulfillments(id,order_id,seller_id,status,gross_amount,commission_rate,commission_amount,net_amount,payout_provider,delivered_at,
   payout_reference,payout_attempted_at,commission_settled_at) VALUES
  ('44444444-0000-0000-0000-0000000000f1','22222222-0000-0000-0000-0000000000b1',(SELECT v FROM ids WHERE k='S'),'payout_ready',200,0.08,16,184,'hpay',now()-interval '2 days',null,null,null),
- ('44444444-0000-0000-0000-0000000000f3','22222222-0000-0000-0000-0000000000b3',(SELECT v FROM ids WHERE k='S'),'payout_ready',100,0.08,8,92,'stripe',now()-interval '20 days',null,null,null),
+ ('44444444-0000-0000-0000-0000000000f3','22222222-0000-0000-0000-0000000000b3',(SELECT v FROM ids WHERE k='S'),'payout_ready',100,0.08,8,92,'stripe',now()-interval '8 days',null,null,null),
  ('44444444-0000-0000-0000-0000000000f4','22222222-0000-0000-0000-0000000000b4',(SELECT v FROM ids WHERE k='S'),'payout_ready',100,0.08,8,0,'cash',now()-interval '1 day',null,null,now()),
  ('44444444-0000-0000-0000-0000000000f5','22222222-0000-0000-0000-0000000000b5',(SELECT v FROM ids WHERE k='S'),'paid_out',100,0.08,8,92,'manual_admin',now()-interval '3 days','manual:test',now(),null),
  ('44444444-0000-0000-0000-0000000000f6','22222222-0000-0000-0000-0000000000b6',(SELECT v FROM ids WHERE k='S'),'paid',100,0.08,8,92,'hpay',null,null,null,null),
@@ -85,7 +85,7 @@ SELECT pg_temp.expect_err('photo d''un autre utilisateur refusée', pg_temp.crea
 SELECT pg_temp.expect_err('photo inexistante refusée', pg_temp.create_sql('22222222-0000-0000-0000-0000000000b1','33333333-0000-0000-0000-0000000000c1',1,'taxi', ARRAY[(SELECT v FROM ids WHERE k='Z')||'/nope.jpg']::text), 'Invalid photo');
 SELECT pg_temp.expect_err('sans photo refusé', pg_temp.create_sql('22222222-0000-0000-0000-0000000000b1','33333333-0000-0000-0000-0000000000c1',1,'taxi', '{}'), '1 and 5 photos');
 SELECT pg_temp.expect_err('quantité > commandée refusée', pg_temp.create_sql('22222222-0000-0000-0000-0000000000b1','33333333-0000-0000-0000-0000000000c1',3,'taxi'), 'Quantity not returnable');
-SELECT pg_temp.expect_err('délai 14 j dépassé', pg_temp.create_sql('22222222-0000-0000-0000-0000000000b3','33333333-0000-0000-0000-0000000000c3',1,'taxi'), 'window expired');
+SELECT pg_temp.expect_err('délai 7 j dépassé (livrée il y a 8 j)', pg_temp.create_sql('22222222-0000-0000-0000-0000000000b3','33333333-0000-0000-0000-0000000000c3',1,'taxi'), 'window expired');
 SELECT pg_temp.expect_err('mode de retour invalide', pg_temp.create_sql('22222222-0000-0000-0000-0000000000b1','33333333-0000-0000-0000-0000000000c1',1,'drone'), 'Invalid return method');
 SELECT pg_temp.expect_err('multi-vendeurs dans une demande refusé', format('SELECT public.buyer_create_return(%L, %L::jsonb, %L, %L, %L::text[], %L)',
   '22222222-0000-0000-0000-0000000000b6', '[{"order_item_id":"33333333-0000-0000-0000-0000000000c6","quantity":1},{"order_item_id":"33333333-0000-0000-0000-0000000000c7","quantity":1}]',
@@ -137,12 +137,16 @@ SELECT pg_temp.as_user('S2');
 SELECT pg_temp.expect_err('autre vendeur ne peut pas approuver', format('SELECT public.return_decide(%L, true)',(SELECT v FROM rid WHERE k='R1')), 'not found');
 SELECT pg_temp.as_user('S');
 SELECT pg_temp.expect_err('refus sans motif refusé', format('SELECT public.return_decide(%L, false, %L)',(SELECT v FROM rid WHERE k='R1'),'non'), 'reason');
-SELECT pg_temp.expect_err('approbation sans adresse configurée refusée', format('SELECT public.return_decide(%L, true)',(SELECT v FROM rid WHERE k='R1')), 'No return address');
+SELECT pg_temp.check('réglages par défaut : 7 jours, destination vendeur, bureau vide', (SELECT window_days=7 AND default_destination='seller' AND office_address IS NULL FROM public.return_settings));
+SELECT pg_temp.expect_err('vendeur sans point de retrait : approbation refusée (message clair)', format('SELECT public.return_decide(%L, true)',(SELECT v FROM rid WHERE k='R1')), 'Seller pickup point missing');
+SELECT pg_temp.expect_err('destination bureau sans adresse de bureau refusée', format('SELECT public.return_decide(%L, true, null, %L)',(SELECT v FROM rid WHERE k='R1'),'klirline'), 'office address not configured');
 SELECT pg_temp.expect_err('vendeur ne peut pas changer les réglages', 'SELECT public.admin_set_return_settings(14, ''klirline'', null, ''Rue X'')', 'Admin only');
 SELECT pg_temp.as_user('A');
-SELECT pg_temp.check('admin pose l''adresse du bureau', (SELECT office_address='12 rue Test' AND window_days=14 FROM public.admin_set_return_settings(14,'seller','Bureau Klirline','12 rue Test','Pétion-Ville','+50900000000','Lun-Ven 9h-17h')));
+SELECT pg_temp.check('admin pose l''adresse du bureau', (SELECT office_address='12 rue Test' AND window_days=7 FROM public.admin_set_return_settings(7,'seller','Bureau Klirline','12 rue Test','Pétion-Ville','+50900000000','Lun-Ven 9h-17h')));
+SELECT pg_temp.expect_err('défaut vendeur : toujours refusé sans point de retrait (pas de repli bureau)', format('SELECT public.return_decide(%L, true)',(SELECT v FROM rid WHERE k='R1')), 'Seller pickup point missing');
 SELECT pg_temp.as_user('S');
-SELECT pg_temp.check('approbation : repli bureau Klirline (pas d''adresse vendeur)', (SELECT status='approved' AND destination='klirline' AND return_address LIKE '12 rue Test%' AND decided_by=(SELECT v FROM ids WHERE k='S') FROM public.return_decide((SELECT v FROM rid WHERE k='R1'), true, null)));
+SELECT pg_temp.expect_err('vendeur : idem', format('SELECT public.return_decide(%L, true)',(SELECT v FROM rid WHERE k='R1')), 'Seller pickup point missing');
+SELECT pg_temp.check('approbation vers le bureau Klirline (choix explicite)', (SELECT status='approved' AND destination='klirline' AND return_address LIKE '12 rue Test%' AND decided_by=(SELECT v FROM ids WHERE k='S') FROM public.return_decide((SELECT v FROM rid WHERE k='R1'), true, null, 'klirline')));
 SELECT pg_temp.expect_err('double décision refusée', format('SELECT public.return_decide(%L, false, %L)',(SELECT v FROM rid WHERE k='R1'),'trop tard'), 'already decided');
 
 -- ===== 4. ticket + envoi taxi

@@ -3,7 +3,7 @@ import { RotateCcw, Ticket, Send, XCircle, Camera, AlertTriangle } from 'lucide-
 import { supabase, type OrderItem, type Product } from '../lib/supabase';
 import { formatHtg } from '../lib/commerce';
 import {
-  RETURN_DESCRIPTION_MIN, RETURN_MAX_PHOTOS, RETURN_METHOD_LABELS_FR, RETURN_REASON_LABELS_FR, RETURN_STATUS_LABELS_FR,
+  RETURN_DESCRIPTION_MIN, RETURN_MAX_PHOTOS, RETURN_METHOD_LABELS_FR, RETURN_REASON_LABELS_FR, RETURN_SHIPPING_COST_NOTICE_FR, RETURN_STATUS_LABELS_FR,
   RETURN_STATUS_STYLE, RETURN_WINDOW_DAYS_DEFAULT, availableReturnActions, isReturnEligible, returnDeadline,
   returnableQuantity, returnsApi, uploadReturnPhoto, type ReturnMethod, type ReturnReason, type ReturnRequest,
 } from '../lib/returns';
@@ -231,6 +231,7 @@ function ReturnRequestForm({ orderId, items, returns, onClose, onCreated }: {
             </label>
           ))}
           <p className="text-[11px] text-gray-500">L’adresse de retour vous est donnée quand la demande est approuvée.</p>
+          <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-1" data-testid="form-shipping-notice">{RETURN_SHIPPING_COST_NOTICE_FR}</p>
         </div>
         <p className="text-[11px] text-gray-500 flex gap-1"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" /> Le remboursement est fait après réception et vérification du produit.</p>
         {error && <p className="text-sm text-red-600">{error}</p>}

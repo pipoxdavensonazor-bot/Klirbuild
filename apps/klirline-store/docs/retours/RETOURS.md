@@ -1,12 +1,14 @@
 # Retours et remboursements — KlirMarket (KLI-11)
 
-État au 2026-12-05 : **préparé** (branche `feat/store-returns`). Migration **non appliquée**, fonctions **non déployées**.
+État au 2026-12-05 : migration appliquée en production sur accord de Philippe ; fonctions `return-refund` / `return-notify` **non déployées**, aucun secret posé.
+
+Choix de Philippe : délai 7 jours ; frais de taxi / livreur du retour toujours à la charge du client, jamais remboursés (dit sur le formulaire, le ticket et l'e-mail) ; adresse par défaut = point de retrait du vendeur, sans repli : un vendeur sans point de retrait ne peut pas approuver ; adresse du bureau Klirline vide pour l'instant ; le vendeur ou l'admin approuve, le vendeur propose, seul l'admin rembourse ; retour possible avant livraison sur commande payée.
 
 ## Parcours
 
 1. **Acheteur** (Mes commandes, commande payée) : « Demander un retour / remboursement ». Articles + quantités, motif
    (défectueux / non conforme / pas à la hauteur / autre), description (≥ 10 car.), 1 à 5 photos (bucket privé
-   `return-photos`), mode : dépôt au bureau, taxi, ou livreur. Délai : 14 jours après la livraison (`return_settings.window_days`).
+   `return-photos`), mode : dépôt au bureau, taxi, ou livreur. Délai : 7 jours après la livraison (`return_settings.window_days`).
    Une demande par vendeur. Numéro unique `RET-XXXXXX` (sans 0/O/1/I).
 2. **Vendeur ou admin** : approuve (adresse de retour figée : point de retrait du vendeur, sinon bureau Klirline ;
    l'admin peut forcer) ou refuse (motif obligatoire).

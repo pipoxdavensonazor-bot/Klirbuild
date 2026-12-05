@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Printer, X } from 'lucide-react';
 import { Barcode128 } from './Barcode128';
-import { returnsApi, RETURN_METHOD_LABELS_FR, type ReturnTicketData } from '../lib/returns';
+import { returnsApi, RETURN_METHOD_LABELS_FR, RETURN_SHIPPING_COST_NOTICE_FR, type ReturnTicketData } from '../lib/returns';
 
 /** Ticket de retour imprimable (ou « Enregistrer en PDF » depuis l'impression). Régénérable à volonté. */
 export function ReturnTicket({ returnId, onClose }: { returnId: string; onClose: () => void }) {
@@ -69,6 +69,7 @@ export function ReturnTicket({ returnId, onClose }: { returnId: string; onClose:
                 : <p>3. Déposez ou envoyez le colis à l’adresse ci-dessus, puis indiquez-le dans « Mes commandes ».</p>}
               {ticket.instructions && <p>Instructions : {ticket.instructions}</p>}
               <p className="text-gray-500">Le remboursement est fait après réception et vérification du produit.</p>
+              <p className="font-semibold text-red-700" data-testid="ticket-shipping-notice">{RETURN_SHIPPING_COST_NOTICE_FR}</p>
             </div>
           </div>
         )}
