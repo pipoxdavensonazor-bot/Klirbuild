@@ -95,3 +95,10 @@
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Ticket de retour (KLI-11) : seule la zone du ticket s'imprime. */
+@media print {
+  body * { visibility: hidden; }
+  .print-ticket, .print-ticket * { visibility: visible; }
+  .print-ticket { position: absolute; left: 0; top: 0; width: 100%; }
+}
