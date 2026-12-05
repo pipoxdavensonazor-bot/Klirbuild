@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, User, MapPin, Plus, CreditCard as Edit2, Trash2, Check, ShoppingBag, Heart, Star, Shield, ChevronRight, Phone, Mail } from 'lucide-react';
+import { ArrowLeft, User, MapPin, Plus, CreditCard as Edit2, Trash2, Check, ShoppingBag, Heart, Star, Shield, ChevronRight, Phone, Mail, Truck } from 'lucide-react';
 import { supabase, type Address, type Profile } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -7,6 +7,8 @@ interface AccountPageProps {
   onBack: () => void;
   onMyOrdersClick: () => void;
   onWishlistClick: () => void;
+  /** Espace livreur (/livreur) — KLI-9 */
+  onCourierClick?: () => void;
 }
 
 const EMPTY_ADDRESS: Omit<Address, 'id' | 'user_id' | 'created_at'> = {
@@ -14,7 +16,7 @@ const EMPTY_ADDRESS: Omit<Address, 'id' | 'user_id' | 'created_at'> = {
   state_dept: '', postal_code: '', country: 'Haiti', is_default: false,
 };
 
-export const AccountPage = ({ onBack, onMyOrdersClick, onWishlistClick }: AccountPageProps) => {
+export const AccountPage = ({ onBack, onMyOrdersClick, onWishlistClick, onCourierClick }: AccountPageProps) => {
   const { user, signOut } = useAuth();
   const [tab, setTab] = useState<'profile' | 'addresses' | 'security'>('profile');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -212,6 +214,21 @@ export const AccountPage = ({ onBack, onMyOrdersClick, onWishlistClick }: Accoun
             <ChevronRight className="w-4 h-4 text-gray-400 ml-auto" />
           </button>
         </div>
+        {onCourierClick && (
+          <button
+            onClick={onCourierClick}
+            className="w-full -mt-3 mb-6 bg-white rounded-xl border border-gray-200 p-3 flex items-center gap-3 hover:shadow-md transition-shadow text-left"
+          >
+            <div className="w-9 h-9 bg-amber-50 rounded-full flex items-center justify-center">
+              <Truck className="w-4 h-4 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-gray-900">Espace livreur</p>
+              <p className="text-xs text-gray-500">Livraisons assignées par un vendeur, signature client</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400 ml-auto" />
+          </button>
+        )}
 
         {/* Tabs */}
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
