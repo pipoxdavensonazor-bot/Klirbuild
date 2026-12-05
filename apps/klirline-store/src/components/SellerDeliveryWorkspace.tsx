@@ -13,6 +13,8 @@ import {
 import { resolveDeliveryUrl, uploadDeliveryProof, uploadDeliverySignature } from '../lib/kyc-upload';
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad';
 import type { SellerFulfillmentRow } from './SellerFulfillmentsPanel';
+import { CASH_CANCEL_SUGGESTED_DAYS, canCancelCashOrder, isValidCashNote } from '../lib/cash-admin';
+import { CANCEL_EMAIL_LABELS_FR, cancelCashOrder } from '../lib/cash-orders-api';
 
 const METHODS = [
   { id: 'moto-taxi', label: 'Moto-taxi' },
@@ -69,6 +71,8 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [hasSig, setHasSig] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelInfo, setCancelInfo] = useState('');
   const sigRef = useRef<SignaturePadHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -132,6 +136,33 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
     if (err) setError(err.message);
     else onUpdated();
     setBusy(false);
+  };
+
+  const isCashOrder = row.payout_provider === 'cash';
+  const sellerCanCancel = isCashOrder && canCancelCashOrder({
+    order_status: row.order_payment_status,
+    cash_received_at: null,
+    fulfillment_status: status,
+  });
+
+  const cancelCash = async () => {
+    const reason = cancelReason.trim();
+    if (!isValidCashNote(reason)) {
+      setError('Indiquez un motif (5 caractères minimum) : il sera envoyé au client.');
+      return;
+    }
+    if (!window.confirm('Annuler cette commande jamais retirée ? Le client sera prévenu par e-mail.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await cancelCashOrder(row.order_id, reason);
+      setCancelInfo(`Commande annulée. ${CANCEL_EMAIL_LABELS_FR[r.email] ?? ''}`);
+      onUpdated();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Annulation impossible');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const onPhoto = async (file: File | null) => {
@@ -263,6 +294,37 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
             J’ai reçu les espèces
           </button>
+        </div>
+      )}
+
+      {cancelInfo && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg px-4 py-3 text-sm">{cancelInfo}</div>
+      )}
+
+      {sellerCanCancel && (
+        <div className="bg-white border border-red-200 rounded-2xl p-4 space-y-2" data-testid="seller-cash-cancel">
+          <p className="text-sm font-semibold text-red-800">Commande jamais retirée ?</p>
+          <p className="text-xs text-gray-600">
+            Si le client ne vient pas (nous conseillons d’attendre {CASH_CANCEL_SUGGESTED_DAYS} jours et de le relancer),
+            vous pouvez annuler. Le client est prévenu par e-mail et aucune commission n’est due.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              value={cancelReason}
+              onChange={e => setCancelReason(e.target.value)}
+              placeholder="Motif (ex. client injoignable depuis 7 jours)"
+              maxLength={500}
+              className="flex-1 border rounded-lg px-3 py-2 text-sm"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={cancelCash}
+              className="px-4 py-2 text-sm font-semibold rounded-xl border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-60"
+            >
+              Annuler la commande
+            </button>
+          </div>
         </div>
       )}
 

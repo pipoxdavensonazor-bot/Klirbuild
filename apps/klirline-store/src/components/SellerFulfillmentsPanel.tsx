@@ -45,6 +45,8 @@ export type SellerFulfillmentRow = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
+  awaiting_cash: 'bg-amber-100 text-amber-800',
+  cancelled: 'bg-gray-100 text-gray-500',
   paid: 'bg-blue-100 text-blue-800',
   preparing: 'bg-slate-100 text-slate-700',
   shipped: 'bg-amber-100 text-amber-800',
@@ -124,7 +126,7 @@ export function SellerFulfillmentsPanel() {
       ) : (
         <div className="space-y-3">
           {rows.map(row => {
-            const needsAction = ['paid', 'preparing', 'shipped'].includes(row.fulfillment_status);
+            const needsAction = ['awaiting_cash', 'paid', 'preparing', 'shipped'].includes(row.fulfillment_status);
             return (
               <button
                 key={row.fulfillment_id}
@@ -164,7 +166,11 @@ export function SellerFulfillmentsPanel() {
                   {row.shipped_at && (
                     <span className="inline-flex items-center gap-1"><Truck className="w-3 h-3" /> Expédié</span>
                   )}
-                  <span className="font-semibold text-slate-700 ml-auto">{formatHtg(Number(row.net_amount))} net</span>
+                  <span className="font-semibold text-slate-700 ml-auto">
+                    {row.payout_provider === 'cash'
+                      ? `Espèces · commission ${formatHtg(Number(row.commission_amount))}`
+                      : `${formatHtg(Number(row.net_amount))} net`}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between text-sm font-semibold text-brand">
