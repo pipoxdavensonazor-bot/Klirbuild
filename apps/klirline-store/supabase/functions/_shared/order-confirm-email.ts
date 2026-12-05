@@ -13,6 +13,10 @@ function paymentLabel(method: string | null | undefined): string {
       return "MonCash";
     case "natcash":
       return "NatCash";
+    case "hpay":
+      return "Carte HPay";
+    case "cash":
+      return "Espèces";
     default:
       return method || "Paiement";
   }

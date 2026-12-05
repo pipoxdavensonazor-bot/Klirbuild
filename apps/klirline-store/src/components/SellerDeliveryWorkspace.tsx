@@ -80,7 +80,6 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
   const canShip = status === 'paid' || status === 'preparing';
   const canConfirm = status === 'shipped' || status === 'preparing' || status === 'paid';
   const canClaim =
-    status === 'payout_ready' ||
     status === 'delivered' ||
     (status === 'shipped' && isAutoPayoutDue(row.shipped_at));
 
@@ -440,6 +439,10 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
           <p className="text-sm text-gray-600 inline-flex items-center gap-1.5">
             <CheckCircle className="w-4 h-4 text-green-600" /> Versement enregistré
           </p>
+        ) : status === 'payout_ready' ? (
+          <p className="text-sm text-gray-600 inline-flex items-center gap-1.5">
+            <Wallet className="w-4 h-4 text-amber-600" /> Versement prêt — pas encore versé. Klirline effectue le virement.
+          </p>
         ) : canClaim ? (
           <button
             type="button"
@@ -447,7 +450,7 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
             onClick={claimPayout}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-accent text-brand-dark text-sm font-semibold hover:bg-accent-hover disabled:opacity-50"
           >
-            <Wallet className="w-4 h-4" /> Marquer versé ({formatHtg(Number(row.net_amount))})
+            <Wallet className="w-4 h-4" /> Demander le versement ({formatHtg(Number(row.net_amount))})
           </button>
         ) : (
           <p className="text-sm text-gray-500">

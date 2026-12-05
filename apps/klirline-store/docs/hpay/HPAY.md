@@ -90,3 +90,12 @@ Les versements vendeurs (`seller-payout`) restent sur l'API Digicel et ne sont p
 atomique avant l'appel HPay). Une session encore ouverte est réutilisée. Le règlement (`/verify`,
 callback) retrouve la commande depuis la référence (`<orderId>` historique accepté) et exige la
 référence de la tentative en cours (`orders.hpay_transaction_id`).
+
+
+## Statut de versement vendeur (2026-12-04)
+
+Un fulfillment ne passe à `paid_out` que si `payout_provider` (hors `cash`), `payout_reference` et
+`payout_attempted_at` sont renseignés (trigger `order_fulfillments_paid_out_guard`). Le bouton vendeur
+(`seller_claim_payout`) ne fait que **demander** le versement (`payout_ready`). Le marquage manuel admin
+exige une note et s'écrit `payout_provider=manual_admin`, `payout_reference=manual:<uuid admin>:<epoch>`.
+Les ventes HPay/Stripe/Cash n'écrivent jamais `paid_out`. Migration `20261204220000_payout_honest_status.sql`.
