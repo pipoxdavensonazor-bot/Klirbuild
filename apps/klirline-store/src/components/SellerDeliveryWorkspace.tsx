@@ -80,7 +80,6 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
   const canShip = status === 'paid' || status === 'preparing';
   const canConfirm = status === 'shipped' || status === 'preparing' || status === 'paid';
   const canClaim =
-    status === 'payout_ready' ||
     status === 'delivered' ||
     (status === 'shipped' && isAutoPayoutDue(row.shipped_at));
 
@@ -115,6 +114,20 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
     }
     const { error: err } = await supabase.rpc('seller_mark_shipped', {
       p_fulfillment_id: row.fulfillment_id,
+    });
+    if (err) setError(err.message);
+    else onUpdated();
+    setBusy(false);
+  };
+
+  const awaitingCash = status === 'awaiting_cash';
+
+  const confirmCash = async () => {
+    if (!window.confirm('Confirmer que vous avez reçu le paiement en espèces pour cette commande ?')) return;
+    setBusy(true);
+    setError('');
+    const { error: err } = await supabase.rpc('confirm_cash_payment', {
+      p_order_id: row.order_id,
     });
     if (err) setError(err.message);
     else onUpdated();
@@ -229,6 +242,28 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>
+      )}
+
+      {awaitingCash && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+          <p className="text-sm font-semibold text-emerald-900 flex items-center gap-2">
+            <Wallet className="w-4 h-4" /> Paiement en espèces
+          </p>
+          <p className="text-xs text-emerald-800">
+            Encaissez le montant total de la commande au retrait ou à la livraison, puis confirmez ici.
+            Aucun versement en ligne : vous gardez les espèces. La commission Klirline
+            ({formatHtg(Number(row.commission_amount))}) reste due.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={confirmCash}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-bold px-4 py-2.5 rounded-xl"
+          >
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            J’ai reçu les espèces
+          </button>
+        </div>
       )}
 
       <Step n={1} title="Plan de livraison & itinéraire" done={planDone} active={canEditPlan && !shipped}>
@@ -404,6 +439,10 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
           <p className="text-sm text-gray-600 inline-flex items-center gap-1.5">
             <CheckCircle className="w-4 h-4 text-green-600" /> Versement enregistré
           </p>
+        ) : status === 'payout_ready' ? (
+          <p className="text-sm text-gray-600 inline-flex items-center gap-1.5">
+            <Wallet className="w-4 h-4 text-amber-600" /> Versement prêt — pas encore versé. Klirline effectue le virement.
+          </p>
         ) : canClaim ? (
           <button
             type="button"
@@ -411,7 +450,7 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
             onClick={claimPayout}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-accent text-brand-dark text-sm font-semibold hover:bg-accent-hover disabled:opacity-50"
           >
-            <Wallet className="w-4 h-4" /> Marquer versé ({formatHtg(Number(row.net_amount))})
+            <Wallet className="w-4 h-4" /> Demander le versement ({formatHtg(Number(row.net_amount))})
           </button>
         ) : (
           <p className="text-sm text-gray-500">

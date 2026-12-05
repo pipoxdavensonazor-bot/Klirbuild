@@ -23,3 +23,4 @@ dist-ssr
 .env
 .tmp-edge-deploy/
 scripts/.stripe-checkout-url.txt
+supabase/.temp/

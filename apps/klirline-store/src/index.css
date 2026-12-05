@@ -89,4 +89,9 @@
   .animate-float-soft {
     animation: float-soft 5s ease-in-out infinite;
   }
+
+  /* Bottom padding that includes the iOS/Android safe area (sticky buy bar). */
+  .safe-pb {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
 }

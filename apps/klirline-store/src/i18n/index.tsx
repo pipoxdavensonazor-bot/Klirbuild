@@ -68,9 +68,9 @@ const dict = {
     heroPersonalTitle: 'Choisi pour vous — achetez plus vite',
     heroPersonalSub:
       'Votre page d’accueil évolue selon ce que vous consultez, ajoutez au panier et achetez.',
-    heroDefaultTitle: 'Le marché Haïti, payé en MonCash',
+    heroDefaultTitle: 'Le marché Haïti, payé par carte ou en espèces',
     heroDefaultSub:
-      'Vendeurs locaux dans les 10 départements — solaire, cuisine, mode, tech. Paiement Digicel MonCash sécurisé.',
+      'Vendeurs locaux dans les 10 départements — solaire, cuisine, mode, tech. Carte (Stripe), espèces, livraison ou retrait en boutique.',
     loadingStore: 'Chargement de la boutique…',
     continueBrowsing: 'Continuer à parcourir',
     continueBrowsingSub: 'Reprenez là où vous vous êtes arrêté',
@@ -181,9 +181,9 @@ const dict = {
     heroPersonalTitle: 'Chwazi pou ou — achte pi vit',
     heroPersonalSub:
       'Paj akèy ou chanje dapre sa w gade, mete nan panye epi achte.',
-    heroDefaultTitle: 'Mache Ayiti, peye ak MonCash',
+    heroDefaultTitle: 'Mache Ayiti, peye ak kat oswa kach',
     heroDefaultSub:
-      'Vannè lokal nan 10 depatman yo — solèy, kwizin, mòd, tech. Peman Digicel MonCash an sekirite.',
+      'Vannè lokal nan 10 depatman yo — solèy, kwizin, mòd, tech. Kat (Stripe), kach, livrezon oswa ranmase nan boutik.',
     loadingStore: 'Ap chaje boutik la…',
     continueBrowsing: 'Kontinye gade',
     continueBrowsingSub: 'Rekòmanse kote ou te rete a',

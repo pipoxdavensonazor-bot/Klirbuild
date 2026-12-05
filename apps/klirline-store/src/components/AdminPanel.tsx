@@ -469,7 +469,7 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
                     </button>
                     <button
                       disabled={actionLoading}
-                      onClick={() => setConflictStatus(row.id, 'paid_out', 'Clôturé par admin (manuel)')}
+                      onClick={() => setConflictStatus(row.id, 'paid_out', 'Versement manuel confirmé par admin Klirline')}
                       className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand text-white hover:bg-brand-mid disabled:opacity-50"
                     >
                       Marquer versé manuel

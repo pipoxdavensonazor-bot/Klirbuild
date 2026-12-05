@@ -158,13 +158,46 @@ npm run store:deploy
 
 Migration : `supabase/migrations/20260726210000_phase_c_shipping_fee.sql`
 
-Env optionnel : `VITE_WHATSAPP_SUPPORT=509XXXXXXXX`
+Numéro de support par défaut : `+1 514 416-8735` (`15144168735`). Env optionnel : `VITE_WHATSAPP_SUPPORT=15144168735`
 
 Redeploy the edge function after pulling:
 
 ```bash
 npx supabase functions deploy moncash-payment --project-ref whybbqeeqpkbkatnkjjc --no-verify-jwt
 ```
+
+
+## HPay — encaissement par défaut (non déployé sur cette branche)
+
+Documentation : [`docs/hpay/HPAY.md`](./docs/hpay/HPAY.md).  
+Référence officielle : https://developers.hpay.cash/passerelle.php?lang=fr
+
+Le catalogue reste en HTG. À la création de session, le total est converti en USD (arrondi au cent supérieur) avec un taux HTG/USD du jour (BRH en priorité, puis open.er-api.com, puis Frankfurter), mis en cache ~1 h. Une commande n'est `completed` qu'après un `retrieve` ou un webhook signé (`status=paid`, même `transaction_id`, montant et devise enregistrés en USD sur la commande). Si HPay renvoie une autre devise que `HPAY_CURRENCY` (défaut USD), le règlement est refusé. `return_url` et `onSucces` ne suffisent pas.
+
+Secrets Edge (noms seulement, valeurs dans Supabase, jamais `VITE_*`) :
+
+- `HPAY_API_KEY` (secret)
+- `HPAY_PUBLIC_KEY` (secret)
+- `HPAY_SECRET_KEY` (secret, sert aussi à vérifier `X-HPay-Signature`)
+- `HPAY_MERCHANT_ID` (identifiant du point de vente, envoyé comme `marchant_id`)
+- `HPAY_MODE` = `test` par défaut, `live` seulement après accord
+- `HPAY_CURRENCY` = `USD` par défaut (devise d'encaissement attendue)
+- `HPAY_FX_MIN_HTG_PER_USD` / `HPAY_FX_MAX_HTG_PER_USD` : bornes plausibles (défaut 80–200), pas un taux
+
+Webhook : `https://whybbqeeqpkbkatnkjjc.supabase.co/functions/v1/hpay-payment/webhook`  
+Retour : `https://klirline.com/?checkout=hpay_return&order_id=<uuid>`  
+Annulation : `https://klirline.com/?checkout=hpay_cancel`
+
+Origines à déclarer chez HPay pour l'embed (désactivé par défaut dans le front) : `https://klirline.com`, `https://www.klirline.com`, `https://store.klirline.com`.
+
+```bash
+npx supabase functions deploy checkout-create --project-ref whybbqeeqpkbkatnkjjc
+npx supabase functions deploy hpay-payment --project-ref whybbqeeqpkbkatnkjjc --no-verify-jwt
+```
+
+Avant ce deploy : appliquer `supabase/migrations/20261129020000_hpay_checkout.sql` et `20261129030000_hpay_fx.sql`. Ne pas poser `HPAY_MODE=live` sans clés live ni validation de la signature. Cette préparation ne déploie pas.
+
+Front : HPay activé par défaut. `VITE_ENABLE_HPAY=false` le masque (drapeau, pas un secret). MonCash est masqué sauf `VITE_ENABLE_MONCASH=true`.
 
 ## MonCash (Digicel) — sandbox par défaut, live préparé
 
@@ -188,11 +221,11 @@ npx supabase functions deploy moncash-payment --project-ref whybbqeeqpkbkatnkjjc
 
 Avant ce deploy : appliquer `supabase/migrations/20261109173000_moncash_live_confirmation.sql`. Ne pas passer `MONCASH_ENV=live` sans identifiants live. Le même `MONCASH_ENV` alimente `seller-payout`.
 
-Front : MonCash activé par défaut. `VITE_ENABLE_MONCASH=false` le masque. Cette variable n’est pas un secret et ne choisit pas sandbox/live.
+Front : MonCash désactivé par défaut (remplacé par HPay). `VITE_ENABLE_MONCASH=true` le réaffiche. Cette variable n’est pas un secret et ne choisit pas sandbox/live.
 
 ## Stripe (carte + Link)
 
-En parallèle de MonCash, le checkout propose **Carte / Stripe Link** via Checkout hébergé.
+En parallèle de HPay, le checkout propose **Carte / Stripe Link** via Checkout hébergé.
 
 ```bash
 npx supabase functions deploy stripe-checkout --project-ref whybbqeeqpkbkatnkjjc --no-verify-jwt

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft, Heart, ShoppingCart, Zap, Share2, Shield, Truck,
   RefreshCw, Star, ChevronLeft, ChevronRight, Plus, Minus, Check,
@@ -13,6 +13,8 @@ import { productAbsoluteUrl } from '../lib/routing';
 import { labelDepartment } from '../lib/brand';
 import { useI18n } from '../i18n';
 import { applyHomeSeo, applyProductSeo } from '../lib/seo';
+import { STICKY_BUY_BAR_ID } from '../lib/stickyBuyBar';
+import { useStickyBuyBarReserve } from '../lib/useStickyBuyBarReserve';
 
 interface ProductDetailPageProps {
   product: Product;
@@ -37,6 +39,8 @@ export const ProductDetailPage = ({
 }: ProductDetailPageProps) => {
   const { user } = useAuth();
   const { locale } = useI18n();
+  const stickyBuyBarRef = useRef<HTMLDivElement>(null);
+  useStickyBuyBarReserve(stickyBuyBarRef);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
@@ -492,7 +496,7 @@ export const ProductDetailPage = ({
               <div className="border-t pt-3 space-y-2 text-xs text-gray-600">
                 <div className="flex items-start gap-1.5">
                   <Shield className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-brand" />
-                  <span>Paiement sécurisé (MonCash, NatCash, carte). Fonds en séquestre jusqu’à confirmation de livraison.</span>
+                  <span>Paiement sécurisé (HPay, carte Stripe ou espèces). Fonds en séquestre jusqu’à confirmation de livraison.</span>
                 </div>
                 <div className="flex items-start gap-1.5">
                   <RefreshCw className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-brand" />
@@ -649,7 +653,12 @@ export const ProductDetailPage = ({
 
       {/* Sticky mobile buy bar */}
       {product.in_stock && (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur px-4 py-3 safe-pb">
+        <div
+          id={STICKY_BUY_BAR_ID}
+          ref={stickyBuyBarRef}
+          data-sticky-bottom-bar="buy"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur px-4 py-3 safe-pb"
+        >
           <div className="flex items-center gap-3 max-w-[1500px] mx-auto">
             <div className="flex-1 min-w-0">
               <p className="text-lg font-bold text-gray-900 truncate">

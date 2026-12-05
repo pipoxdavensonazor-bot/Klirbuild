@@ -3,6 +3,7 @@ import { Package, TrendingUp, ShoppingBag, Clock, CreditCard as Edit2, Trash2, T
 import { supabase, type Product } from '../lib/supabase';
 import { SellerFulfillmentsPanel } from './SellerFulfillmentsPanel';
 import { SellerPayoutSettings } from './SellerPayoutSettings';
+import { SellerPickupSettings } from './SellerPickupSettings';
 import { SellerSponsoredPanel } from './SellerSponsoredPanel';
 
 interface SellerStats {
@@ -181,6 +182,7 @@ export const SellerDashboard = ({
         {tab === 'fulfillments' ? (
           <div>
             <SellerPayoutSettings />
+            <SellerPickupSettings />
             <SellerFulfillmentsPanel />
           </div>
         ) : tab === 'sponsored' ? (
