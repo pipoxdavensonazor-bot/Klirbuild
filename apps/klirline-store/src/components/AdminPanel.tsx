@@ -10,12 +10,13 @@ import { resolveKycUrl } from '../lib/kyc-upload';
 import { FULFILLMENT_LABELS_FR, formatHtg, type FulfillmentStatus } from '../lib/commerce';
 import { AdminCashPanel } from './AdminCashPanel';
 import { AdminCouriersPanel } from './AdminCouriersPanel';
+import { AdminProductsPanel } from './AdminProductsPanel';
 
 interface AdminPanelProps {
   onBack: () => void;
 }
 
-type Tab = 'kyc' | 'conflicts' | 'cash' | 'couriers' | 'clients' | 'sponsors';
+type Tab = 'kyc' | 'conflicts' | 'cash' | 'couriers' | 'clients' | 'sponsors' | 'products';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 const STATUS_CONFIG = {
@@ -292,6 +293,7 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
             ['conflicts', 'Litiges / commandes', stats.disputed],
             ['cash', 'Commandes Cash', stats.awaitingCash],
             ['couriers', 'Livreurs', null],
+            ['products', 'Produits', null],
             ['clients', 'Clients', clients.length],
           ] as const).map(([key, label, count]) => (
             <button
@@ -394,6 +396,8 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
           <AdminCashPanel />
         ) : tab === 'couriers' ? (
           <AdminCouriersPanel />
+        ) : tab === 'products' ? (
+          <AdminProductsPanel />
         ) : tab === 'clients' ? (
           <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b">
