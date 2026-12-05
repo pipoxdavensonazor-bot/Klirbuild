@@ -55,3 +55,10 @@ export function productAbsoluteUrl(productId: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://klirline.com';
   return `${origin}${productPath(productId)}`;
 }
+
+export const LIVREUR_PATH = '/livreur';
+
+export function isLivreurPath(pathname = window.location.pathname): boolean {
+  const clean = pathname.replace(/\/$/, '') || '/';
+  return clean === LIVREUR_PATH;
+}

@@ -7,6 +7,11 @@ import {
   type FulfillmentStatus,
 } from '../lib/commerce';
 import { SellerDeliveryWorkspace } from './SellerDeliveryWorkspace';
+import { SellerCouriersPanel } from './SellerCouriersPanel';
+import { useAuth } from '../contexts/AuthContext';
+import { courierDisplayName, couriersApi, type SellerCourier } from '../lib/couriers';
+
+export type CourierAssignment = { courier_id: string | null; delivered_by_role: string | null };
 
 export type SellerFulfillmentRow = {
   fulfillment_id: string;
@@ -57,7 +62,10 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export function SellerFulfillmentsPanel() {
+  const { user } = useAuth();
   const [rows, setRows] = useState<SellerFulfillmentRow[]>([]);
+  const [couriers, setCouriers] = useState<SellerCourier[]>([]);
+  const [assignments, setAssignments] = useState<Record<string, CourierAssignment>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -74,10 +82,41 @@ export function SellerFulfillmentsPanel() {
       );
       setRows([]);
     } else {
-      setRows((data ?? []) as SellerFulfillmentRow[]);
+      const list = (data ?? []) as SellerFulfillmentRow[];
+      setRows(list);
+      await loadCourierData(list);
     }
     setLoading(false);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  // Livreurs (KLI-9) : silencieux si la migration n'est pas encore appliquée.
+  const loadCourierData = async (list: SellerFulfillmentRow[]) => {
+    if (!user) return;
+    try {
+      setCouriers(await couriersApi.listLinks(user.id));
+    } catch {
+      setCouriers([]);
+    }
+    const ids = list.map(r => r.fulfillment_id);
+    if (ids.length === 0) { setAssignments({}); return; }
+    const { data: fx, error: fxErr } = await supabase
+      .from('order_fulfillments')
+      .select('id, courier_id, delivered_by_role')
+      .in('id', ids);
+    if (fxErr) { setAssignments({}); return; }
+    const map: Record<string, CourierAssignment> = {};
+    for (const r of (fx ?? []) as Array<{ id: string; courier_id: string | null; delivered_by_role: string | null }>) {
+      map[r.id] = { courier_id: r.courier_id, delivered_by_role: r.delivered_by_role };
+    }
+    setAssignments(map);
+  };
+
+  const courierName = (id: string | null | undefined) => {
+    if (!id) return null;
+    const c = couriers.find(l => l.courier_id === id);
+    return c ? courierDisplayName(c) : 'Livreur';
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -95,6 +134,9 @@ export function SellerFulfillmentsPanel() {
     return (
       <SellerDeliveryWorkspace
         row={active}
+        couriers={couriers.filter(c => c.status === 'active')}
+        assignment={assignments[active.fulfillment_id] ?? null}
+        courierName={courierName(assignments[active.fulfillment_id]?.courier_id)}
         onBack={() => setActiveId(null)}
         onUpdated={async () => {
           await load();
@@ -105,6 +147,7 @@ export function SellerFulfillmentsPanel() {
 
   return (
     <div>
+      <SellerCouriersPanel onChanged={load} />
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Livraisons & vérifications</h2>
@@ -165,6 +208,11 @@ export function SellerFulfillmentsPanel() {
                   )}
                   {row.shipped_at && (
                     <span className="inline-flex items-center gap-1"><Truck className="w-3 h-3" /> Expédié</span>
+                  )}
+                  {assignments[row.fulfillment_id]?.courier_id && (
+                    <span className="inline-flex items-center gap-1 text-brand">
+                      <Truck className="w-3 h-3" /> {courierName(assignments[row.fulfillment_id]?.courier_id)}
+                    </span>
                   )}
                   <span className="font-semibold text-slate-700 ml-auto">
                     {row.payout_provider === 'cash'

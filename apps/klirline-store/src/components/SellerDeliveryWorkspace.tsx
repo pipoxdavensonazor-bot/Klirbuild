@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Camera, Check, CheckCircle, Loader2, MapPin, Package,
   PenLine, Route, Truck, Wallet,
@@ -12,7 +12,8 @@ import {
 } from '../lib/commerce';
 import { resolveDeliveryUrl, uploadDeliveryProof, uploadDeliverySignature } from '../lib/kyc-upload';
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad';
-import type { SellerFulfillmentRow } from './SellerFulfillmentsPanel';
+import type { CourierAssignment, SellerFulfillmentRow } from './SellerFulfillmentsPanel';
+import { courierDisplayName, couriersApi, isOpenDelivery, type SellerCourier } from '../lib/couriers';
 import { CASH_CANCEL_SUGGESTED_DAYS, canCancelCashOrder, isValidCashNote } from '../lib/cash-admin';
 import { CANCEL_EMAIL_LABELS_FR, cancelCashOrder } from '../lib/cash-orders-api';
 
@@ -28,6 +29,9 @@ type Props = {
   row: SellerFulfillmentRow;
   onBack: () => void;
   onUpdated: () => void;
+  couriers?: SellerCourier[];
+  assignment?: CourierAssignment | null;
+  courierName?: string | null;
 };
 
 function Step({
@@ -54,7 +58,7 @@ function Step({
   );
 }
 
-export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
+export function SellerDeliveryWorkspace({ row, onBack, onUpdated, couriers = [], assignment = null, courierName = null }: Props) {
   const [method, setMethod] = useState(row.delivery_method ?? 'moto-taxi');
   const [carrier, setCarrier] = useState(row.delivery_carrier ?? '');
   const [route, setRoute] = useState(row.delivery_route ?? '');
@@ -275,6 +279,14 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>
       )}
 
+      <CourierAssignBlock
+        row={row}
+        couriers={couriers}
+        assignment={assignment}
+        courierName={courierName}
+        onUpdated={onUpdated}
+      />
+
       {awaitingCash && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
           <p className="text-sm font-semibold text-emerald-900 flex items-center gap-2">
@@ -433,6 +445,10 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
             {row.client_signed_name && (
               <p>Signé par : <strong>{row.client_signed_name}</strong></p>
             )}
+            {assignment?.delivered_by_role === 'courier' && (
+              <p>Remis par le livreur{courierName ? ` ${courierName}` : ''}.</p>
+            )}
+            <DeliveryProofs signaturePath={row.client_signature_path ?? null} photoPath={row.delivery_photo_url} />
           </div>
         ) : (
           <>
@@ -520,6 +536,103 @@ export function SellerDeliveryWorkspace({ row, onBack, onUpdated }: Props) {
           </p>
         )}
       </Step>
+    </div>
+  );
+}
+
+/** Preuves de remise (signature + photo), lues par URL signée depuis le bucket privé. */
+function DeliveryProofs({ signaturePath, photoPath }: { signaturePath: string | null; photoPath: string | null }) {
+  const [sigUrl, setSigUrl] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [s, p] = await Promise.all([resolveDeliveryUrl(signaturePath), resolveDeliveryUrl(photoPath)]);
+      if (alive) { setSigUrl(s); setPhotoUrl(p); }
+    })();
+    return () => { alive = false; };
+  }, [signaturePath, photoPath]);
+  if (!signaturePath && !photoPath) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2 pt-1" data-testid="delivery-proofs">
+      {signaturePath && (
+        <a href={sigUrl ?? undefined} target="_blank" rel="noopener noreferrer" className="block">
+          <p className="text-[11px] text-gray-500 mb-1">Signature</p>
+          {sigUrl ? <img src={sigUrl} alt="Signature du client" className="w-full h-24 object-contain bg-white rounded-lg border" />
+            : <div className="w-full h-24 rounded-lg border bg-gray-100" />}
+        </a>
+      )}
+      {photoPath && (
+        <a href={photoUrl ?? undefined} target="_blank" rel="noopener noreferrer" className="block">
+          <p className="text-[11px] text-gray-500 mb-1">Photo</p>
+          {photoUrl ? <img src={photoUrl} alt="Photo de livraison" className="w-full h-24 object-cover rounded-lg border" />
+            : <div className="w-full h-24 rounded-lg border bg-gray-100" />}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** Assignation d'un livreur à cette livraison (KLI-9). */
+function CourierAssignBlock({
+  row, couriers, assignment, courierName, onUpdated,
+}: {
+  row: SellerFulfillmentRow;
+  couriers: SellerCourier[];
+  assignment: CourierAssignment | null;
+  courierName: string | null;
+  onUpdated: () => void;
+}) {
+  const current = assignment?.courier_id ?? '';
+  const [choice, setChoice] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { setChoice(current); }, [current]);
+
+  if (!isOpenDelivery(row.fulfillment_status)) return null;
+
+  const save = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      await couriersApi.assign(row.fulfillment_id, choice || null);
+      onUpdated();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Assignation impossible');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="bg-white border border-gray-100 rounded-2xl p-4 space-y-2" data-testid="courier-assign">
+      <p className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+        <Truck className="w-4 h-4 text-brand" /> Livreur
+        {current && <span className="text-xs font-normal text-gray-500">· assigné à {courierName ?? 'un livreur'}</span>}
+      </p>
+      {couriers.length === 0 ? (
+        <p className="text-xs text-gray-500">
+          Aucun livreur actif. Ajoutez-en dans « Mes livreurs » (il devient actif quand il ouvre /livreur avec son e-mail).
+        </p>
+      ) : (
+        <div className="flex flex-col sm:flex-row gap-2">
+          <select value={choice} onChange={e => setChoice(e.target.value)} disabled={busy}
+            className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option value="">— Aucun (je livre moi-même) —</option>
+            {couriers.map(c => (
+              <option key={c.id} value={c.courier_id ?? ''}>{courierDisplayName(c)}</option>
+            ))}
+          </select>
+          <button type="button" disabled={busy || choice === current} onClick={save}
+            className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-semibold disabled:opacity-50">
+            {busy ? 'Enregistrement…' : 'Enregistrer'}
+          </button>
+        </div>
+      )}
+      <p className="text-[11px] text-gray-500">
+        Le livreur voit l’adresse, le téléphone, les articles et le montant Cash à encaisser, puis fait signer le client.
+      </p>
+      {err && <p className="text-xs text-red-700">{err}</p>}
     </div>
   );
 }
