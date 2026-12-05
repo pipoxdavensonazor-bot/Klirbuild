@@ -4,6 +4,7 @@ import { supabase, type Product } from '../lib/supabase';
 import { SellerFulfillmentsPanel } from './SellerFulfillmentsPanel';
 import { SellerPayoutSettings } from './SellerPayoutSettings';
 import { SellerPickupSettings } from './SellerPickupSettings';
+import { SellerCashCommissions } from './SellerCashCommissions';
 import { SellerSponsoredPanel } from './SellerSponsoredPanel';
 
 interface SellerStats {
@@ -183,6 +184,7 @@ export const SellerDashboard = ({
           <div>
             <SellerPayoutSettings />
             <SellerPickupSettings />
+            <SellerCashCommissions />
             <SellerFulfillmentsPanel />
           </div>
         ) : tab === 'sponsored' ? (

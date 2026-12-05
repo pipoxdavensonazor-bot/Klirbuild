@@ -31,7 +31,25 @@ Retrait en boutique et Cash : **un seul vendeur par commande** (une boutique, un
 
 Séquestre : pour Cash, Klirline ne détient pas les fonds. Le vendeur garde les espèces ; la commission 8 % reste due par le vendeur (enregistrée dans `commission_amount`). Un trigger (`order_fulfillments_cash_guard`) force `net_amount = 0` sur toute fiche d'une commande cash : `seller-payout` refuse un net ≤ 0, donc aucun versement MonCash ne peut partir pour une commande cash.
 
-À faire plus tard : recouvrement de la commission cash, annulation d'une commande cash non retirée (aujourd'hui : admin en base), bouton admin de confirmation.
+Outils admin Cash (migration `20261205010000_cash_admin_tools.sql`, 5 déc. 2026) :
+
+- **Compte → Admin → Commandes Cash** (`AdminCashPanel`) : vue `cash_orders_admin` (security_invoker,
+  filtrée `is_admin()`, aucune donnée KYC). Filtres en attente / reçues / annulées.
+- **Confirmer les espèces reçues** : RPC `admin_confirm_cash_received(order, note)` (SECURITY DEFINER,
+  admins, note ≥ 5 car.). Trace : `orders.cash_received_by/_at/_note` + `cash_order_events`.
+  Le bouton vendeur « J'ai reçu les espèces » (`confirm_cash_payment`) écrit aussi dans le journal.
+- **Annuler une commande jamais retirée** : Edge Function `cash-order-cancel` → RPC `cancel_cash_order(order, reason)`
+  appelée avec le JWT de l'appelant (admin, ou vendeur propriétaire de toutes les fiches). Commande pending,
+  espèces non reçues, fiche non livrée seulement. `orders.status = cancelled` (+ `cancelled_at/_by`, `cancel_reason`),
+  fiche `cancelled`. Stock : pas de quantités gérées (`products.in_stock` booléen jamais décrémenté), rien à libérer.
+  E-mail acheteur via Resend (`_shared/cash-cancel-email.ts`, texte simple), résultat journalisé
+  (`cancel_email_sent|skipped|failed`). **Aucune annulation automatique** ; l'interface signale les commandes
+  en attente depuis plus de 7 jours (`CASH_CANCEL_SUGGESTED_DAYS`).
+- **Commission 8 %** : vue `cash_commissions` (security_invoker ; vendeur = les siennes, admin = toutes),
+  statut `due` / `settled`, seulement pour les commandes dont les espèces ont été reçues. RPC
+  `admin_mark_commission_settled(fulfillment, note)` (admins, note ≥ 5 car., tracé). Le vendeur voit
+  « Commissions sur ventes en espèces » dans l'onglet Livraisons.
+- Journal `cash_order_events` : RLS, lecture admin seulement, écriture uniquement par les RPC / la fonction.
 
 ## Migration
 

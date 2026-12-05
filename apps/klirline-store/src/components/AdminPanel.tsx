@@ -8,12 +8,13 @@ import {
 import { supabase, type VendorApplication } from '../lib/supabase';
 import { resolveKycUrl } from '../lib/kyc-upload';
 import { FULFILLMENT_LABELS_FR, formatHtg, type FulfillmentStatus } from '../lib/commerce';
+import { AdminCashPanel } from './AdminCashPanel';
 
 interface AdminPanelProps {
   onBack: () => void;
 }
 
-type Tab = 'kyc' | 'conflicts' | 'clients' | 'sponsors';
+type Tab = 'kyc' | 'conflicts' | 'cash' | 'clients' | 'sponsors';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 const STATUS_CONFIG = {
@@ -144,6 +145,7 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
     approved: applications.filter(a => a.status === 'approved').length,
     rejected: applications.filter(a => a.status === 'rejected').length,
     disputed: conflicts.filter(c => c.status === 'disputed').length,
+    awaitingCash: conflicts.filter(c => c.status === 'awaiting_cash').length,
     sponsorsPending: sponsors.filter(
       s => s.status === 'active' && s.admin_followup_status === 'pending',
     ).length,
@@ -287,6 +289,7 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
             ['kyc', 'Vendeurs KYC', stats.pending],
             ['sponsors', 'Sponsored', stats.sponsorsPending],
             ['conflicts', 'Litiges / commandes', stats.disputed],
+            ['cash', 'Commandes Cash', stats.awaitingCash],
             ['clients', 'Clients', clients.length],
           ] as const).map(([key, label, count]) => (
             <button
@@ -385,6 +388,8 @@ export const AdminPanel = ({ onBack }: AdminPanelProps) => {
               ))
             )}
           </div>
+        ) : tab === 'cash' ? (
+          <AdminCashPanel />
         ) : tab === 'clients' ? (
           <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b">

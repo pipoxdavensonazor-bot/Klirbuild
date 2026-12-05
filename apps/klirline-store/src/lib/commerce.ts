@@ -35,7 +35,8 @@ export type FulfillmentStatus =
   | 'delivered'
   | 'payout_ready'
   | 'paid_out'
-  | 'disputed';
+  | 'disputed'
+  | 'cancelled';
 
 export const FULFILLMENT_LABELS_FR: Record<FulfillmentStatus, string> = {
   awaiting_cash: 'En attente des espèces',
@@ -46,6 +47,7 @@ export const FULFILLMENT_LABELS_FR: Record<FulfillmentStatus, string> = {
   payout_ready: 'Versement prêt',
   paid_out: 'Versé au vendeur',
   disputed: 'Litige',
+  cancelled: 'Annulée',
 };
 
 /** Always prefix with HTG — Intl often renders the gourde as bare « G ». */
