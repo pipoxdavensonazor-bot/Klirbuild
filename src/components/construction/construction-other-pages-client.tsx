@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   HardHat,
+  Receipt,
   FileSpreadsheet,
   FileDiff,
   Users,
@@ -56,6 +57,7 @@ export function ConstructionHubPageClient() {
 
   const pillars = [
     { href: "/construction/jobs", title: "ERP Chantier", desc: "Jobs, coûts, avancement", icon: HardHat },
+    { href: "/construction/job-costing", title: "Rentabilité", desc: "Fournisseurs, PO, dépenses", icon: Receipt },
     { href: "/construction/estimates", title: "Estimés", desc: "Soumissions + taxes", icon: FileSpreadsheet },
     { href: "/construction/change-orders", title: "Ordres de changement", desc: "Approbations & extras", icon: FileDiff },
     { href: "/construction/crm", title: "CRM Construction", desc: "Leads & pipeline", icon: Users },

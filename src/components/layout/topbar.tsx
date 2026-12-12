@@ -25,6 +25,7 @@ const commands = [
   { label: "Abonnement", href: "/billing" },
   { label: "Construction OS", href: "/construction" },
   { label: "Chantiers ERP", href: "/construction/jobs" },
+  { label: "Rentabilité chantier", href: "/construction/job-costing" },
   { label: "Estimés construction", href: "/construction/estimates" },
   { label: "CCQ conformité", href: "/construction/ccq" },
   { label: "CRM Construction", href: "/construction/crm" },
