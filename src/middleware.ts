@@ -81,6 +81,7 @@ export async function middleware(request: NextRequest) {
 
   if (
     isUnauthenticatedPublicPath(pathname, request.headers.get("user-agent")) ||
+    // `/api/` couvre `/api/public/construction-portal/*` (le jeton est vérifié dans la route).
     pathname.startsWith("/api/") ||
     pathname.startsWith("/_next") ||
     pathname.includes(".")

@@ -10,6 +10,7 @@ export const PUBLIC_PATH_PREFIXES = [
   "/terms",
   "/live",
   "/client-live",
+  "/portal/construction",
   "/offline",
   "/download",
   "/invite",
