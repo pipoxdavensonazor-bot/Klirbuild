@@ -36,7 +36,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client/wasm";
 import {
   approveSubcontractorBill,
   createSubcontractorBill,

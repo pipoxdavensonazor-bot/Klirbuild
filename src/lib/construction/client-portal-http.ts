@@ -17,6 +17,7 @@ import {
   updatePortalLink,
   type PortalError,
 } from "@/lib/construction/client-portal-service";
+import { isPortalToken } from "@/lib/construction/client-portal-paths";
 import { isDailyLogPhotoId } from "@/lib/construction/daily-log-validation";
 import {
   MARKETING_UPLOAD_TYPES,
@@ -41,6 +42,29 @@ function statusFor(error: PortalError): number {
 
 function jsonError(error: PortalError) {
   return NextResponse.json({ error: error.error, code: error.code }, { status: statusFor(error) });
+}
+
+const LINK_NOT_FOUND: PortalError = { error: "Lien introuvable.", code: "NOT_FOUND" };
+const PHOTO_NOT_FOUND: PortalError = { error: "Photo introuvable.", code: "NOT_FOUND" };
+const TEMPORARILY_UNAVAILABLE: PortalError = {
+  error: "Service momentanément indisponible. Réessayez dans un instant.",
+  code: "UNAVAILABLE",
+};
+
+function safeLogToken(value: unknown): string {
+  return typeof value === "string" && /^[A-Za-z0-9_]{1,60}$/.test(value) ? value : "unknown";
+}
+
+/**
+ * Public portal routes must never end in an empty framework 500. Only the error
+ * class name and a Prisma-style code are logged (never the message, which can
+ * embed query arguments such as the token hash), then a structured 503 is returned.
+ */
+function unexpectedPublicFailure(scope: string, error: unknown): NextResponse {
+  const name = safeLogToken(error instanceof Error ? error.name : typeof error);
+  const code = safeLogToken((error as { code?: unknown } | null)?.code);
+  console.error(`[client-portal] ${scope} failed name=${name} code=${code}`);
+  return jsonError(TEMPORARILY_UNAVAILABLE);
 }
 
 function jsonOk(body: unknown, status = 200) {
@@ -85,48 +109,57 @@ export async function updatePortalLinkResponse(id: string, request: Request) {
 }
 
 export async function publicPortalResponse(token: string) {
-  const result = await getPublicPortal(token);
-  if ("error" in result) return jsonError(result);
-  return jsonOk(result);
+  if (!isPortalToken(token)) return jsonError(LINK_NOT_FOUND);
+  try {
+    const result = await getPublicPortal(token);
+    if ("error" in result) return jsonError(result);
+    return jsonOk(result);
+  } catch (error) {
+    return unexpectedPublicFailure("portal", error);
+  }
 }
 
 export async function publicPortalPhotoResponse(token: string, photoId: string) {
-  if (!isDailyLogPhotoId(photoId)) {
-    return jsonError({ error: "Photo introuvable.", code: "NOT_FOUND" });
-  }
-  const result = await readPublicPortalPhoto(token, photoId);
-  if ("error" in result) return jsonError(result);
+  if (!isPortalToken(token)) return jsonError(LINK_NOT_FOUND);
+  if (!isDailyLogPhotoId(photoId)) return jsonError(PHOTO_NOT_FOUND);
+  try {
+    const result = await readPublicPortalPhoto(token, photoId);
+    if ("error" in result) return jsonError(result);
 
-  const sniffed = sniffContentType(result.data);
-  if (!sniffed || !MARKETING_UPLOAD_TYPES.has(sniffed)) {
-    return jsonError({ error: "Photo introuvable.", code: "NOT_FOUND" });
+    const sniffed = sniffContentType(result.data);
+    if (!sniffed || !MARKETING_UPLOAD_TYPES.has(sniffed)) return jsonError(PHOTO_NOT_FOUND);
+    const served = resolveServeHeaders({
+      storedContentType: sniffed,
+      key: result.storageKey,
+      bytes: result.data,
+    });
+    if (!MARKETING_UPLOAD_TYPES.has(served.contentType)) return jsonError(PHOTO_NOT_FOUND);
+    return new NextResponse(result.data, {
+      headers: {
+        ...served.headers,
+        "Content-Type": served.contentType,
+        "Cache-Control": "private, no-store",
+        "Content-Security-Policy": "default-src 'none'",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch (error) {
+    return unexpectedPublicFailure("portal-photo", error);
   }
-  const served = resolveServeHeaders({
-    storedContentType: sniffed,
-    key: result.storageKey,
-    bytes: result.data,
-  });
-  if (!MARKETING_UPLOAD_TYPES.has(served.contentType)) {
-    return jsonError({ error: "Photo introuvable.", code: "NOT_FOUND" });
-  }
-  return new NextResponse(result.data, {
-    headers: {
-      ...served.headers,
-      "Content-Type": served.contentType,
-      "Cache-Control": "private, no-store",
-      "Content-Security-Policy": "default-src 'none'",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
 }
 
 export async function publicPortalSignResponse(token: string, request: Request) {
-  const parsed = parseSignRequest(await readBody(request));
-  if (!parsed.ok) return jsonError({ error: parsed.error, code: "VALIDATION" });
-  const result = await signPortalDocument(token, parsed.value, {
-    ipAddress: requestClientIp(request),
-    userAgent: cleanUserAgent(request.headers.get("user-agent")),
-  });
-  if ("error" in result) return jsonError(result);
-  return jsonOk({ receipt: result }, 201);
+  if (!isPortalToken(token)) return jsonError(LINK_NOT_FOUND);
+  try {
+    const parsed = parseSignRequest(await readBody(request));
+    if (!parsed.ok) return jsonError({ error: parsed.error, code: "VALIDATION" });
+    const result = await signPortalDocument(token, parsed.value, {
+      ipAddress: requestClientIp(request),
+      userAgent: cleanUserAgent(request.headers.get("user-agent")),
+    });
+    if ("error" in result) return jsonError(result);
+    return jsonOk({ receipt: result }, 201);
+  } catch (error) {
+    return unexpectedPublicFailure("portal-sign", error);
+  }
 }
