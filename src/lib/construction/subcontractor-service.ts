@@ -526,12 +526,21 @@ async function transitionBill(
   if (gate) return gate;
 
   const updated = await prisma.constructionSubcontractorBill.updateMany({
-    where: { id, companyId, status: existing.status },
+    where: {
+      id,
+      companyId,
+      status: existing.status,
+      subcontractorId: existing.subcontractorId,
+    },
     data: { status: nextStatus },
   });
-  if (updated.count === 0) return conflict("Le statut de la facture a changé. Rechargez la page.");
+  if (updated.count === 0) {
+    return conflict("La facture a changé. Rechargez la page avant d'approuver ou de payer.");
+  }
   const row = await loadOwnedBill(companyId, id);
-  if (!row) return notFound("Facture introuvable.");
+  if (!row || row.subcontractorId !== existing.subcontractorId) {
+    return conflict("La facture a changé. Rechargez la page avant d'approuver ou de payer.");
+  }
   return { bill: billFromRow(row, subRecord.companyName, subRecord.compliance) };
 }
 
@@ -586,15 +595,32 @@ export async function releaseSubcontractorHoldback(
   }
 
   const updated = await prisma.constructionSubcontractorBill.updateMany({
-    where: { id, companyId, holdbackReleasedAt: null },
+    where: {
+      id,
+      companyId,
+      holdbackReleasedAt: null,
+      subcontractorId: existing.subcontractorId,
+    },
     data: { holdbackReleasedAt: today },
   });
   const row = await prisma.constructionSubcontractorBill.findFirst({
     where: { id, companyId },
   });
   if (!row) return notFound("Facture introuvable.");
+  if (updated.count === 0) {
+    if (row.holdbackReleasedAt && row.subcontractorId === existing.subcontractorId) {
+      return {
+        bill: billFromRow(row, subRecord.companyName, subRecord.compliance),
+        alreadyReleased: true,
+      };
+    }
+    return conflict("La facture a changé. Rechargez la page avant de libérer la retenue.");
+  }
+  if (row.subcontractorId !== existing.subcontractorId) {
+    return conflict("La facture a changé. Rechargez la page avant de libérer la retenue.");
+  }
   return {
     bill: billFromRow(row, subRecord.companyName, subRecord.compliance),
-    alreadyReleased: updated.count === 0,
+    alreadyReleased: false,
   };
 }

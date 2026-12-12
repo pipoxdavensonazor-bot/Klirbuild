@@ -255,7 +255,12 @@ describe("libération de retenue idempotente", () => {
 
     const first = await releaseSubcontractorHoldback("company_a", "bill_owned", false, TODAY);
     expect(billUpdateMany).toHaveBeenCalledWith({
-      where: { id: "bill_owned", companyId: "company_a", holdbackReleasedAt: null },
+      where: {
+        id: "bill_owned",
+        companyId: "company_a",
+        holdbackReleasedAt: null,
+        subcontractorId: "sub_owned",
+      },
       data: { holdbackReleasedAt: TODAY },
     });
     expect(first).toMatchObject({ alreadyReleased: false });
@@ -266,6 +271,40 @@ describe("libération de retenue idempotente", () => {
     if (!("bill" in second)) throw new Error("facture attendue");
     expect(second.alreadyReleased).toBe(true);
     expect(second.bill.holdbackReleasedAt).toBe(TODAY.toISOString());
+  });
+
+  it("n'approuve pas si le sous-traitant change entre la vérification et l'écriture", async () => {
+    billFindFirst.mockResolvedValue(billRow({ status: "pending", subcontractorId: "sub_owned" }));
+    subFindFirst.mockResolvedValue(subRow());
+    billUpdateMany.mockResolvedValue({ count: 0 });
+
+    const result = await approveSubcontractorBill("company_a", "bill_owned", false, TODAY);
+
+    expect(result).toMatchObject({ code: "CONFLICT" });
+    expect(billUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: "bill_owned",
+          companyId: "company_a",
+          status: "pending",
+          subcontractorId: "sub_owned",
+        },
+      })
+    );
+  });
+
+  it("ne traite pas un changement de sous-traitant comme une retenue déjà libérée", async () => {
+    billFindFirst
+      .mockResolvedValueOnce(billRow({ status: "paid", subcontractorId: "sub_owned" }))
+      .mockResolvedValueOnce(
+        billRow({ status: "paid", subcontractorId: "sub_other", holdbackReleasedAt: null })
+      );
+    billUpdateMany.mockResolvedValue({ count: 0 });
+
+    const result = await releaseSubcontractorHoldback("company_a", "bill_owned", false, TODAY);
+
+    expect(result).toMatchObject({ code: "CONFLICT" });
+    expect(result).not.toMatchObject({ alreadyReleased: true });
   });
 
   it("ignore une facture d'un autre tenant", async () => {
