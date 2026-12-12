@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client/wasm";
 import { DATABASE_REQUIRED_MESSAGE } from "@/lib/api/database-guard";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import {

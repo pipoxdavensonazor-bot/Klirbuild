@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { ClientPortalPublicPage } from "@/components/construction/client-portal-public-page";
 import { isPortalToken } from "@/lib/construction/client-portal-paths";
 
@@ -14,15 +15,7 @@ export default async function ConstructionClientPortalPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  if (!isPortalToken(token)) {
-    return (
-      <main className="mx-auto max-w-lg px-4 py-16 text-center text-slate-800">
-        <h1 className="text-xl font-semibold">Lien introuvable</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Ce lien de portail est invalide, expiré ou révoqué.
-        </p>
-      </main>
-    );
-  }
+  // Malformed link → real HTTP 404 (renders ./not-found.tsx).
+  if (!isPortalToken(token)) notFound();
   return <ClientPortalPublicPage token={token} />;
 }
