@@ -99,6 +99,8 @@ model Company {
   constructionSubcontractors      ConstructionSubcontractor[]
   constructionSubcontractorBills  ConstructionSubcontractorBill[]
   constructionScheduleAssignments ConstructionScheduleAssignment[]
+  constructionPunchItems          ConstructionPunchItem[]
+  constructionSafetyRecords       ConstructionSafetyRecord[]
   socialAccounts     SocialAccountConnection[]
   socialCampaigns    SocialAdCampaignRecord[]
   zernioProfileId    String?
@@ -137,6 +139,10 @@ model User {
   accounts     Account[]
   authoredDailyLogs ConstructionDailyLog[]
   scheduleAssignmentsCreated ConstructionScheduleAssignment[]
+  assignedPunchItems ConstructionPunchItem[] @relation("PunchAssignedUser")
+  verifiedPunchItems ConstructionPunchItem[] @relation("PunchVerifiedBy")
+  createdPunchItems ConstructionPunchItem[] @relation("PunchCreatedBy")
+  createdSafetyRecords ConstructionSafetyRecord[] @relation("SafetyCreatedBy")
 
   @@index([companyId])
   @@index([isPlatformAdmin])
@@ -690,6 +696,8 @@ model ConstructionJob {
   dailyLogs      ConstructionDailyLog[]
   dailyLogPhotos ConstructionDailyLogPhoto[]
   scheduleAssignments ConstructionScheduleAssignment[]
+  punchItems     ConstructionPunchItem[]
+  safetyRecords  ConstructionSafetyRecord[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -854,6 +862,7 @@ model ConstructionSubcontractor {
   updatedAt              DateTime @updatedAt
   bills                  ConstructionSubcontractorBill[]
   scheduleAssignments    ConstructionScheduleAssignment[]
+  punchItems             ConstructionPunchItem[]
 
   @@index([companyId, status])
 }
@@ -1053,6 +1062,76 @@ model ConstructionJobExpense {
   @@index([companyId, expenseDate])
   @@index([companyId, vendorId])
   @@index([companyId, purchaseOrderId])
+}
+
+/// Déficience de réception (punch list) liée à un chantier.
+model ConstructionPunchItem {
+  id              String    @id @default(cuid())
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId           String
+  job             ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  subcontractorId String?
+  subcontractor   ConstructionSubcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  assignedUserId  String?
+  assignedUser    User?     @relation("PunchAssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  title           String
+  description     String    @default("")
+  /// Zone ou pièce (ex. « Cuisine, mur est »).
+  location        String    @default("")
+  /// low | medium | high | critical
+  priority        String    @default("medium")
+  /// open | in_progress | resolved | verified
+  status          String    @default("open")
+  dueDate         DateTime? @db.Date
+  resolvedAt      DateTime?
+  verifiedAt      DateTime?
+  verifiedById    String?
+  verifiedBy      User?     @relation("PunchVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  /// Clé Workers KV `construction-punch/{companyId}/…`. Jamais exposée au client.
+  photoKey        String?   @unique
+  photoMimeType   String?
+  photoFileName   String?
+  createdById     String?
+  createdBy       User?     @relation("PunchCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([companyId, jobId])
+  @@index([companyId, status])
+  @@index([companyId, priority])
+  @@index([companyId, subcontractorId])
+}
+
+/// Inspection SST, incident ou causerie sécurité (toolbox talk) CNESST.
+model ConstructionSafetyRecord {
+  id                String   @id @default(cuid())
+  companyId         String
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId             String
+  job               ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  /// inspection | incident | toolbox_talk
+  type              String
+  recordDate        DateTime @db.Date
+  title             String
+  summary           String   @default("")
+  /// info | minor | major | critical
+  severity          String?
+  participantsCount Int?
+  /// JSON canonique des points de liste de vérification SST.
+  checklistJson     String?
+  correctiveActions String   @default("")
+  /// open | closed
+  status            String   @default("open")
+  createdById       String?
+  createdBy         User?    @relation("SafetyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([companyId, jobId])
+  @@index([companyId, type])
+  @@index([companyId, status])
+  @@index([companyId, recordDate])
 }
 
 model EmployeeProfile {

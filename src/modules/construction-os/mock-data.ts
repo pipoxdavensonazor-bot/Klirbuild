@@ -476,6 +476,7 @@ export const constructionNav: {
   { href: "/construction/job-costing", label: "Rentabilité" },
   { href: "/construction/daily-logs", label: "Journal de chantier" },
   { href: "/construction/schedule", label: "Planification" },
+  { href: "/construction/punch-list", label: "Déficiences & SST" },
   { href: "/construction/estimates", label: "Estimés" },
   { href: "/construction/change-orders", label: "Ordres de changement" },
   { href: "/construction/crm", label: "CRM Construction" },

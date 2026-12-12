@@ -13,6 +13,9 @@ describe("database-guard", () => {
     expect(apiRequiresDatabase("/api/construction/schedule")).toBe(true);
     expect(apiRequiresDatabase("/api/construction/schedule/asg_1")).toBe(true);
     expect(apiRequiresDatabase("/api/construction/daily-logs/photos/abc")).toBe(true);
+    expect(apiRequiresDatabase("/api/construction/punch-list")).toBe(true);
+    expect(apiRequiresDatabase("/api/construction/punch-list/photos/abc")).toBe(true);
+    expect(apiRequiresDatabase("/api/construction/safety")).toBe(true);
     expect(apiRequiresDatabase("/api/api-keys")).toBe(true);
   });
 
