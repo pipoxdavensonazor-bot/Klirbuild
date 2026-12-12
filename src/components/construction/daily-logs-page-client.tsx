@@ -682,7 +682,15 @@ export function DailyLogsPageClient() {
                 <select
                   className={fieldClass}
                   value={photoJobId}
-                  onChange={(event) => setPhotoJobId(event.target.value)}
+                  onChange={(event) => {
+                    const nextJobId = event.target.value;
+                    setPhotoJobId(nextJobId);
+                    setPhotoLogId((current) => {
+                      if (!current) return "";
+                      const linked = logs.find((log) => log.id === current);
+                      return linked && linked.jobId === nextJobId ? current : "";
+                    });
+                  }}
                 >
                   <option value="">Choisir un chantier</option>
                   {jobs.map((job) => (
