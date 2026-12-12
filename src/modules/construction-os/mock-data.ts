@@ -473,6 +473,7 @@ export const constructionNav: {
 }[] = [
   { href: "/construction", label: "Hub", exact: true },
   { href: "/construction/jobs", label: "Chantiers ERP" },
+  { href: "/construction/job-costing", label: "Rentabilité" },
   { href: "/construction/estimates", label: "Estimés" },
   { href: "/construction/change-orders", label: "Ordres de changement" },
   { href: "/construction/crm", label: "CRM Construction" },
