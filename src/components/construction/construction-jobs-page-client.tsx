@@ -18,6 +18,7 @@ import {
 } from "@/components/construction/use-construction-workspace";
 import type { ConstructionJob } from "@/modules/construction-os/types";
 import { TRADE_LABELS } from "@/modules/construction-os/types";
+import { dailyLogsJobHref } from "@/lib/construction/daily-log-validation";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const jobFields: FieldDef[] = [
@@ -262,6 +263,9 @@ export function ConstructionJobsPageClient() {
         description="Job costing, avancement, budget vs réel — tout est modifiable."
         actions={
           <>
+            <Link href="/construction/daily-logs">
+              <Button variant="outline">Journal de chantier</Button>
+            </Link>
             <Link href="/construction/estimates">
               <Button variant="outline">Estimés</Button>
             </Link>
@@ -333,6 +337,7 @@ export function ConstructionJobsPageClient() {
               <th className="px-4 py-2 text-left">Client</th>
               <th className="px-4 py-2 text-left">Métiers</th>
               <th className="px-4 py-2 text-left">Dates</th>
+              <th className="px-4 py-2 text-left">Journal</th>
             </tr>
           </thead>
           <tbody>
@@ -348,6 +353,18 @@ export function ConstructionJobsPageClient() {
                 <td className="px-4 py-2 text-xs">
                   {formatDate(job.startDate)}
                   {job.endDate ? ` → ${formatDate(job.endDate)}` : ""}
+                </td>
+                <td className="px-4 py-2 text-xs">
+                  <Link
+                    href={
+                      dailyLogsJobHref(job.id).startsWith("/construction/daily-logs")
+                        ? dailyLogsJobHref(job.id)
+                        : "/construction/daily-logs"
+                    }
+                    className="text-brand-600 underline"
+                  >
+                    Journal
+                  </Link>
                 </td>
               </tr>
             ))}

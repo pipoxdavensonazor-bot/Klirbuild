@@ -1,7 +1,11 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { authSecret } from "@/lib/auth/demo-session";
 
-const SCOPES = new Set(["marketing", "team-chat", "documents"]);
+// Photos de chantier stay off this list. They are served only by
+// /api/construction/daily-logs/photos/[id], which checks the session,
+// the construction plan, and a company-scoped database row.
+// Receipts use job-costing, which is a separate authenticated prefix.
+const SCOPES = new Set(["marketing", "team-chat", "documents", "job-costing"]);
 
 export function companyIdFromUploadKey(key: string): string | null {
   const [scope, companyId, ...rest] = key.split("/");
