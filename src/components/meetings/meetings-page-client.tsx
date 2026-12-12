@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { FreeLiveLauncher } from "@/components/meetings/free-live-launcher";
 import { apiUrl } from "@/lib/api-client";
 import { formatDate } from "@/lib/utils";
 import {
@@ -178,6 +179,8 @@ export function MeetingsPageClient() {
               restent dans KlirBuild.
             </p>
           )}
+
+          {canHost ? <FreeLiveLauncher /> : null}
 
           {canHost ? (
             <Card>

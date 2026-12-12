@@ -25,13 +25,17 @@ export function jitsiHost() {
 }
 
 /** Build a joinable Jitsi URL (standalone tab — public instances block iframes). */
-export function jitsiRoomUrl(roomName: string, displayName?: string) {
+export function jitsiRoomUrl(
+  roomName: string,
+  displayName?: string,
+  opts?: { viewerOnly?: boolean }
+) {
   const name = roomName.replace(/^KlirBuild-/i, "");
   const base = `https://${jitsiHost()}/KlirBuild-${name}`;
   const hash = [
     "config.prejoinConfig.enabled=false",
-    "config.startWithAudioMuted=false",
-    "config.startWithVideoMuted=false",
+    `config.startWithAudioMuted=${opts?.viewerOnly ? "true" : "false"}`,
+    `config.startWithVideoMuted=${opts?.viewerOnly ? "true" : "false"}`,
     "config.disableDeepLinking=true",
     displayName
       ? `userInfo.displayName="${encodeURIComponent(displayName)}"`

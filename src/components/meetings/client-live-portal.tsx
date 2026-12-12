@@ -26,6 +26,7 @@ export function ClientLivePortal({ token }: { token: string }) {
   const [posts, setPosts] = useState<FeedItem[]>([]);
   const [error, setError] = useState("");
   const [joined, setJoined] = useState(false);
+  const [meetingId, setMeetingId] = useState<string | undefined>();
 
   const load = useCallback(async () => {
     const q = clientId
@@ -61,6 +62,11 @@ export function ClientLivePortal({ token }: { token: string }) {
     }
     setRoomUrl(data.roomUrl);
     setJoinToken(data.token);
+    setMeetingId(
+      data.type === "meeting" && typeof data.meeting?.id === "string"
+        ? data.meeting.id
+        : undefined
+    );
     setJoined(true);
   }
 
@@ -110,7 +116,14 @@ export function ClientLivePortal({ token }: { token: string }) {
         </div>
 
         {joined && roomUrl ? (
-          <DailyRoomEmbed roomUrl={roomUrl} token={joinToken} title={title} />
+          <DailyRoomEmbed
+            roomUrl={roomUrl}
+            token={joinToken}
+            title={title}
+            meetingId={meetingId}
+            displayName={userName || "Client"}
+            viewerOnly
+          />
         ) : null}
 
         {posts.length ? (

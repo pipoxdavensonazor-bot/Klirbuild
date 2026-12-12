@@ -11,6 +11,8 @@ import {
   ShieldAlert,
   Unplug,
 } from "lucide-react";
+import { FreeLiveLauncher } from "@/components/meetings/free-live-launcher";
+import { FreePlatformConnectForm } from "@/components/meetings/free-platform-connect-form";
 import { SocialAdLaunchWorkspace } from "@/components/social-ads/launch-workspace";
 import { MarketingCalendar } from "@/components/social-ads/marketing-calendar";
 import {
@@ -26,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl } from "@/lib/api-client";
+import { safeHttpsUrl } from "@/lib/meetings/free-live";
 import { PLATFORM_LABELS, type SocialAccount, type SocialAdCampaign } from "@/lib/reports/types";
 import {
   canManageSocialAds,
@@ -81,7 +84,9 @@ export function SocialAdsPageClient() {
   const [campaigns, setCampaigns] = useState<SocialAdCampaign[]>([]);
   const [klirline, setKlirline] = useState<ProviderMeta | null>(null);
   const [zernio, setZernio] = useState<ProviderMeta | null>(null);
-  const [provider, setProvider] = useState<"zernio" | "klirline">("klirline");
+  const [provider, setProvider] = useState<"zernio" | "free">("free");
+  const [freeConnectFor, setFreeConnectFor] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<TabId>("connections");
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,7 +105,7 @@ export function SocialAdsPageClient() {
       setCampaigns(data.campaigns ?? []);
       setKlirline(data.klirline ?? null);
       setZernio(data.zernio ?? null);
-      setProvider(data.provider === "zernio" ? "zernio" : "klirline");
+      setProvider(data.provider === "zernio" ? "zernio" : "free");
       if (data.error) setMessage(data.error);
       if (!selectedAccount) {
         const first = list.find((a) => a.status === "connected") ?? list[0];
@@ -134,7 +139,7 @@ export function SocialAdsPageClient() {
       const via =
         searchParams.get("provider") === "zernio" || provider === "zernio"
           ? "Zernio"
-          : "Klirline.ca";
+          : "KlirBuild";
       setMessage(
         `Compte ${PLATFORM_LABELS[connected as keyof typeof PLATFORM_LABELS] ?? connected} connecté via ${via}.`
       );
@@ -171,8 +176,15 @@ export function SocialAdsPageClient() {
         body: JSON.stringify({ action: "oauth_url", platformId }),
       });
       const data = await res.json();
-      if (data.oauthUrl) {
-        window.location.href = data.oauthUrl;
+      if (data.freeConnect) {
+        // Mode gratuit : formulaire de connexion dans KlirBuild (aucune redirection externe).
+        setFreeConnectFor(typeof data.platform === "string" ? data.platform : platformId);
+        setTab("connections");
+        return;
+      }
+      const target = safeHttpsUrl(data.oauthUrl);
+      if (target) {
+        window.location.assign(target);
         return;
       }
       setMessage(data.error ?? "Impossible d'ouvrir la connexion.");
@@ -255,7 +267,7 @@ export function SocialAdsPageClient() {
     if (!canLaunch || !newAdName.trim() || !selectedAccount) return;
     const account = accounts.find((a) => a.id === selectedAccount);
     if (!account || account.status !== "connected") {
-      setMessage("Connectez d'abord le compte via Zernio ou Klirline.");
+      setMessage("Connectez d'abord le compte (gratuit) dans l'onglet Connexions.");
       setTab("connections");
       return;
     }
@@ -323,7 +335,7 @@ export function SocialAdsPageClient() {
     <div>
       <PageHeader
         title="Marketing et promotion"
-        description="Connexions, planification et annonces — Zernio si configuré, sinon mode Klirline + pubs sponsorisées in-app."
+        description="Connexions, Lives gratuits, planification et annonces — 100 % gratuit sans clé ; Zernio en option."
         actions={
           canLaunch ? (
             <div className="flex gap-2">
@@ -353,13 +365,26 @@ export function SocialAdsPageClient() {
         />
       ) : null}
 
+      {notice ? (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {notice}
+        </div>
+      ) : null}
+
       {provider !== "zernio" && !message ? (
         <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
-          Mode sans Zernio — utilisez{" "}
+          Mode gratuit — connectez vos pages en 1 étape (onglet Connexions), lancez un Live à
+          0 $ ci-dessous, ou utilisez{" "}
           <a href="/ads/sponsor" className="font-medium underline">
             Pubs sponsorisées
           </a>{" "}
-          (inventaire KlirBuild) ou branchez <code>ZERNIO_API_KEY</code> pour les réseaux sociaux.
+          (inventaire KlirBuild). Zernio reste optionnel.
+        </div>
+      ) : null}
+
+      {canLaunch ? (
+        <div className="mb-4">
+          <FreeLiveLauncher />
         </div>
       ) : null}
 
@@ -432,7 +457,14 @@ export function SocialAdsPageClient() {
               <CardTitle>Comptes entreprise</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {accounts.map((account) => (
+              {accounts
+                .filter(
+                  (a) =>
+                    !selectedPlatform ||
+                    !accounts.some((x) => x.platform === selectedPlatform) ||
+                    a.platform === selectedPlatform
+                )
+                .map((account) => (
                 <div key={account.id} className="rounded-lg border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2">
@@ -456,10 +488,10 @@ export function SocialAdsPageClient() {
                         <Button
                           size="sm"
                           disabled={busy}
-                          onClick={() => void connectAccount(account)}
+                          onClick={() => setFreeConnectFor(account.platform)}
                         >
                           <Link2 className="h-3.5 w-3.5" />
-                          Connecter via Klirline.ca
+                          Connecter (gratuit)
                         </Button>
                       ) : null}
                       {account.status === "needs_reauth" ? (
@@ -468,17 +500,48 @@ export function SocialAdsPageClient() {
                         </Button>
                       ) : null}
                       {account.status === "connected" ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void disconnect(account.id)}
-                        >
-                          <Unplug className="h-3.5 w-3.5" />
-                          Déconnecter
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => setFreeConnectFor(account.platform)}
+                          >
+                            Modifier
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void disconnect(account.id)}
+                          >
+                            <Unplug className="h-3.5 w-3.5" />
+                            Déconnecter
+                          </Button>
+                        </>
                       ) : null}
                     </div>
+                  ) : null}
+                  {canLaunch && freeConnectFor === account.platform ? (
+                    <FreePlatformConnectForm
+                      platform={account.platform}
+                      label={PLATFORM_LABELS[account.platform]}
+                      endpoint="/api/social-ads"
+                      initial={{
+                        handle: account.status === "connected" ? account.handle : "",
+                      }}
+                      onCancel={() => setFreeConnectFor(null)}
+                      onSaved={(data) => {
+                        if (Array.isArray(data.accounts)) {
+                          setAccounts(data.accounts as SocialAccount[]);
+                        }
+                        setFreeConnectFor(null);
+                        setMessage("");
+                        setNotice(
+                          `${PLATFORM_LABELS[account.platform]} connecté — gratuit.`
+                        );
+                      }}
+                    />
                   ) : null}
                 </div>
               ))}

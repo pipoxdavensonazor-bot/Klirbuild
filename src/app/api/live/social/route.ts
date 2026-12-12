@@ -3,19 +3,22 @@ import { requireSession } from "@/lib/auth/auth-service";
 import { canApp } from "@/lib/workforce/types";
 import { prisma } from "@/lib/db";
 import {
+  connectFreeAccount,
+  disconnectFreeAccount,
   isLiveSocialPlatform,
   listLiveSocialDestinations,
   liveAnnounceMessage,
+  LIVE_SOCIAL_PLATFORMS,
   saveRtmpDestination,
+  validateRtmpInput,
 } from "@/lib/meetings/live-social";
+import { safeHttpsUrl } from "@/lib/meetings/free-live";
 import {
   getZernioConnectUrl,
   isZernioEnabled,
   publishViaZernio,
 } from "@/lib/social-ads/zernio-service";
 import { ensureConnectionSlot } from "@/lib/social-ads/zernio-connections-service";
-import { klirlineOAuthUrl } from "@/lib/social-ads/klirline-marketing";
-import type { SocialPlatform } from "@/lib/reports/types";
 
 export const runtime = "nodejs";
 
@@ -43,8 +46,8 @@ export async function GET() {
   const destinations = await listLiveSocialDestinations(ctx.enriched.companyId);
   return NextResponse.json({
     destinations,
-    provider: isZernioEnabled() ? "zernio" : "klirline",
-    platforms: ["facebook", "instagram", "tiktok", "youtube"],
+    provider: isZernioEnabled() ? "zernio" : "free",
+    platforms: [...LIVE_SOCIAL_PLATFORMS],
   });
 }
 
@@ -77,15 +80,38 @@ export async function POST(request: Request) {
       );
       return NextResponse.json({ oauthUrl: authUrl, provider: "zernio" });
     }
-    return NextResponse.json({
-      oauthUrl: klirlineOAuthUrl({
-        companyId,
-        companyName,
-        platform: platform as SocialPlatform,
-        returnUrl: `${callbackUrl}?return=/feed`,
-      }),
-      provider: "klirline",
+    // Mode gratuit : pas de redirection externe — le formulaire de connexion s'ouvre dans KlirBuild.
+    return NextResponse.json({ freeConnect: true, platform, provider: "free" });
+  }
+
+  if (action === "connect_free") {
+    const platform =
+      typeof body.platform === "string" ? body.platform.trim() : "";
+    if (!isLiveSocialPlatform(platform)) {
+      return NextResponse.json({ error: "Plateforme invalide." }, { status: 400 });
+    }
+    const result = await connectFreeAccount(companyId, platform, {
+      handle: body.handle,
+      profileUrl: body.profileUrl,
+      rtmpUrl: body.rtmpUrl,
+      streamKey: body.streamKey,
     });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+    const destinations = await listLiveSocialDestinations(companyId);
+    return NextResponse.json({ ok: true, destinations });
+  }
+
+  if (action === "disconnect_free") {
+    const platform =
+      typeof body.platform === "string" ? body.platform.trim() : "";
+    if (!isLiveSocialPlatform(platform)) {
+      return NextResponse.json({ error: "Plateforme invalide." }, { status: 400 });
+    }
+    await disconnectFreeAccount(companyId, platform);
+    const destinations = await listLiveSocialDestinations(companyId);
+    return NextResponse.json({ ok: true, destinations });
   }
 
   if (action === "save_rtmp") {
@@ -94,10 +120,14 @@ export async function POST(request: Request) {
     if (!isLiveSocialPlatform(platform)) {
       return NextResponse.json({ error: "Plateforme invalide." }, { status: 400 });
     }
-    await saveRtmpDestination(companyId, platform, {
-      rtmpUrl: typeof body.rtmpUrl === "string" ? body.rtmpUrl : undefined,
-      streamKey: typeof body.streamKey === "string" ? body.streamKey : undefined,
+    const rtmp = validateRtmpInput({
+      rtmpUrl: body.rtmpUrl,
+      streamKey: body.streamKey,
     });
+    if (!rtmp.ok) {
+      return NextResponse.json({ error: rtmp.error }, { status: 400 });
+    }
+    await saveRtmpDestination(companyId, platform, rtmp.value);
     const destinations = await listLiveSocialDestinations(companyId);
     return NextResponse.json({ ok: true, destinations });
   }
@@ -107,8 +137,7 @@ export async function POST(request: Request) {
       typeof body.title === "string" && body.title.trim()
         ? body.title.trim()
         : "Live KlirBuild";
-    const liveUrl =
-      typeof body.liveUrl === "string" ? body.liveUrl.trim() : "";
+    const liveUrl = safeHttpsUrl(body.liveUrl) ?? "";
     const platformIds = Array.isArray(body.platforms)
       ? body.platforms.filter(
           (p: unknown): p is string =>
@@ -116,7 +145,10 @@ export async function POST(request: Request) {
         )
       : [];
     if (!liveUrl) {
-      return NextResponse.json({ error: "URL du live requise." }, { status: 400 });
+      return NextResponse.json(
+        { error: "URL du live requise (https://…)." },
+        { status: 400 }
+      );
     }
     if (!platformIds.length) {
       return NextResponse.json(
@@ -150,7 +182,7 @@ export async function POST(request: Request) {
         ok: true,
         simulated: true,
         message:
-          "Comptes prêts. Ajoutez ZERNIO_API_KEY pour publier automatiquement l’annonce live sur les réseaux.",
+          "Annonce prête : copiez le texte ci-dessous et collez-le dans vos publications (gratuit, sans Zernio).",
         content,
         accountIds: accounts.map((a) => a.id),
         destinations: await listLiveSocialDestinations(companyId),

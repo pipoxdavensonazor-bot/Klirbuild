@@ -14,6 +14,7 @@ export function PublicLiveClient({ slug }: { slug: string }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [joined, setJoined] = useState(false);
+  const [meetingId, setMeetingId] = useState<string | undefined>();
 
   const loadMeta = useCallback(async () => {
     const res = await fetch(apiUrl(`/api/public/live/${slug}`));
@@ -44,6 +45,11 @@ export function PublicLiveClient({ slug }: { slug: string }) {
     }
     setRoomUrl(data.roomUrl);
     setToken(data.token);
+    setMeetingId(
+      data.type === "meeting" && typeof data.meeting?.id === "string"
+        ? data.meeting.id
+        : undefined
+    );
     setJoined(true);
     setError("");
   }
@@ -78,10 +84,17 @@ export function PublicLiveClient({ slug }: { slug: string }) {
                 className="bg-white/10 text-white placeholder:text-white/40"
               />
             </div>
-            <Button onClick={() => void join()}>Rejoindre</Button>
+            <Button onClick={() => void join()}>Rejoindre le live</Button>
           </div>
         ) : roomUrl ? (
-          <DailyRoomEmbed roomUrl={roomUrl} token={token} title={title} />
+          <DailyRoomEmbed
+            roomUrl={roomUrl}
+            token={token}
+            title={title}
+            meetingId={meetingId}
+            displayName={userName || "Spectateur"}
+            viewerOnly
+          />
         ) : null}
       </div>
     </div>

@@ -1,10 +1,14 @@
 "use client";
 
+import { FreeJitsiRoomCard } from "@/components/meetings/free-jitsi-room-card";
 import { NativeMeetingRoom } from "@/components/meetings/native-meeting-room";
+import { jitsiJoinUrl } from "@/lib/meetings/free-live";
 
 /**
  * Daily Prebuilt iframe when Daily is configured.
- * Otherwise: native in-page WebRTC room (stays inside KlirBuild — same desk).
+ * Sans Daily (mode gratuit) :
+ *  - réunion (`meetingId`) : salle WebRTC native dans la page ;
+ *  - live : salle Jitsi gratuite (carte « Rejoindre », nouvel onglet).
  */
 export function DailyRoomEmbed({
   roomUrl,
@@ -13,6 +17,7 @@ export function DailyRoomEmbed({
   className,
   displayName,
   meetingId,
+  viewerOnly,
 }: {
   roomUrl: string;
   token?: string;
@@ -21,9 +26,25 @@ export function DailyRoomEmbed({
   displayName?: string;
   /** Required for native in-page room when Daily is not configured */
   meetingId?: string;
+  /** Spectateur : micro et caméra coupés par défaut (salle Jitsi gratuite). */
+  viewerOnly?: boolean;
 }) {
   const isRealDaily =
     /daily\.co/i.test(roomUrl) && !token?.startsWith("sim_");
+
+  if (!isRealDaily && !meetingId) {
+    const jitsiUrl = jitsiJoinUrl(roomUrl, { displayName, viewerOnly });
+    if (jitsiUrl) {
+      return (
+        <FreeJitsiRoomCard
+          url={jitsiUrl}
+          title={title}
+          viewerOnly={viewerOnly}
+          className={className}
+        />
+      );
+    }
+  }
 
   if (!isRealDaily && meetingId) {
     return (
@@ -44,7 +65,7 @@ export function DailyRoomEmbed({
           "rounded-lg border border-border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground"
         }
       >
-        Salle native indisponible (identifiant de réunion manquant).
+        Salle indisponible : rechargez la page ou demandez un nouveau lien à l&apos;organisateur.
       </div>
     );
   }

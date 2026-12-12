@@ -1,13 +1,20 @@
 import { getUploadsKv } from "@/lib/storage/kv";
 import { prisma } from "@/lib/db";
 import { hasDatabase } from "@/lib/auth/auth-service";
+import {
+  FREE_LIVE_PLATFORMS,
+  FREE_LIVE_PRESETS,
+  isFreeLivePlatform,
+  safeHttpsUrl,
+  validateHandle,
+  validateProfileUrl,
+  validateRtmpUrl,
+  validateStreamKey,
+  type Validated,
+} from "@/lib/meetings/free-live";
+import type { SocialPlatform } from "@/lib/reports/types";
 
-export const LIVE_SOCIAL_PLATFORMS = [
-  "facebook",
-  "instagram",
-  "tiktok",
-  "youtube",
-] as const;
+export const LIVE_SOCIAL_PLATFORMS = FREE_LIVE_PLATFORMS;
 
 export type LiveSocialPlatform = (typeof LIVE_SOCIAL_PLATFORMS)[number];
 
@@ -16,14 +23,18 @@ export type LiveSocialDestination = {
   accountId?: string;
   accountName?: string;
   handle?: string;
+  /** Lien de profil https (jamais la clé de stream). */
+  profileUrl?: string;
   status: "connected" | "disconnected" | "needs_reauth";
   rtmpUrl?: string;
+  /** Vrai si une clé est enregistrée — la clé elle-même n'est JAMAIS renvoyée. */
   hasStreamKey: boolean;
 };
 
 type RtmpStore = {
   rtmpUrl?: string;
   streamKey?: string;
+  profileUrl?: string;
   updatedAt: string;
 };
 
@@ -34,7 +45,7 @@ function rtmpKey(companyId: string, platform: string) {
 const memoryRtmp = new Map<string, RtmpStore>();
 
 export function isLiveSocialPlatform(v: string): v is LiveSocialPlatform {
-  return (LIVE_SOCIAL_PLATFORMS as readonly string[]).includes(v);
+  return isFreeLivePlatform(v);
 }
 
 export async function getRtmpDestination(
@@ -57,7 +68,7 @@ export async function getRtmpDestination(
 export async function saveRtmpDestination(
   companyId: string,
   platform: LiveSocialPlatform,
-  input: { rtmpUrl?: string; streamKey?: string }
+  input: { rtmpUrl?: string; streamKey?: string; profileUrl?: string }
 ) {
   const prev = (await getRtmpDestination(companyId, platform)) ?? {
     updatedAt: new Date().toISOString(),
@@ -68,6 +79,10 @@ export async function saveRtmpDestination(
       input.streamKey !== undefined
         ? input.streamKey.trim() || undefined
         : prev.streamKey,
+    profileUrl:
+      input.profileUrl !== undefined
+        ? input.profileUrl.trim() || undefined
+        : prev.profileUrl,
     updatedAt: new Date().toISOString(),
   };
   const kv = await getUploadsKv();
@@ -79,6 +94,120 @@ export async function saveRtmpDestination(
     memoryRtmp.set(rtmpKey(companyId, platform), next);
   }
   return next;
+}
+
+export async function clearRtmpDestination(
+  companyId: string,
+  platform: LiveSocialPlatform
+) {
+  const kv = await getUploadsKv();
+  if (kv) {
+    await kv.delete(rtmpKey(companyId, platform));
+  } else {
+    memoryRtmp.delete(rtmpKey(companyId, platform));
+  }
+}
+
+/** Valide la partie RTMP (URL + clé optionnelle) d'un formulaire de connexion. */
+export function validateRtmpInput(input: {
+  rtmpUrl?: unknown;
+  streamKey?: unknown;
+}): Validated<{ rtmpUrl?: string; streamKey?: string }> {
+  const out: { rtmpUrl?: string; streamKey?: string } = {};
+  if (typeof input.rtmpUrl === "string" && input.rtmpUrl.trim()) {
+    const r = validateRtmpUrl(input.rtmpUrl);
+    if (!r.ok) return r;
+    out.rtmpUrl = r.value;
+  }
+  if (typeof input.streamKey === "string" && input.streamKey.trim()) {
+    const r = validateStreamKey(input.streamKey);
+    if (!r.ok) return r;
+    out.streamKey = r.value;
+  }
+  return { ok: true, value: out };
+}
+
+/**
+ * Connexion gratuite sans OAuth ni Zernio : enregistre le nom de page (base KlirBuild)
+ * et, pour les plateformes Live, l'URL RTMP / la clé / le lien de profil (KV chiffré côté Cloudflare).
+ * Toutes les écritures sont limitées à `companyId`.
+ */
+export async function connectFreeAccount(
+  companyId: string,
+  platform: SocialPlatform,
+  input: {
+    handle?: unknown;
+    profileUrl?: unknown;
+    rtmpUrl?: unknown;
+    streamKey?: unknown;
+  }
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!hasDatabase()) {
+    return { ok: false, error: "Base de données requise pour enregistrer la connexion." };
+  }
+  const handle = validateHandle(input.handle);
+  if (!handle.ok) return handle;
+
+  let profileUrl: string | undefined;
+  if (typeof input.profileUrl === "string" && input.profileUrl.trim()) {
+    const p = validateProfileUrl(input.profileUrl);
+    if (!p.ok) return p;
+    profileUrl = p.value;
+  }
+
+  const isLive = isLiveSocialPlatform(platform);
+  let rtmp: { rtmpUrl?: string; streamKey?: string } = {};
+  if (isLive) {
+    const r = validateRtmpInput(input);
+    if (!r.ok) return r;
+    rtmp = r.value;
+  }
+
+  await prisma.socialAccountConnection.upsert({
+    where: { companyId_platform: { companyId, platform } },
+    create: {
+      companyId,
+      platform,
+      accountName: handle.value,
+      handle: handle.value,
+      status: "connected",
+      managedBy: "free",
+      connectedAt: new Date(),
+      currency: "CAD",
+    },
+    update: {
+      accountName: handle.value,
+      handle: handle.value,
+      status: "connected",
+      managedBy: "free",
+      connectedAt: new Date(),
+    },
+  });
+
+  if (isLive) {
+    const preset = FREE_LIVE_PRESETS[platform];
+    await saveRtmpDestination(companyId, platform, {
+      rtmpUrl: rtmp.rtmpUrl ?? (preset.rtmpUrl || undefined),
+      streamKey: rtmp.streamKey,
+      profileUrl,
+    });
+  }
+  return { ok: true };
+}
+
+export async function disconnectFreeAccount(
+  companyId: string,
+  platform: SocialPlatform
+) {
+  if (hasDatabase()) {
+    await prisma.socialAccountConnection.updateMany({
+      where: { companyId, platform },
+      data: { status: "disconnected", connectedAt: null },
+    });
+  }
+  if (isLiveSocialPlatform(platform)) {
+    await clearRtmpDestination(companyId, platform);
+  }
 }
 
 export async function listLiveSocialDestinations(
@@ -110,6 +239,7 @@ export async function listLiveSocialDestinations(
       accountId: row?.id,
       accountName: row?.accountName,
       handle: row?.handle,
+      profileUrl: safeHttpsUrl(rtmp?.profileUrl) ?? undefined,
       status,
       rtmpUrl: rtmp?.rtmpUrl,
       hasStreamKey: Boolean(rtmp?.streamKey),
