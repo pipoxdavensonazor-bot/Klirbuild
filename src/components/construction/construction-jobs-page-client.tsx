@@ -20,6 +20,7 @@ import type { ConstructionJob } from "@/modules/construction-os/types";
 import { TRADE_LABELS } from "@/modules/construction-os/types";
 import { dailyLogsJobHref } from "@/lib/construction/daily-log-validation";
 import { punchListJobHref } from "@/lib/construction/punch-safety-validation";
+import { scheduleJobHref } from "@/lib/construction/schedule-conflicts";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const jobFields: FieldDef[] = [
@@ -267,6 +268,9 @@ export function ConstructionJobsPageClient() {
             <Link href="/construction/daily-logs">
               <Button variant="outline">Journal de chantier</Button>
             </Link>
+            <Link href="/construction/schedule">
+              <Button variant="outline">Planification</Button>
+            </Link>
             <Link href="/construction/punch-list">
               <Button variant="outline">Déficiences & SST</Button>
             </Link>
@@ -341,7 +345,7 @@ export function ConstructionJobsPageClient() {
               <th className="px-4 py-2 text-left">Client</th>
               <th className="px-4 py-2 text-left">Métiers</th>
               <th className="px-4 py-2 text-left">Dates</th>
-              <th className="px-4 py-2 text-left">Journal</th>
+              <th className="px-4 py-2 text-left">Suivi</th>
               <th className="px-4 py-2 text-left">Déficiences</th>
             </tr>
           </thead>
@@ -369,6 +373,17 @@ export function ConstructionJobsPageClient() {
                     className="text-brand-600 underline"
                   >
                     Journal
+                  </Link>
+                  {" · "}
+                  <Link
+                    href={
+                      scheduleJobHref(job.id).startsWith("/construction/schedule")
+                        ? scheduleJobHref(job.id)
+                        : "/construction/schedule"
+                    }
+                    className="text-brand-600 underline"
+                  >
+                    Planning
                   </Link>
                 </td>
                 <td className="px-4 py-2 text-xs">
