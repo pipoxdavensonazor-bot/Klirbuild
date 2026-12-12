@@ -91,6 +91,8 @@ model Company {
   constructionCcqWorkers          ConstructionCcqWorker[]
   constructionCcqDeclarations     ConstructionCcqDeclaration[]
   constructionMarketingCampaigns  ConstructionMarketingCampaign[]
+  constructionDailyLogs           ConstructionDailyLog[]
+  constructionDailyLogPhotos      ConstructionDailyLogPhoto[]
   socialAccounts     SocialAccountConnection[]
   socialCampaigns    SocialAdCampaignRecord[]
   zernioProfileId    String?
@@ -127,6 +129,7 @@ model User {
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
   accounts     Account[]
+  authoredDailyLogs ConstructionDailyLog[]
 
   @@index([companyId])
   @@index([isPlatformAdmin])
@@ -674,6 +677,8 @@ model ConstructionJob {
   trades         String[] @default([])
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  dailyLogs      ConstructionDailyLog[]
+  dailyLogPhotos ConstructionDailyLogPhoto[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -810,6 +815,62 @@ model ConstructionMarketingCampaign {
   updatedAt DateTime @updatedAt
 
   @@index([companyId, status])
+}
+
+/// Journal quotidien de chantier, rédigé par l'utilisateur connecté.
+model ConstructionDailyLog {
+  id             String   @id @default(cuid())
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId          String
+  job            ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  /// Date du chantier (YYYY-MM-DD).
+  logDate        String
+  authorUserId   String?
+  author         User?    @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorName     String
+  authorEmail    String
+  /// sunny | cloudy | rain | snow | wind | extreme_cold | extreme_heat
+  weather        String
+  temperatureC   Float?
+  crewCount      Int      @default(0)
+  workersPresent String[] @default([])
+  workCompleted  String   @default("")
+  deliveries     String   @default("")
+  delays         String   @default("")
+  safetyNotes    String   @default("")
+  /// draft | submitted
+  status         String   @default("draft")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  photos         ConstructionDailyLogPhoto[]
+
+  @@index([companyId, jobId, logDate])
+  @@index([companyId, status])
+}
+
+/// Photo datée liée à un journal et/ou directement à un chantier.
+model ConstructionDailyLogPhoto {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId       String
+  job         ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  dailyLogId  String?
+  dailyLog    ConstructionDailyLog? @relation(fields: [dailyLogId], references: [id], onDelete: Cascade)
+  storageKey  String   @unique
+  contentType String
+  sizeBytes   Int
+  /// before | progress | after | issue
+  tag         String
+  caption     String   @default("")
+  latitude    Float?
+  longitude   Float?
+  capturedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, jobId, tag])
+  @@index([companyId, dailyLogId])
 }
 
 model EmployeeProfile {

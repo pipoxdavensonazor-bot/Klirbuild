@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { authSecret } from "@/lib/auth/demo-session";
 
-const SCOPES = new Set(["marketing", "team-chat", "documents"]);
+const SCOPES = new Set(["marketing", "team-chat", "documents", "construction-daily"]);
 
 export function companyIdFromUploadKey(key: string): string | null {
   const [scope, companyId, ...rest] = key.split("/");

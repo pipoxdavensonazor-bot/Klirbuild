@@ -13,6 +13,7 @@ describe("upload access", () => {
     expect(companyIdFromUploadKey("team-chat/co_1/file.pdf")).toBe("co_1");
     expect(companyIdFromUploadKey("marketing/co_1/a.png")).toBe("co_1");
     expect(companyIdFromUploadKey("documents/co_1/b.pdf")).toBe("co_1");
+    expect(companyIdFromUploadKey("construction-daily/co_1/a.jpg")).toBe("co_1");
     expect(companyIdFromUploadKey("other/co_1/a")).toBeNull();
     expect(companyIdFromUploadKey("team-chat/co_1")).toBeNull();
   });
