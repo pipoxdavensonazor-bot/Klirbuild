@@ -96,6 +96,8 @@ model Company {
   constructionJobExpenses         ConstructionJobExpense[]
   constructionDailyLogs           ConstructionDailyLog[]
   constructionDailyLogPhotos      ConstructionDailyLogPhoto[]
+  constructionSubcontractors      ConstructionSubcontractor[]
+  constructionSubcontractorBills  ConstructionSubcontractorBill[]
   socialAccounts     SocialAccountConnection[]
   socialCampaigns    SocialAdCampaignRecord[]
   zernioProfileId    String?
@@ -821,6 +823,66 @@ model ConstructionMarketingCampaign {
   updatedAt DateTime @updatedAt
 
   @@index([companyId, status])
+}
+
+/// Répertoire sous-traitants — licences et attestations suivies par date.
+model ConstructionSubcontractor {
+  id                     String   @id @default(cuid())
+  companyId              String
+  company                Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyName            String
+  trade                  String
+  contactName            String   @default("")
+  email                  String   @default("")
+  phone                  String   @default("")
+  rbqLicenseNumber       String   @default("")
+  rbqExpiryDate          DateTime? @db.Date
+  insurancePolicyNumber  String   @default("")
+  insuranceExpiryDate    DateTime? @db.Date
+  cnesstCertNumber       String   @default("")
+  cnesstExpiryDate       DateTime? @db.Date
+  revenuQuebecExpiryDate DateTime? @db.Date
+  /// Retenue contractuelle par défaut, en pourcentage (10 = 10 %).
+  holdbackRate           Decimal  @default(10) @db.Decimal(5, 2)
+  /// active | suspended | inactive
+  status                 String   @default("active")
+  notes                  String   @default("")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  bills                  ConstructionSubcontractorBill[]
+
+  @@index([companyId, status])
+}
+
+/// Facture sous-traitant liée à un chantier et à une retenue contractuelle.
+model ConstructionSubcontractorBill {
+  id                 String    @id @default(cuid())
+  companyId          String
+  company            Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  subcontractorId    String
+  subcontractor      ConstructionSubcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+  /// Validé à l'écriture contre ConstructionJob du même companyId (pas de FK : la suppression d'un chantier ne doit pas échouer).
+  jobId              String
+  jobNumber          String
+  jobName            String
+  number             String
+  description        String    @default("")
+  grossAmount        Decimal   @default(0) @db.Decimal(14, 2)
+  /// Pourcentage retenu sur cette facture (snapshot, défaut 10).
+  holdbackRate       Decimal   @default(10) @db.Decimal(5, 2)
+  holdbackAmount     Decimal   @default(0) @db.Decimal(14, 2)
+  netPayable         Decimal   @default(0) @db.Decimal(14, 2)
+  /// pending | approved | paid
+  status             String    @default("pending")
+  holdbackReleasedAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, subcontractorId])
+  @@index([companyId, jobId])
+  @@index([companyId, status])
+  @@index([companyId, holdbackReleasedAt])
 }
 
 /// Journal quotidien de chantier, rédigé par l'utilisateur connecté.

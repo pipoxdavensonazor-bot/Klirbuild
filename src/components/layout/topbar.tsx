@@ -29,6 +29,7 @@ const commands = [
   { label: "Journal de chantier", href: "/construction/daily-logs" },
   { label: "Estimés construction", href: "/construction/estimates" },
   { label: "CCQ conformité", href: "/construction/ccq" },
+  { label: "Sous-traitants et conformité", href: "/construction/subcontractors" },
   { label: "CRM Construction", href: "/construction/crm" },
   { label: "Paiements chantier", href: "/construction/payments" },
   { label: "Marketing PME", href: "/construction/marketing" },

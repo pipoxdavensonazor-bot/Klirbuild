@@ -479,6 +479,7 @@ export const constructionNav: {
   { href: "/construction/change-orders", label: "Ordres de changement" },
   { href: "/construction/crm", label: "CRM Construction" },
   { href: "/construction/ccq", label: "CCQ" },
+  { href: "/construction/subcontractors", label: "Sous-traitants" },
   { href: "/construction/payments", label: "Paiements" },
   { href: "/construction/marketing", label: "Marketing" },
   { href: "/construction/ai", label: "IA Chantier" },
