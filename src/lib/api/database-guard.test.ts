@@ -8,6 +8,7 @@ describe("database-guard", () => {
   it("requires database for business API routes", () => {
     expect(apiRequiresDatabase("/api/clients")).toBe(true);
     expect(apiRequiresDatabase("/api/construction")).toBe(true);
+    expect(apiRequiresDatabase("/api/construction/job-costing")).toBe(true);
     expect(apiRequiresDatabase("/api/construction/daily-logs")).toBe(true);
     expect(apiRequiresDatabase("/api/construction/daily-logs/photos/abc")).toBe(true);
     expect(apiRequiresDatabase("/api/api-keys")).toBe(true);

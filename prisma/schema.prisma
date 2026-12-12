@@ -91,6 +91,9 @@ model Company {
   constructionCcqWorkers          ConstructionCcqWorker[]
   constructionCcqDeclarations     ConstructionCcqDeclaration[]
   constructionMarketingCampaigns  ConstructionMarketingCampaign[]
+  constructionVendors             ConstructionVendor[]
+  constructionPurchaseOrders      ConstructionPurchaseOrder[]
+  constructionJobExpenses         ConstructionJobExpense[]
   constructionDailyLogs           ConstructionDailyLog[]
   constructionDailyLogPhotos      ConstructionDailyLogPhoto[]
   socialAccounts     SocialAccountConnection[]
@@ -677,6 +680,9 @@ model ConstructionJob {
   trades         String[] @default([])
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  purchaseOrders ConstructionPurchaseOrder[]
+  expenses       ConstructionJobExpense[]
+  timeEntries    TimeEntry[]
   dailyLogs      ConstructionDailyLog[]
   dailyLogPhotos ConstructionDailyLogPhoto[]
 
@@ -873,6 +879,81 @@ model ConstructionDailyLogPhoto {
   @@index([companyId, dailyLogId])
 }
 
+model ConstructionVendor {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  contactName String?
+  email       String?
+  phone       String?
+  taxNumber   String?
+  notes       String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  purchaseOrders ConstructionPurchaseOrder[]
+  expenses       ConstructionJobExpense[]
+
+  @@index([companyId, status])
+  @@index([companyId, name])
+}
+
+model ConstructionPurchaseOrder {
+  id               String   @id @default(cuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  number           String
+  jobId            String
+  job              ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  vendorId         String
+  vendor           ConstructionVendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  status           String   @default("draft")
+  expectedDelivery String?
+  notes            String?
+  subtotal         Decimal  @default(0) @db.Decimal(14, 2)
+  taxAmount        Decimal  @default(0) @db.Decimal(14, 2)
+  total            Decimal  @default(0) @db.Decimal(14, 2)
+  linesJson        Json
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  expenses         ConstructionJobExpense[]
+
+  @@unique([companyId, number])
+  @@index([companyId, jobId])
+  @@index([companyId, status])
+  @@index([companyId, vendorId])
+}
+
+model ConstructionJobExpense {
+  id                String   @id @default(cuid())
+  companyId         String
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId             String
+  job               ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  vendorId          String?
+  vendor            ConstructionVendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  purchaseOrderId   String?
+  purchaseOrder     ConstructionPurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  category          String
+  amount            Decimal  @db.Decimal(14, 2)
+  expenseDate       String
+  description       String
+  receiptName       String?
+  receiptMimeType   String?
+  receiptSizeBytes  Int?
+  receiptStorageKey String?
+  receiptUrl        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([companyId, jobId])
+  @@index([companyId, category])
+  @@index([companyId, expenseDate])
+  @@index([companyId, vendorId])
+  @@index([companyId, purchaseOrderId])
+}
+
 model EmployeeProfile {
   id            String      @id @default(cuid())
   companyId     String
@@ -918,6 +999,8 @@ model TimeEntry {
   employee           EmployeeProfile @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   jobSiteId          String?
   jobSite            JobSite? @relation(fields: [jobSiteId], references: [id])
+  constructionJobId  String?
+  constructionJob    ConstructionJob? @relation(fields: [constructionJobId], references: [id], onDelete: SetNull)
   clockInAt          DateTime
   clockOutAt         DateTime?
   clockInLat         Float?
@@ -936,6 +1019,7 @@ model TimeEntry {
   updatedAt          DateTime @updatedAt
 
   @@index([companyId, employeeId, clockInAt])
+  @@index([companyId, constructionJobId])
   @@index([status])
 }
 
