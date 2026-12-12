@@ -184,7 +184,7 @@ describe("punch and safety service isolation", () => {
     const started = await updatePunchItem("co_a", punchId, { advance: true }, actor, now);
     expect(started).toMatchObject({ item: { status: "in_progress" } });
     expect(mocks.itemUpdateMany).toHaveBeenLastCalledWith({
-      where: { id: punchId, companyId: "co_a" },
+      where: { id: punchId, companyId: "co_a", status: "open" },
       data: { status: "in_progress" },
     });
 
@@ -195,7 +195,7 @@ describe("punch and safety service isolation", () => {
     const resolved = await updatePunchItem("co_a", punchId, { status: "resolved" }, actor, now);
     expect(resolved).toMatchObject({ item: { status: "resolved" } });
     expect(mocks.itemUpdateMany).toHaveBeenLastCalledWith({
-      where: { id: punchId, companyId: "co_a" },
+      where: { id: punchId, companyId: "co_a", status: "in_progress" },
       data: { status: "resolved", resolvedAt: now },
     });
 
@@ -210,9 +210,21 @@ describe("punch and safety service isolation", () => {
       item: { status: "verified", verifiedById: "user_1" },
     });
     expect(mocks.itemUpdateMany).toHaveBeenLastCalledWith({
-      where: { id: punchId, companyId: "co_a" },
+      where: { id: punchId, companyId: "co_a", status: "resolved" },
       data: { status: "verified", verifiedAt: now, verifiedById: "user_1" },
     });
+  });
+
+  it("n'écrase pas une transition concurrente", async () => {
+    mocks.itemFindFirst.mockResolvedValueOnce(punchRow({ status: "resolved", resolvedAt: now }));
+    mocks.itemUpdateMany.mockResolvedValueOnce({ count: 0 });
+    const raced = await updatePunchItem("co_a", punchId, { advance: true }, actor, now);
+    expect(raced).toEqual({ error: "Cette déficience a déjà changé de statut." });
+    expect(mocks.itemUpdateMany).toHaveBeenCalledWith({
+      where: { id: punchId, companyId: "co_a", status: "resolved" },
+      data: { status: "verified", verifiedAt: now, verifiedById: "user_1" },
+    });
+    expect(mocks.itemFindFirst).toHaveBeenCalledTimes(1);
   });
 
   it("ne saute pas d'étape et n'écrit pas hors tenant", async () => {

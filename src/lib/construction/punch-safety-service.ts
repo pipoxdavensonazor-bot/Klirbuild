@@ -153,6 +153,7 @@ export function punchSafetyStatus(error: string): number {
   ) {
     return 503;
   }
+  if (error.includes("déjà changé de statut")) return 409;
   if (error.includes("introuvable")) return 404;
   return 400;
 }
@@ -461,10 +462,16 @@ export async function updatePunchItem(
   }
 
   const updated = await prisma.constructionPunchItem.updateMany({
-    where: { id, companyId },
+    where: transition.value.moved ? { id, companyId, status: current.status } : { id, companyId },
     data,
   });
-  if (updated.count === 0) return { error: "Déficience introuvable." };
+  if (updated.count === 0) {
+    return {
+      error: transition.value.moved
+        ? "Cette déficience a déjà changé de statut."
+        : "Déficience introuvable.",
+    };
+  }
   const item = await reloadPunch(companyId, id);
   if (!item) return { error: "Déficience introuvable." };
   return { item };
