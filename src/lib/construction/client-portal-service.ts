@@ -13,6 +13,7 @@ import {
   estimateSnapshotSummary,
   generatePortalToken,
   hashPortalToken,
+  isEstimatePastValidity,
   isInetAddress,
   isPortalDocumentType,
   isPortalLinkOpen,
@@ -110,6 +111,7 @@ export type PublicEstimate = {
   total: string;
   validUntil: string;
   lines: PublicLine[];
+  documentSnapshotHash: string;
   signed: boolean;
   canSign: boolean;
 };
@@ -123,6 +125,7 @@ export type PublicChangeOrder = {
   status: string;
   submittedAt: string | null;
   approvedAt: string | null;
+  documentSnapshotHash: string;
   signed: boolean;
   canSign: boolean;
 };
@@ -177,6 +180,9 @@ const PHOTO_NOT_FOUND = "Photo introuvable.";
 const DOC_NOT_FOUND = "Document introuvable.";
 const ALREADY_SIGNED = "Ce document est déjà signé.";
 const NOT_SIGNABLE = "Ce document ne peut plus être signé.";
+const ESTIMATE_EXPIRED = "Cet estimé est expiré et ne peut plus être signé.";
+const SNAPSHOT_MISMATCH =
+  "Ce document a été modifié. Actualisez le portail avant de signer.";
 
 class PortalFlowError extends Error {
   constructor(readonly result: PortalError) {
@@ -774,6 +780,9 @@ export async function getPublicPortal(
     const tvq = moneyCanonical(row.tvq);
     const total = moneyCanonical(row.total);
     if (!subtotal || !tps || !tvq || !total) continue;
+    const lines = publicEstimateLines(row.linesJson);
+    const validUntil = isIsoDate(row.validUntil) ? row.validUntil : "";
+    const expired = isEstimatePastValidity(validUntil, now);
     const signed = signedKeys.has(`estimate:${row.id}`);
     publicEstimates.push({
       id: row.id,
@@ -784,10 +793,20 @@ export async function getPublicPortal(
       tps,
       tvq,
       total,
-      validUntil: isIsoDate(row.validUntil) ? row.validUntil : "",
-      lines: publicEstimateLines(row.linesJson),
+      validUntil,
+      lines,
+      documentSnapshotHash: documentSnapshotHash({
+        documentType: "estimate",
+        documentId: row.id,
+        number: row.number,
+        title: row.title,
+        total,
+        status: row.status,
+        summary: estimateSnapshotSummary({ subtotal, tps, tvq, lines }),
+      }),
       signed,
-      canSign: link.allowSigning && !signed && row.status === SIGNABLE_ESTIMATE_STATUS,
+      canSign:
+        link.allowSigning && !signed && !expired && row.status === SIGNABLE_ESTIMATE_STATUS,
     });
   }
 
@@ -806,6 +825,15 @@ export async function getPublicPortal(
       status: safeStatusCode(row.status),
       submittedAt: safeDateText(row.submittedAt),
       approvedAt: safeDateText(row.approvedAt),
+      documentSnapshotHash: documentSnapshotHash({
+        documentType: "change_order",
+        documentId: row.id,
+        number: row.number,
+        title: row.title,
+        total: amount,
+        status: row.status,
+        summary: changeOrderSnapshotSummary(row.reason),
+      }),
       signed,
       canSign: link.allowSigning && !signed && row.status === SIGNABLE_CHANGE_ORDER_STATUS,
     });
@@ -1009,6 +1037,7 @@ export async function signPortalDocument(
             tvq: true,
             total: true,
             linesJson: true,
+            validUntil: true,
           },
         });
         if (
@@ -1020,6 +1049,9 @@ export async function signPortalDocument(
         }
         if (estimate.status !== SIGNABLE_ESTIMATE_STATUS) {
           throw new PortalFlowError(fail(NOT_SIGNABLE, "CONFLICT"));
+        }
+        if (isEstimatePastValidity(estimate.validUntil, now)) {
+          throw new PortalFlowError(fail(ESTIMATE_EXPIRED, "CONFLICT"));
         }
         const subtotal = requireMoney(estimate.subtotal, "Sous-total");
         const tps = requireMoney(estimate.tps, "TPS");
@@ -1035,6 +1067,9 @@ export async function signPortalDocument(
           status: estimate.status,
           summary: estimateSnapshotSummary({ subtotal, tps, tvq, lines }),
         });
+        if (hash !== parsed.value.expectedSnapshotHash) {
+          throw new PortalFlowError(fail(SNAPSHOT_MISMATCH, "CONFLICT"));
+        }
         const updated = await tx.constructionEstimate.updateMany({
           where: {
             id: estimate.id,
@@ -1113,6 +1148,9 @@ export async function signPortalDocument(
         status: changeOrder.status,
         summary: changeOrderSnapshotSummary(changeOrder.reason),
       });
+      if (hash !== parsed.value.expectedSnapshotHash) {
+        throw new PortalFlowError(fail(SNAPSHOT_MISMATCH, "CONFLICT"));
+      }
       const updated = await tx.constructionChangeOrder.updateMany({
         where: {
           id: changeOrder.id,

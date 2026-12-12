@@ -312,12 +312,26 @@ export function parsePortalLinkPatch(body: unknown): Ok<PortalLinkPatch> | Err {
   return { ok: true, value: patch };
 }
 
+const SNAPSHOT_HASH_RE = /^[a-f0-9]{64}$/;
+
+/** UTC calendar day (YYYY-MM-DD) used to compare `validUntil`. */
+export function utcDateStamp(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/** True when the estimate's validity date is strictly before the UTC day of `now`. */
+export function isEstimatePastValidity(validUntil: string, now: Date): boolean {
+  if (!isIsoDate(validUntil)) return false;
+  return validUntil < utcDateStamp(now);
+}
+
 export type SignRequest = {
   documentType: PortalDocumentType;
   documentId: string;
   signerName: string;
   signerEmail: string;
   signatureText: string;
+  expectedSnapshotHash: string;
 };
 
 export function parseSignRequest(body: unknown): Ok<SignRequest> | Err {
@@ -340,6 +354,12 @@ export function parseSignRequest(body: unknown): Ok<SignRequest> | Err {
   if (typed.value !== name.value) {
     return { ok: false, error: "La signature tapée doit correspondre au nom complet." };
   }
+  if (
+    typeof body.expectedSnapshotHash !== "string" ||
+    !SNAPSHOT_HASH_RE.test(body.expectedSnapshotHash)
+  ) {
+    return { ok: false, error: "Actualisez le portail avant de signer." };
+  }
   return {
     ok: true,
     value: {
@@ -348,6 +368,7 @@ export function parseSignRequest(body: unknown): Ok<SignRequest> | Err {
       signerName: name.value,
       signerEmail: email.value,
       signatureText: typed.value,
+      expectedSnapshotHash: body.expectedSnapshotHash,
     },
   };
 }

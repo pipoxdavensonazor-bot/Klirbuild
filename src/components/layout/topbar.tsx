@@ -27,6 +27,8 @@ const commands = [
   { label: "Chantiers ERP", href: "/construction/jobs" },
   { label: "Rentabilité chantier", href: "/construction/job-costing" },
   { label: "Journal de chantier", href: "/construction/daily-logs" },
+  { label: "Planification chantiers", href: "/construction/schedule" },
+  { label: "Liste de déficiences et SST", href: "/construction/punch-list" },
   { label: "Portail client chantier", href: "/construction/client-portal" },
   { label: "Estimés construction", href: "/construction/estimates" },
   { label: "CCQ conformité", href: "/construction/ccq" },

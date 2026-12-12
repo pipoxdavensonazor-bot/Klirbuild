@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   HardHat,
   ClipboardList,
+  CalendarDays,
   Link2,
   Receipt,
   FileSpreadsheet,
@@ -62,6 +63,8 @@ export function ConstructionHubPageClient() {
     { href: "/construction/jobs", title: "ERP Chantier", desc: "Jobs, coûts, avancement", icon: HardHat },
     { href: "/construction/job-costing", title: "Rentabilité", desc: "Fournisseurs, PO, dépenses", icon: Receipt },
     { href: "/construction/daily-logs", title: "Journal de chantier", desc: "Quotidien et photos avant/après", icon: ClipboardList },
+    { href: "/construction/schedule", title: "Planification", desc: "Équipes, sous-traitants et chantiers", icon: CalendarDays },
+    { href: "/construction/punch-list", title: "Déficiences & SST", desc: "Punch list et sécurité CNESST", icon: AlertTriangle },
     { href: "/construction/client-portal", title: "Portail client", desc: "Lien client et signature", icon: Link2 },
     { href: "/construction/estimates", title: "Estimés", desc: "Soumissions + taxes", icon: FileSpreadsheet },
     { href: "/construction/change-orders", title: "Ordres de changement", desc: "Approbations & extras", icon: FileDiff },
@@ -77,7 +80,7 @@ export function ConstructionHubPageClient() {
     <div>
       <PageHeader
         title="Construction OS"
-        description="ERP + CRM + IA + CCQ + Sous-traitants + Paiements + Marketing — tout modifiable."
+        description="ERP + CRM + IA + CCQ + Sous-traitants + Planification + Déficiences & SST + Paiements + Marketing — tout modifiable."
         actions={
           <>
             <Link href="/timeclock"><Button variant="outline">Pointage GPS</Button></Link>

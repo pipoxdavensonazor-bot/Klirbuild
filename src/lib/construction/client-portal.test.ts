@@ -6,6 +6,7 @@ import {
   estimateSnapshotSummary,
   generatePortalToken,
   hashPortalToken,
+  isEstimatePastValidity,
   isInetAddress,
   isPortalLinkOpen,
   parsePortalLinkPatch,
@@ -81,6 +82,7 @@ describe("signature et empreinte", () => {
     signerEmail: "Marie@Example.com",
     signatureText: "Marie Tremblay",
     consent: true,
+    expectedSnapshotHash: "ab".repeat(32),
   };
 
   it("exige le consentement, un courriel et une signature identique au nom", () => {
@@ -89,6 +91,10 @@ describe("signature et empreinte", () => {
     expect(parseSignRequest({ ...valid, signerEmail: "pas-un-courriel" }).ok).toBe(false);
     expect(parseSignRequest({ ...valid, signatureText: "Autre Nom" }).ok).toBe(false);
     expect(parseSignRequest({ ...valid, documentType: "invoice" }).ok).toBe(false);
+    expect(parseSignRequest({ ...valid, expectedSnapshotHash: "court" }).ok).toBe(false);
+    expect(isEstimatePastValidity("2026-06-14", NOW)).toBe(true);
+    expect(isEstimatePastValidity("2026-06-15", NOW)).toBe(false);
+    expect(isEstimatePastValidity("2026-06-16", NOW)).toBe(false);
     const parsed = parseSignRequest(valid);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.value.signerEmail).toBe("marie@example.com");

@@ -19,6 +19,7 @@ type PublicEstimate = {
   total: string;
   validUntil: string;
   lines: PublicLine[];
+  documentSnapshotHash: string;
   signed: boolean;
   canSign: boolean;
 };
@@ -32,6 +33,7 @@ type PublicChangeOrder = {
   status: string;
   submittedAt: string | null;
   approvedAt: string | null;
+  documentSnapshotHash: string;
   signed: boolean;
   canSign: boolean;
 };
@@ -87,6 +89,7 @@ type SignTarget = {
   number: string;
   title: string;
   total: string;
+  documentSnapshotHash: string;
 };
 
 type Receipt = {
@@ -227,6 +230,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
           signerEmail,
           signatureText: signerName,
           consent,
+          expectedSnapshotHash: target.documentSnapshotHash,
         }),
       });
       const body = await parseApiResponse(res);
@@ -402,6 +406,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
                       number: estimate.number,
                       title: estimate.title,
                       total: estimate.total,
+                      documentSnapshotHash: estimate.documentSnapshotHash,
                     })
                   }
                 />
@@ -437,6 +442,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
                       number: order.number,
                       title: order.title,
                       total: order.amount,
+                      documentSnapshotHash: order.documentSnapshotHash,
                     })
                   }
                 />

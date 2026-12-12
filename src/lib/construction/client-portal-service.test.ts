@@ -205,12 +205,28 @@ function openRow(token: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
+const estimateHash = documentSnapshotHash({
+  documentType: "estimate",
+  documentId: "est_1",
+  number: "EST-1",
+  title: "Toiture",
+  total: "114.98",
+  status: "sent",
+  summary: estimateSnapshotSummary({
+    subtotal: "100.00",
+    tps: "5.00",
+    tvq: "9.98",
+    lines: [],
+  }),
+});
+
 const signRequest = {
   documentType: "estimate" as const,
   documentId: "est_1",
   signerName: "Marie Tremblay",
   signerEmail: "marie@example.com",
   signatureText: "Marie Tremblay",
+  expectedSnapshotHash: estimateHash,
 };
 
 describe("portail client — persistance", () => {
@@ -406,6 +422,9 @@ describe("portail public — jeton, expiration, photos et locataire", () => {
       unit: "lot",
       total: "100.00",
     });
+    expect(result.estimates[0]?.canSign).toBe(true);
+    expect(result.estimates[0]?.documentSnapshotHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.changeOrders).toEqual([]);
     expect(result.photos?.map((photo) => photo.id)).toEqual([PHOTO]);
     expect(JSON.stringify(result)).not.toContain("999");
     expect(JSON.stringify(result)).not.toContain("Secret");
@@ -462,6 +481,29 @@ describe("portail public — jeton, expiration, photos et locataire", () => {
     if ("error" in result) return;
     expect(result.photos).toBeNull();
     expect(result.invoices).toBeNull();
+
+    estimateFindMany.mockResolvedValue([
+      {
+        id: "est_old",
+        companyId: "company_a",
+        jobId: "job_1",
+        number: "EST-OLD",
+        title: "Expiré",
+        status: "sent",
+        subtotal: "10.00",
+        tps: "0.50",
+        tvq: "1.00",
+        total: "11.50",
+        validUntil: "2026-06-01",
+        linesJson: [],
+      },
+    ]);
+    const expiredView = await getPublicPortal(token, NOW);
+    expect("error" in expiredView).toBe(false);
+    if ("error" in expiredView) return;
+    expect(expiredView.estimates[0]?.canSign).toBe(false);
+    expect(expiredView.estimates[0]?.validUntil).toBe("2026-06-01");
+    expect(expiredView.estimates[0]?.documentSnapshotHash).toMatch(/^[a-f0-9]{64}$/);
     expect(portalPhotoFindMany).not.toHaveBeenCalled();
     expect(invoiceFindMany).not.toHaveBeenCalled();
   });
@@ -641,6 +683,86 @@ describe("signature électronique", () => {
     );
     expect(result).toMatchObject({ code: "FORBIDDEN" });
     expect(estimateFindFirst).not.toHaveBeenCalled();
+    expect(signatureCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuse un estimé dont la date de validité est passée", async () => {
+    const token = generatePortalToken();
+    linkFindUnique.mockResolvedValue(openRow(token));
+    linkFindFirst.mockResolvedValue({
+      id: LINK,
+      companyId: "company_a",
+      jobId: "job_1",
+      allowSigning: true,
+      revokedAt: null,
+      expiresAt: null,
+    });
+    signatureFindFirst.mockResolvedValue(null);
+    estimateFindFirst.mockResolvedValue({
+      id: "est_1",
+      companyId: "company_a",
+      jobId: "job_1",
+      number: "EST-1",
+      title: "Toiture",
+      status: "sent",
+      subtotal: "100.00",
+      tps: "5.00",
+      tvq: "9.98",
+      total: "114.98",
+      validUntil: "2026-06-14",
+      linesJson: [],
+    });
+    const result = await signPortalDocument(
+      token,
+      signRequest,
+      { ipAddress: "203.0.113.10", userAgent: "Client/1" },
+      NOW
+    );
+    expect(result).toEqual({
+      error: "Cet estimé est expiré et ne peut plus être signé.",
+      code: "CONFLICT",
+    });
+    expect(estimateUpdateMany).not.toHaveBeenCalled();
+    expect(signatureCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuse la signature si l'empreinte ne correspond plus au document", async () => {
+    const token = generatePortalToken();
+    linkFindUnique.mockResolvedValue(openRow(token));
+    linkFindFirst.mockResolvedValue({
+      id: LINK,
+      companyId: "company_a",
+      jobId: "job_1",
+      allowSigning: true,
+      revokedAt: null,
+      expiresAt: null,
+    });
+    signatureFindFirst.mockResolvedValue(null);
+    estimateFindFirst.mockResolvedValue({
+      id: "est_1",
+      companyId: "company_a",
+      jobId: "job_1",
+      number: "EST-1",
+      title: "Toiture révisée",
+      status: "sent",
+      subtotal: "100.00",
+      tps: "5.00",
+      tvq: "9.98",
+      total: "200.00",
+      validUntil: "2026-07-01",
+      linesJson: [],
+    });
+    const result = await signPortalDocument(
+      token,
+      signRequest,
+      { ipAddress: "203.0.113.10", userAgent: "Client/1" },
+      NOW
+    );
+    expect(result).toEqual({
+      error: "Ce document a été modifié. Actualisez le portail avant de signer.",
+      code: "CONFLICT",
+    });
+    expect(estimateUpdateMany).not.toHaveBeenCalled();
     expect(signatureCreate).not.toHaveBeenCalled();
   });
 });
