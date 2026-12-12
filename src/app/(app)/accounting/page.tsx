@@ -11,6 +11,7 @@ import { apiUrl } from "@/lib/api-client";
 import { formatMoney } from "@/lib/markets/currency";
 import { calcMarketTaxes, getMarket } from "@/lib/markets/regions";
 import { PayrollWorkersPanel } from "@/components/payroll/employee-dossier-form";
+import { PayslipsPanel } from "@/components/payroll/payslips-panel";
 import { useSessionStore } from "@/lib/workforce/session";
 import { canApp } from "@/lib/workforce/types";
 import { formatDate } from "@/lib/utils";
@@ -122,6 +123,15 @@ function AccountingInner() {
           label="Taxes à remettre"
           value={formatMoney(taxPayable, currency)}
           hint={market.taxLines.map((t) => t.code).join(" / ")}
+        />
+      </div>
+
+      <div className="mb-6">
+        <h2 className="mb-3 text-lg font-semibold">Fiches de paie</h2>
+        <PayslipsPanel
+          endpoint="/api/accounting/payslips"
+          canManage={canManagePersonnel}
+          currency={currency}
         />
       </div>
 
