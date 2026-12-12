@@ -98,6 +98,7 @@ model Company {
   constructionDailyLogPhotos      ConstructionDailyLogPhoto[]
   constructionSubcontractors      ConstructionSubcontractor[]
   constructionSubcontractorBills  ConstructionSubcontractorBill[]
+  constructionScheduleAssignments ConstructionScheduleAssignment[]
   socialAccounts     SocialAccountConnection[]
   socialCampaigns    SocialAdCampaignRecord[]
   zernioProfileId    String?
@@ -135,6 +136,7 @@ model User {
   sessions     Session[]
   accounts     Account[]
   authoredDailyLogs ConstructionDailyLog[]
+  scheduleAssignmentsCreated ConstructionScheduleAssignment[]
 
   @@index([companyId])
   @@index([isPlatformAdmin])
@@ -687,6 +689,7 @@ model ConstructionJob {
   timeEntries    TimeEntry[]
   dailyLogs      ConstructionDailyLog[]
   dailyLogPhotos ConstructionDailyLogPhoto[]
+  scheduleAssignments ConstructionScheduleAssignment[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -850,6 +853,7 @@ model ConstructionSubcontractor {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   bills                  ConstructionSubcontractorBill[]
+  scheduleAssignments    ConstructionScheduleAssignment[]
 
   @@index([companyId, status])
 }
@@ -939,6 +943,41 @@ model ConstructionDailyLogPhoto {
 
   @@index([companyId, jobId, tag])
   @@index([companyId, dailyLogId])
+}
+
+/// Affectation d'une équipe ou d'un sous-traitant sur un chantier.
+model ConstructionScheduleAssignment {
+  id              String   @id @default(cuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId           String
+  job             ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employeeId      String?
+  employee        EmployeeProfile? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  subcontractorId String?
+  subcontractor   ConstructionSubcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  title           String
+  roleOrTrade     String?
+  /// Dates inclusives, format YYYY-MM-DD.
+  startDate       String
+  endDate         String
+  /// Heures locales "HH:MM". Null quand allDay est vrai.
+  startTime       String?
+  endTime         String?
+  allDay          Boolean  @default(true)
+  /// scheduled | in_progress | completed | cancelled
+  status          String   @default("scheduled")
+  notes           String   @default("")
+  createdById     String?
+  createdBy       User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([companyId, startDate, endDate], map: "CSA_company_dates_idx")
+  @@index([companyId, jobId], map: "CSA_company_job_idx")
+  @@index([companyId, employeeId, status], map: "CSA_company_employee_status_idx")
+  @@index([companyId, subcontractorId, status], map: "CSA_company_sub_status_idx")
+  @@index([companyId, status], map: "CSA_company_status_idx")
 }
 
 model ConstructionVendor {
@@ -1049,6 +1088,7 @@ model EmployeeProfile {
   updatedAt     DateTime    @updatedAt
   timeEntries   TimeEntry[]
   payslips      Payslip[]
+  scheduleAssignments ConstructionScheduleAssignment[]
 
   @@index([companyId, status])
   @@index([companyId, email])
