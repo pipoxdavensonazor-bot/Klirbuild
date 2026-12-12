@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { DATABASE_REQUIRED_MESSAGE } from "@/lib/api/database-guard";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import {
@@ -13,6 +12,7 @@ import {
   estimateSnapshotSummary,
   generatePortalToken,
   hashPortalToken,
+  hashPortalTokenWeb,
   isEstimatePastValidity,
   isInetAddress,
   isPortalDocumentType,
@@ -55,7 +55,8 @@ export type PortalErrorCode =
   | "VALIDATION"
   | "CONFLICT"
   | "FORBIDDEN"
-  | "UNAVAILABLE";
+  | "UNAVAILABLE"
+  | "INTERNAL";
 
 export type PortalError = { error: string; code: PortalErrorCode };
 
@@ -196,6 +197,27 @@ function fail(error: string, code: PortalErrorCode): PortalError {
 
 function unavailable(error = "Enregistrement impossible."): PortalError {
   return fail(error, "UNAVAILABLE");
+}
+
+/** Prisma error code only. Never read `message` — it can contain the database URL. */
+function prismaCode(error: unknown): string | null {
+  if (!error || typeof error !== "object" || !("code" in error)) return null;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && /^P\d{4}$/.test(code) ? code : null;
+}
+
+function errorName(error: unknown): string {
+  if (error instanceof Error && error.name) return error.name.slice(0, 80);
+  return "Error";
+}
+
+function logPortalFailure(scope: string, error: unknown) {
+  const code = prismaCode(error);
+  console.error(`client-portal ${scope} failed (${errorName(error)}${code ? ` ${code}` : ""})`);
+}
+
+function portalOutage(): PortalError {
+  return unavailable("Portail temporairement indisponible.");
 }
 
 function databaseGuard(): PortalError | null {
@@ -509,7 +531,7 @@ export async function createPortalLink(
     if ("error" in link) return link;
     return { ...link, token, portalPath };
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (prismaCode(error) === "P2002") {
       return unavailable("Réessayez de générer le lien.");
     }
     console.error("client-portal create failed");
@@ -609,7 +631,7 @@ export async function updatePortalLink(
     });
   } catch (error) {
     if (error instanceof PortalFlowError) return error.result;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (prismaCode(error) === "P2002") {
       return unavailable("Réessayez de générer le lien.");
     }
     console.error("client-portal update failed");
@@ -640,28 +662,35 @@ async function openLink(token: string, now: Date): Promise<OpenLink | PortalErro
   if (!isPortalToken(token)) return fail(LINK_NOT_FOUND, "NOT_FOUND");
   const denied = databaseGuard();
   if (denied) return denied;
-  const row = await prisma.constructionClientPortalLink.findUnique({
-    where: { tokenHash: hashPortalToken(token) },
-    select: {
-      id: true,
-      companyId: true,
-      jobId: true,
-      tokenHash: true,
-      showPhotos: true,
-      showInvoices: true,
-      allowSigning: true,
-      revokedAt: true,
-      expiresAt: true,
-    },
-  });
-  if (!row || !isCompanyScopeId(row.companyId) || !isJobId(row.jobId)) {
-    return fail(LINK_NOT_FOUND, "NOT_FOUND");
+  try {
+    const tokenHash = await hashPortalTokenWeb(token);
+    const row = await prisma.constructionClientPortalLink.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        companyId: true,
+        jobId: true,
+        tokenHash: true,
+        showPhotos: true,
+        showInvoices: true,
+        allowSigning: true,
+        revokedAt: true,
+        expiresAt: true,
+      },
+    });
+    if (!row || !isCompanyScopeId(row.companyId) || !isJobId(row.jobId)) {
+      return fail(LINK_NOT_FOUND, "NOT_FOUND");
+    }
+    if (!isPortalLinkOpen(row, now)) return fail(LINK_NOT_FOUND, "NOT_FOUND");
+    return row;
+  } catch (error) {
+    // Workers turns an unhandled Prisma/driver rejection into HTTP 500 with an empty body.
+    logPortalFailure("lookup", error);
+    return portalOutage();
   }
-  if (!isPortalLinkOpen(row, now)) return fail(LINK_NOT_FOUND, "NOT_FOUND");
-  return row;
 }
 
-export async function getPublicPortal(
+async function loadPublicPortal(
   token: string,
   now = new Date()
 ): Promise<PublicPortal | PortalError> {
@@ -945,7 +974,19 @@ export async function getPublicPortal(
   };
 }
 
-export async function readPublicPortalPhoto(
+export async function getPublicPortal(
+  token: string,
+  now = new Date()
+): Promise<PublicPortal | PortalError> {
+  try {
+    return await loadPublicPortal(token, now);
+  } catch (error) {
+    logPortalFailure("read", error);
+    return portalOutage();
+  }
+}
+
+async function loadPublicPortalPhoto(
   token: string,
   photoId: string,
   now = new Date()
@@ -966,6 +1007,19 @@ export async function readPublicPortalPhoto(
     return fail(PHOTO_NOT_FOUND, "NOT_FOUND");
   }
   return { data: photo.data, storageKey: photo.storageKey };
+}
+
+export async function readPublicPortalPhoto(
+  token: string,
+  photoId: string,
+  now = new Date()
+): Promise<{ data: ArrayBuffer; storageKey: string } | PortalError> {
+  try {
+    return await loadPublicPortalPhoto(token, photoId, now);
+  } catch (error) {
+    logPortalFailure("photo", error);
+    return portalOutage();
+  }
 }
 
 export async function signPortalDocument(
@@ -1196,7 +1250,7 @@ export async function signPortalDocument(
     });
   } catch (error) {
     if (error instanceof PortalFlowError) return error.result;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (prismaCode(error) === "P2002") {
       return fail(ALREADY_SIGNED, "CONFLICT");
     }
     console.error("client-portal sign failed");

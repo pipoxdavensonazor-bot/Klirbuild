@@ -6,6 +6,7 @@ import {
   estimateSnapshotSummary,
   generatePortalToken,
   hashPortalToken,
+  hashPortalTokenWeb,
   isEstimatePastValidity,
   isInetAddress,
   isPortalLinkOpen,
@@ -30,13 +31,14 @@ import {
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 
 describe("jeton du portail client", () => {
-  it("génère un jeton base64url de 32 octets et n'en conserve que le hash", () => {
+  it("génère un jeton base64url de 32 octets et n'en conserve que le hash", async () => {
     const token = generatePortalToken();
     expect(isPortalToken(token)).toBe(true);
     expect(token).toHaveLength(43);
     expect(token).not.toMatch(/[+/=]/);
     const hash = hashPortalToken(token);
     expect(hash).toBe(hashOpaqueToken(token));
+    expect(await hashPortalTokenWeb(token)).toBe(hash);
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
     expect(hash).not.toBe(token);
     expect(portalTokenHint(token)).toBe(`…${token.slice(-4)}`);

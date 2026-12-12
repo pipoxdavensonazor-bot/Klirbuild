@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { hashOpaqueToken } from "@/lib/auth/token-hash";
 import {
   isDailyLogPhotoId,
@@ -88,6 +88,21 @@ export function generatePortalToken(): string {
 
 export function hashPortalToken(token: string): string {
   return hashOpaqueToken(token);
+}
+
+/**
+ * Same SHA-256 hex as hashPortalToken, via Web Crypto.
+ * The public lookup runs on Workers, where `node:crypto` `createHash` is not
+ * the dependency we want on the unauthenticated path.
+ */
+export async function hashPortalTokenWeb(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const bytes = new Uint8Array(digest);
+  let hex = "";
+  for (const byte of bytes) {
+    hex += byte.toString(16).padStart(2, "0");
+  }
+  return hex;
 }
 
 export function portalTokenHint(token: string): string {

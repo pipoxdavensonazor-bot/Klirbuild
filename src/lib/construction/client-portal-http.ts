@@ -34,9 +34,19 @@ function statusFor(error: PortalError): number {
       return 403;
     case "UNAVAILABLE":
       return 503;
+    case "INTERNAL":
+      return 500;
     default:
       return 400;
   }
+}
+
+function publicHandlerFailure() {
+  console.error("client-portal public handler failed");
+  return jsonError({
+    error: "Portail temporairement indisponible.",
+    code: "INTERNAL",
+  });
 }
 
 function jsonError(error: PortalError) {
@@ -85,16 +95,25 @@ export async function updatePortalLinkResponse(id: string, request: Request) {
 }
 
 export async function publicPortalResponse(token: string) {
-  const result = await getPublicPortal(token);
-  if ("error" in result) return jsonError(result);
-  return jsonOk(result);
+  try {
+    const result = await getPublicPortal(token);
+    if ("error" in result) return jsonError(result);
+    return jsonOk(result);
+  } catch {
+    return publicHandlerFailure();
+  }
 }
 
 export async function publicPortalPhotoResponse(token: string, photoId: string) {
   if (!isDailyLogPhotoId(photoId)) {
     return jsonError({ error: "Photo introuvable.", code: "NOT_FOUND" });
   }
-  const result = await readPublicPortalPhoto(token, photoId);
+  let result: Awaited<ReturnType<typeof readPublicPortalPhoto>>;
+  try {
+    result = await readPublicPortalPhoto(token, photoId);
+  } catch {
+    return publicHandlerFailure();
+  }
   if ("error" in result) return jsonError(result);
 
   const sniffed = sniffContentType(result.data);
@@ -121,12 +140,16 @@ export async function publicPortalPhotoResponse(token: string, photoId: string) 
 }
 
 export async function publicPortalSignResponse(token: string, request: Request) {
-  const parsed = parseSignRequest(await readBody(request));
-  if (!parsed.ok) return jsonError({ error: parsed.error, code: "VALIDATION" });
-  const result = await signPortalDocument(token, parsed.value, {
-    ipAddress: requestClientIp(request),
-    userAgent: cleanUserAgent(request.headers.get("user-agent")),
-  });
-  if ("error" in result) return jsonError(result);
-  return jsonOk({ receipt: result }, 201);
+  try {
+    const parsed = parseSignRequest(await readBody(request));
+    if (!parsed.ok) return jsonError({ error: parsed.error, code: "VALIDATION" });
+    const result = await signPortalDocument(token, parsed.value, {
+      ipAddress: requestClientIp(request),
+      userAgent: cleanUserAgent(request.headers.get("user-agent")),
+    });
+    if ("error" in result) return jsonError(result);
+    return jsonOk({ receipt: result }, 201);
+  } catch {
+    return publicHandlerFailure();
+  }
 }

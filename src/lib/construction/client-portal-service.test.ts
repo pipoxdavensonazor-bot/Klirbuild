@@ -153,6 +153,10 @@ import {
   hashPortalToken,
   portalPhotoAccessWhere,
 } from "@/lib/construction/client-portal";
+import {
+  publicPortalPhotoResponse,
+  publicPortalResponse,
+} from "@/lib/construction/client-portal-http";
 import { generatePortalToken } from "@/lib/construction/client-portal";
 import {
   createPortalLink,
@@ -333,6 +337,44 @@ describe("portail public — jeton, expiration, photos et locataire", () => {
     const result = await getPublicPortal("trop-court", NOW);
     expect(result).toMatchObject({ code: "NOT_FOUND" });
     expect(linkFindUnique).not.toHaveBeenCalled();
+
+    const response = await publicPortalResponse("invalid-token-test");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Lien introuvable.", code: "NOT_FOUND" });
+    expect(linkFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("répond 404 pour un jeton valide inconnu, sans fuite si la base échoue", async () => {
+    const token = "a".repeat(43);
+    linkFindUnique.mockResolvedValue(null);
+    const missing = await publicPortalResponse(token);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "Lien introuvable.", code: "NOT_FOUND" });
+    expect(linkFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tokenHash: hashPortalToken(token) },
+      })
+    );
+
+    const photo = await publicPortalPhotoResponse(token, "clx0abc123def456");
+    expect(photo.status).toBe(404);
+    expect(await photo.json()).toEqual({ error: "Lien introuvable.", code: "NOT_FOUND" });
+
+    const secret = "postgres://user:secret-pass@db.internal:5432/app";
+    linkFindUnique.mockRejectedValue(
+      Object.assign(new Error(`connect failed ${secret}`), {
+        name: "PrismaClientInitializationError",
+      })
+    );
+    const down = await publicPortalResponse(token);
+    expect(down.status).toBe(503);
+    const body = await down.json();
+    expect(body).toEqual({
+      error: "Portail temporairement indisponible.",
+      code: "UNAVAILABLE",
+    });
+    expect(JSON.stringify(body)).not.toContain(secret);
+    expect(JSON.stringify(body)).not.toContain("Prisma");
   });
 
   it("refuse un lien révoqué ou expiré sans charger le chantier", async () => {
