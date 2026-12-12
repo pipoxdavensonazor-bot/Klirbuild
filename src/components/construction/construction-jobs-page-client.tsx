@@ -19,6 +19,7 @@ import {
 import type { ConstructionJob } from "@/modules/construction-os/types";
 import { TRADE_LABELS } from "@/modules/construction-os/types";
 import { dailyLogsJobHref } from "@/lib/construction/daily-log-validation";
+import { punchListJobHref } from "@/lib/construction/punch-safety-validation";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const jobFields: FieldDef[] = [
@@ -266,6 +267,9 @@ export function ConstructionJobsPageClient() {
             <Link href="/construction/daily-logs">
               <Button variant="outline">Journal de chantier</Button>
             </Link>
+            <Link href="/construction/punch-list">
+              <Button variant="outline">Déficiences & SST</Button>
+            </Link>
             <Link href="/construction/estimates">
               <Button variant="outline">Estimés</Button>
             </Link>
@@ -338,6 +342,7 @@ export function ConstructionJobsPageClient() {
               <th className="px-4 py-2 text-left">Métiers</th>
               <th className="px-4 py-2 text-left">Dates</th>
               <th className="px-4 py-2 text-left">Journal</th>
+              <th className="px-4 py-2 text-left">Déficiences</th>
             </tr>
           </thead>
           <tbody>
@@ -364,6 +369,11 @@ export function ConstructionJobsPageClient() {
                     className="text-brand-600 underline"
                   >
                     Journal
+                  </Link>
+                </td>
+                <td className="px-4 py-2 text-xs">
+                  <Link href={punchListJobHref(job.id)} className="text-brand-600 underline">
+                    Punch list
                   </Link>
                 </td>
               </tr>
