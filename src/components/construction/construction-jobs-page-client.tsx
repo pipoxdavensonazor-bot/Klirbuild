@@ -18,6 +18,7 @@ import {
 } from "@/components/construction/use-construction-workspace";
 import type { ConstructionJob } from "@/modules/construction-os/types";
 import { TRADE_LABELS } from "@/modules/construction-os/types";
+import { clientPortalAdminHref } from "@/lib/construction/client-portal-paths";
 import { dailyLogsJobHref } from "@/lib/construction/daily-log-validation";
 import { punchListJobHref } from "@/lib/construction/punch-safety-validation";
 import { scheduleJobHref } from "@/lib/construction/schedule-conflicts";
@@ -274,6 +275,9 @@ export function ConstructionJobsPageClient() {
             <Link href="/construction/punch-list">
               <Button variant="outline">Déficiences & SST</Button>
             </Link>
+            <Link href="/construction/client-portal">
+              <Button variant="outline">Portail client</Button>
+            </Link>
             <Link href="/construction/estimates">
               <Button variant="outline">Estimés</Button>
             </Link>
@@ -384,6 +388,10 @@ export function ConstructionJobsPageClient() {
                     className="text-brand-600 underline"
                   >
                     Planning
+                  </Link>
+                  {" · "}
+                  <Link href={clientPortalAdminHref(job.id)} className="text-brand-600 underline">
+                    Portail
                   </Link>
                 </td>
                 <td className="px-4 py-2 text-xs">

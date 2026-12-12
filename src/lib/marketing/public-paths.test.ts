@@ -21,6 +21,16 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/register")).toBe(true);
     expect(isPublicPath("/privacy")).toBe(true);
   });
+
+  it("opens the construction client portal without a staff session", () => {
+    expect(isPublicPath("/portal/construction")).toBe(true);
+    expect(isPublicPath("/portal/construction/abc")).toBe(true);
+    expect(isUnauthenticatedPublicPath("/portal/construction/abc", "Mozilla/5.0")).toBe(
+      true
+    );
+    expect(isPublicPath("/portal/other")).toBe(false);
+    expect(isPublicPath("/construction/client-portal")).toBe(false);
+  });
 });
 
 describe("isUnauthenticatedPublicPath", () => {

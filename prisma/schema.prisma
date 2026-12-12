@@ -101,6 +101,9 @@ model Company {
   constructionScheduleAssignments ConstructionScheduleAssignment[]
   constructionPunchItems          ConstructionPunchItem[]
   constructionSafetyRecords       ConstructionSafetyRecord[]
+  constructionClientPortalLinks   ConstructionClientPortalLink[]
+  constructionClientPortalPhotos  ConstructionClientPortalPhoto[]
+  constructionClientSignatures    ConstructionClientSignature[]
   socialAccounts     SocialAccountConnection[]
   socialCampaigns    SocialAdCampaignRecord[]
   zernioProfileId    String?
@@ -143,6 +146,7 @@ model User {
   verifiedPunchItems ConstructionPunchItem[] @relation("PunchVerifiedBy")
   createdPunchItems ConstructionPunchItem[] @relation("PunchCreatedBy")
   createdSafetyRecords ConstructionSafetyRecord[] @relation("SafetyCreatedBy")
+  createdPortalLinks ConstructionClientPortalLink[]
 
   @@index([companyId])
   @@index([isPlatformAdmin])
@@ -698,6 +702,8 @@ model ConstructionJob {
   scheduleAssignments ConstructionScheduleAssignment[]
   punchItems     ConstructionPunchItem[]
   safetyRecords  ConstructionSafetyRecord[]
+  portalLinks    ConstructionClientPortalLink[]
+  clientSignatures ConstructionClientSignature[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -949,9 +955,84 @@ model ConstructionDailyLogPhoto {
   longitude   Float?
   capturedAt  DateTime?
   createdAt   DateTime @default(now())
+  portalShares ConstructionClientPortalPhoto[]
 
   @@index([companyId, jobId, tag])
   @@index([companyId, dailyLogId])
+}
+
+/// Lien public à jeton pour le portail client d'un seul chantier.
+/// Le jeton brut (32 octets, base64url) n'est retourné qu'à la création ou à la régénération.
+model ConstructionClientPortalLink {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId        String
+  job          ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  /// SHA-256 hex du jeton. Unique. Jamais le jeton en clair.
+  tokenHash    String    @unique
+  /// Quatre derniers caractères, pour reconnaître un lien sans le révéler.
+  tokenHint    String    @default("")
+  label        String    @default("")
+  clientEmail  String?
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  showPhotos   Boolean   @default(true)
+  showInvoices Boolean   @default(true)
+  allowSigning Boolean   @default(true)
+  lastViewedAt DateTime?
+  createdById  String?
+  createdBy    User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  photos       ConstructionClientPortalPhoto[]
+  signatures   ConstructionClientSignature[]
+
+  @@index([companyId, jobId])
+  @@index([companyId, revokedAt])
+}
+
+/// Photos de journal explicitement choisies pour un lien portail.
+model ConstructionClientPortalPhoto {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  portalLinkId String
+  portalLink   ConstructionClientPortalLink @relation(fields: [portalLinkId], references: [id], onDelete: Cascade)
+  photoId      String
+  photo        ConstructionDailyLogPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@unique([portalLinkId, photoId])
+  @@index([companyId, photoId])
+}
+
+/// Preuve de signature électronique (estimé ou ordre de changement).
+model ConstructionClientSignature {
+  id                   String   @id @default(cuid())
+  companyId            String
+  company              Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobId                String
+  job                  ConstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  portalLinkId         String
+  portalLink           ConstructionClientPortalLink @relation(fields: [portalLinkId], references: [id], onDelete: Cascade)
+  /// estimate | change_order
+  documentType         String
+  documentId           String
+  signerName           String
+  signerEmail          String
+  /// Nom tapé, identique au nom du signataire après normalisation.
+  signatureText        String
+  /// Attestation serveur `v1|typed|consent|<iso>`. Jamais du HTML ni une URL.
+  signatureData        String?
+  documentSnapshotHash String
+  ipAddress            String   @default("")
+  userAgent            String   @default("")
+  signedAt             DateTime @default(now())
+
+  @@unique([companyId, documentType, documentId], map: "ConstructionClientSignature_document_key")
+  @@index([companyId, jobId])
+  @@index([portalLinkId])
 }
 
 /// Affectation d'une équipe ou d'un sous-traitant sur un chantier.
