@@ -8,6 +8,7 @@ import {
   FileDiff,
   Users,
   BadgeCheck,
+  ShieldCheck,
   CreditCard,
   Megaphone,
   Bot,
@@ -60,6 +61,7 @@ export function ConstructionHubPageClient() {
     { href: "/construction/change-orders", title: "Ordres de changement", desc: "Approbations & extras", icon: FileDiff },
     { href: "/construction/crm", title: "CRM Construction", desc: "Leads & pipeline", icon: Users },
     { href: "/construction/ccq", title: "CCQ", desc: "Métiers, cartes, heures", icon: BadgeCheck },
+    { href: "/construction/subcontractors", title: "Sous-traitants", desc: "RBQ, CNESST, retenues", icon: ShieldCheck },
     { href: "/construction/payments", title: "Paiements", desc: "Facturation progressive", icon: CreditCard },
     { href: "/construction/marketing", title: "Marketing", desc: "Campagnes & ROI", icon: Megaphone },
     { href: "/construction/ai", title: "IA Chantier", desc: "Résumés & risques", icon: Bot },
@@ -69,7 +71,7 @@ export function ConstructionHubPageClient() {
     <div>
       <PageHeader
         title="Construction OS"
-        description="ERP + CRM + IA + CCQ + Paiements + Marketing — tout modifiable."
+        description="ERP + CRM + IA + CCQ + Sous-traitants + Paiements + Marketing — tout modifiable."
         actions={
           <>
             <Link href="/timeclock"><Button variant="outline">Pointage GPS</Button></Link>

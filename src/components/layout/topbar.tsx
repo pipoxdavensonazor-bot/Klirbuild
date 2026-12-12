@@ -27,6 +27,7 @@ const commands = [
   { label: "Chantiers ERP", href: "/construction/jobs" },
   { label: "Estimés construction", href: "/construction/estimates" },
   { label: "CCQ conformité", href: "/construction/ccq" },
+  { label: "Sous-traitants et conformité", href: "/construction/subcontractors" },
   { label: "CRM Construction", href: "/construction/crm" },
   { label: "Paiements chantier", href: "/construction/payments" },
   { label: "Marketing PME", href: "/construction/marketing" },
