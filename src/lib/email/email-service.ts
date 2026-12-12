@@ -73,16 +73,51 @@ export async function companyInboxAddress(companyId: string) {
   return ctx.inboxEmail;
 }
 
+export type EmailAttachment = {
+  filename: string;
+  /** Base64 payload, without a data: URL prefix. */
+  content: string;
+  contentType?: string;
+};
+
+const ATTACHMENT_NAME = /[^\w.\- ()]/g;
+
+export function sanitizeAttachmentFilename(name: string) {
+  const base = name.replace(/[/\\]/g, "").replace(ATTACHMENT_NAME, "").trim();
+  return base.slice(0, 120) || "piece-jointe.bin";
+}
+
+function attachmentPayload(files: EmailAttachment[] | undefined) {
+  if (!files?.length) return undefined;
+  return files.map((file) => ({
+    filename: sanitizeAttachmentFilename(file.filename),
+    content: file.content,
+    content_type: file.contentType?.trim() || "application/octet-stream",
+  }));
+}
+
 export async function sendEmail(input: {
   companyId: string;
   to: string;
   subject: string;
   html: string;
   text?: string;
+  attachments?: EmailAttachment[];
 }) {
   const ctx = await getCompanyEmailContext(input.companyId);
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (apiKey) {
+    const attachments = attachmentPayload(input.attachments);
+    if (attachments?.some((file) => file.content.length > 8_000_000)) {
+      return { error: "Pièce jointe trop volumineuse." as const };
+    }
+    if (
+      attachments?.some(
+        (file) => !file.content || /[^A-Za-z0-9+/=\s]/.test(file.content)
+      )
+    ) {
+      return { error: "Pièce jointe invalide." as const };
+    }
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -97,6 +132,7 @@ export async function sendEmail(input: {
           subject: input.subject,
           html: input.html,
           text: input.text,
+          ...(attachments ? { attachments } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };

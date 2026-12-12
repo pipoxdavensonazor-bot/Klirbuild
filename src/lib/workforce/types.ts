@@ -151,6 +151,11 @@ export type Payslip = {
   lines: PayslipLine[];
   status: "draft" | "approved" | "paid";
   generatedAt: string;
+  currency?: string;
+  employeeEmail?: string;
+  paidAt?: string | null;
+  emailSentAt?: string | null;
+  emailError?: string | null;
 };
 
 export type TaxRateConfig = {

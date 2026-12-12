@@ -887,14 +887,21 @@ model Payslip {
   periodEnd      DateTime
   regularHours   Decimal  @default(0) @db.Decimal(8, 2)
   overtimeHours  Decimal  @default(0) @db.Decimal(8, 2)
-  grossPay       Decimal  @default(0) @db.Decimal(12, 2)
-  netPay         Decimal  @default(0) @db.Decimal(12, 2)
-  linesJson      Json?
-  status         String   @default("draft")
-  generatedAt    DateTime @default(now())
-  createdAt      DateTime @default(now())
+  grossPay         Decimal   @default(0) @db.Decimal(12, 2)
+  netPay           Decimal   @default(0) @db.Decimal(12, 2)
+  linesJson        Json?
+  status           String    @default("draft")
+  currency         String    @default("CAD")
+  paidAt           DateTime?
+  emailSentAt      DateTime?
+  emailError       String?
+  /// Journal entry created when the slip was marked paid. Prevents a second posting.
+  paymentJournalId String?
+  generatedAt      DateTime  @default(now())
+  createdAt        DateTime  @default(now())
 
   @@index([companyId, employeeId, periodStart])
+  @@index([companyId, status])
 }
 
 model LedgerAccount {

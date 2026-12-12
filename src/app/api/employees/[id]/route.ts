@@ -19,7 +19,12 @@ export async function GET(_request: Request, ctx: Ctx) {
   }
   const { id } = await ctx.params;
 
-  if (!canApp(enriched.role, "payroll:read") && !canApp(enriched.role, "accounting:read")) {
+  if (
+    !canApp(enriched.role, "payroll:read") &&
+    !canApp(enriched.role, "payroll:manage") &&
+    !canApp(enriched.role, "accounting:read") &&
+    !canApp(enriched.role, "accounting:manage")
+  ) {
     return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   }
 

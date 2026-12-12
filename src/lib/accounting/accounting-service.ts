@@ -66,3 +66,118 @@ export async function createJournalEntry(
   });
   return { entry: { id: row.id } };
 }
+
+function roundMoney(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 100) / 100;
+}
+
+function oneLine(value: string, max: number) {
+  return value.replace(/[\r\n\u0000-\u001F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+const PAYSLIP_REF = /^PAYSLIP:[A-Za-z0-9_-]{8,64}$/;
+
+/**
+ * Cash disbursement for a paid payslip: Dr 5000 Payroll expense, Cr 1000 Cash.
+ * A second call for the same slip returns the existing journal entry.
+ */
+export async function recordPayslipPaymentEntry(input: {
+  companyId: string;
+  payslipId: string;
+  employeeName: string;
+  netPay: number;
+  paidAt: Date;
+}) {
+  if (!hasDatabase()) return { error: DATABASE_REQUIRED_MESSAGE };
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.payslipId)) {
+    return { error: "Fiche de paie introuvable." as const };
+  }
+
+  const reference = `PAYSLIP:${input.payslipId}`;
+  if (!PAYSLIP_REF.test(reference)) {
+    return { error: "Fiche de paie introuvable." as const };
+  }
+
+  const amount = roundMoney(Math.max(0, input.netPay));
+  const memo = oneLine(`Paiement fiche de paie — ${input.employeeName}`, 180);
+  const paidAt = Number.isNaN(input.paidAt.getTime()) ? new Date() : input.paidAt;
+
+  return prisma.$transaction(async (tx) => {
+    const slip = await tx.payslip.findFirst({
+      where: { id: input.payslipId, companyId: input.companyId },
+      select: { paymentJournalId: true },
+    });
+    if (!slip) return { error: "Fiche de paie introuvable." as const };
+    if (slip.paymentJournalId) {
+      return { entryId: slip.paymentJournalId, created: false as const };
+    }
+
+    const existing = await tx.journalEntry.findFirst({
+      where: { companyId: input.companyId, reference },
+      select: { id: true },
+    });
+
+    let entryId = existing?.id;
+    let created = false;
+    if (!entryId) {
+      const row = await tx.journalEntry.create({
+        data: {
+          companyId: input.companyId,
+          date: paidAt,
+          memo,
+          reference,
+          debitAccount: "5000",
+          creditAccount: "1000",
+          amount,
+        },
+        select: { id: true },
+      });
+      entryId = row.id;
+      created = true;
+      await tx.ledgerAccount.updateMany({
+        where: { companyId: input.companyId, code: "5000" },
+        data: { balance: { increment: amount } },
+      });
+      await tx.ledgerAccount.updateMany({
+        where: { companyId: input.companyId, code: "1000" },
+        data: { balance: { decrement: amount } },
+      });
+    }
+
+    const linked = await tx.payslip.updateMany({
+      where: {
+        id: input.payslipId,
+        companyId: input.companyId,
+        paymentJournalId: null,
+      },
+      data: { paymentJournalId: entryId },
+    });
+
+    if (linked.count === 0) {
+      if (created) {
+        await tx.journalEntry.deleteMany({
+          where: { id: entryId, companyId: input.companyId, reference },
+        });
+        await tx.ledgerAccount.updateMany({
+          where: { companyId: input.companyId, code: "5000" },
+          data: { balance: { decrement: amount } },
+        });
+        await tx.ledgerAccount.updateMany({
+          where: { companyId: input.companyId, code: "1000" },
+          data: { balance: { increment: amount } },
+        });
+      }
+      const winner = await tx.payslip.findFirst({
+        where: { id: input.payslipId, companyId: input.companyId },
+        select: { paymentJournalId: true },
+      });
+      return {
+        entryId: winner?.paymentJournalId ?? entryId,
+        created: false as const,
+      };
+    }
+
+    return { entryId, created };
+  });
+}
