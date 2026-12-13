@@ -262,9 +262,14 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
       notes: form.notes,
       scanSource: form.scanSource,
       scanConfidence: form.scanConfidence,
-      receiptStorageKey: form.receipt?.storageKey ?? null,
-      receiptFileName: form.receipt?.name ?? null,
-      receiptSizeBytes: form.receipt?.sizeBytes ?? null,
+      // Only send receipt fields for a freshly scanned file, so editing keeps the archived receipt.
+      ...(form.receipt?.storageKey
+        ? {
+            receiptStorageKey: form.receipt.storageKey,
+            receiptFileName: form.receipt.name,
+            receiptSizeBytes: form.receipt.sizeBytes,
+          }
+        : {}),
     };
     try {
       if (editingId) {
