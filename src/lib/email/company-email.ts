@@ -49,6 +49,89 @@ export function slugifyCompanyName(name: string) {
   return base || "entreprise";
 }
 
+/** Préfixes réservés (adresses système / RFC 2142) — jamais attribuables à une entreprise. */
+export const RESERVED_INBOX_LOCAL_PARTS: ReadonlySet<string> = new Set([
+  "postmaster",
+  "abuse",
+  "hostmaster",
+  "mailer-daemon",
+  "noreply",
+  "no-reply",
+  "security",
+  "webmaster",
+  "admin",
+  "administrator",
+  "root",
+  "support",
+  "billing",
+  "klirline",
+  "klirbuild",
+]);
+
+const INBOX_LOCAL_PART_RE = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
+
+export type CompanyInboxInputResult =
+  | { ok: true; inboxEmail: string; localPart: string }
+  | { ok: false; error: string };
+
+/**
+ * Valide et normalise une adresse de boîte choisie par une entreprise.
+ * Accepte le préfixe seul (« adm-klirbuild ») ou l'adresse complète sur le
+ * domaine de réception plateforme (« adm-klirbuild@inbox.klirline.ca »).
+ */
+export function normalizeCompanyInboxInput(
+  raw: string
+): CompanyInboxInputResult {
+  const domain = inboundEmailDomain();
+  const value = raw.trim().toLowerCase();
+
+  if (!value) {
+    return {
+      ok: false,
+      error: "Indiquez le préfixe de votre boîte de réception.",
+    };
+  }
+
+  let localPart = value;
+  const at = value.indexOf("@");
+  if (at !== -1) {
+    if (value.indexOf("@", at + 1) !== -1) {
+      return { ok: false, error: "Adresse de boîte de réception invalide." };
+    }
+    localPart = value.slice(0, at);
+    const givenDomain = value.slice(at + 1);
+    if (givenDomain !== domain) {
+      return {
+        ok: false,
+        error: `L'adresse doit utiliser le domaine @${domain}.`,
+      };
+    }
+  }
+
+  if (
+    localPart.length < 2 ||
+    localPart.length > 48 ||
+    !INBOX_LOCAL_PART_RE.test(localPart) ||
+    localPart.includes("--")
+  ) {
+    return {
+      ok: false,
+      error:
+        "Le préfixe doit contenir 2 à 48 caractères : lettres (a-z), chiffres et tirets simples, sans tiret au début ou à la fin.",
+    };
+  }
+
+  if (RESERVED_INBOX_LOCAL_PARTS.has(localPart)) {
+    return {
+      ok: false,
+      error:
+        "Ce préfixe est réservé par la plateforme. Choisissez-en un autre.",
+    };
+  }
+
+  return { ok: true, inboxEmail: `${localPart}@${domain}`, localPart };
+}
+
 export function isPlatformInboxEmail(email: string | null | undefined) {
   if (!email?.trim()) return false;
   const normalized = email.trim().toLowerCase();

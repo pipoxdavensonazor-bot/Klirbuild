@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client/wasm";
 import { hasDatabase, requireSession } from "@/lib/auth/auth-service";
 import {
   forbiddenResponse,
@@ -5,8 +6,15 @@ import {
   requirePermission,
 } from "@/lib/auth/require-permission";
 import { prisma } from "@/lib/db";
-import { ensureCompanyInboxEmail } from "@/lib/email/company-email";
+import {
+  ensureCompanyInboxEmail,
+  inboundEmailDomain,
+  normalizeCompanyInboxInput,
+} from "@/lib/email/company-email";
 import { NextResponse } from "next/server";
+
+const INBOX_TAKEN_MESSAGE =
+  "Cette adresse de boîte de réception est déjà utilisée par une autre entreprise.";
 
 const companySelect = {
   id: true,
@@ -46,18 +54,43 @@ export async function GET() {
     return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
   }
 
-  return NextResponse.json({ company });
+  return NextResponse.json({ company, inboxDomain: inboundEmailDomain() });
+}
+
+/**
+ * Vérifie qu'aucune autre entreprise n'utilise déjà cette adresse — comme boîte
+ * dédiée, mais aussi comme courriel principal ou d'envoi, car la réception
+ * entrante (inbound-service) route aussi vers ces champs.
+ */
+async function inboxTakenByOtherCompany(inboxEmail: string, companyId: string) {
+  const taken = await prisma.company.findFirst({
+    where: {
+      id: { not: companyId },
+      OR: [
+        { inboxEmail: { equals: inboxEmail, mode: "insensitive" } },
+        { email: { equals: inboxEmail, mode: "insensitive" } },
+        { emailFrom: { equals: inboxEmail, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true },
+  });
+  return Boolean(taken);
 }
 
 export async function PATCH(request: Request) {
   const auth = await requirePermission("company:manage");
   if (auth instanceof NextResponse) return auth;
+  const companyId = auth.companyId;
 
   if (!hasDatabase()) {
     return NextResponse.json({ error: "Base de données requise." }, { status: 503 });
   }
 
-  const body = await request.json().catch(() => ({}));
+  const parsedBody: unknown = await request.json().catch(() => ({}));
+  const body: Record<string, unknown> =
+    parsedBody && typeof parsedBody === "object" && !Array.isArray(parsedBody)
+      ? (parsedBody as Record<string, unknown>)
+      : {};
   const data: Record<string, unknown> = {};
 
   for (const key of [
@@ -91,14 +124,65 @@ export async function PATCH(request: Request) {
   if (typeof data.email === "string") data.email = data.email.toLowerCase();
   if (typeof data.emailFrom === "string") data.emailFrom = data.emailFrom.toLowerCase();
 
-  // inboxEmail is platform-managed — never accept client writes
-  await ensureCompanyInboxEmail(auth.companyId);
+  await ensureCompanyInboxEmail(companyId);
 
-  const company = await prisma.company.update({
-    where: { id: auth.companyId },
-    data,
-    select: companySelect,
-  });
+  // Boîte dédiée : modifiable par l'entreprise, uniquement pour sa propre
+  // entreprise (companyId de session), jamais celle d'une autre.
+  const rawInbox =
+    typeof body.inboxEmail === "string"
+      ? body.inboxEmail
+      : typeof body.inboxLocalPart === "string"
+        ? body.inboxLocalPart
+        : null;
 
-  return NextResponse.json({ company });
+  if (rawInbox !== null && !rawInbox.trim()) {
+    return NextResponse.json(
+      { error: "Indiquez le préfixe de votre boîte de réception." },
+      { status: 400 }
+    );
+  }
+
+  if (rawInbox !== null) {
+    const normalized = normalizeCompanyInboxInput(rawInbox);
+    if (!normalized.ok) {
+      return NextResponse.json({ error: normalized.error }, { status: 400 });
+    }
+
+    const current = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { inboxEmail: true },
+    });
+    const currentInbox = current?.inboxEmail?.trim().toLowerCase() ?? "";
+
+    if (normalized.inboxEmail !== currentInbox) {
+      if (await inboxTakenByOtherCompany(normalized.inboxEmail, companyId)) {
+        return NextResponse.json({ error: INBOX_TAKEN_MESSAGE }, { status: 409 });
+      }
+      data.inboxEmail = normalized.inboxEmail;
+    }
+  }
+
+  try {
+    const company = await prisma.company.update({
+      where: { id: companyId },
+      data,
+      select: companySelect,
+    });
+
+    return NextResponse.json({ company, inboxDomain: inboundEmailDomain() });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json({ error: INBOX_TAKEN_MESSAGE }, { status: 409 });
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
+    }
+    throw error;
+  }
 }
