@@ -1,5 +1,10 @@
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { prisma } from "@/lib/db";
+import {
+  buildFromHeader,
+  firstValidEmail,
+  resolvePlatformFromEmail,
+} from "@/lib/email/format-from";
 
 export type CompanyEmailContext = {
   companyId: string;
@@ -21,20 +26,14 @@ export function inboundEmailDomain() {
   );
 }
 
+/** Adresse expéditeur plateforme (email seul, jamais « Nom <…> » ni vide). */
 function platformFromAddress() {
-  return (
-    process.env.EMAIL_FROM?.trim() ||
-    process.env.COMPANY_INBOX_EMAIL?.trim() ||
-    "billing@klirline.ca"
-  );
+  return resolvePlatformFromEmail();
 }
 
-function sanitizeDisplayName(name: string) {
-  return name.replace(/["<>]/g, "'").trim() || "Votre entreprise";
-}
-
+/** @see buildFromHeader — conservé pour compatibilité. */
 export function buildDisplayFrom(senderName: string, fromEmail: string) {
-  return `${sanitizeDisplayName(senderName)} <${fromEmail}>`;
+  return buildFromHeader(senderName || "Votre entreprise", fromEmail);
 }
 
 /** Slug ASCII pour local-part (ex. « Kréyol Inc. » → « kreyol-inc »). */
@@ -237,11 +236,10 @@ export async function getCompanyEmailContext(
     company.email?.trim() ||
     company.inboxEmail?.trim() ||
     platformFrom;
-  const replyTo =
-    company.inboxEmail?.trim() ||
-    company.emailFrom?.trim() ||
-    company.email?.trim() ||
-    logicalFrom;
+  const replyTo = firstValidEmail(
+    [company.inboxEmail, company.emailFrom, company.email, logicalFrom],
+    platformFrom
+  );
   const inboxEmail = company.inboxEmail?.trim() || company.email?.trim() || replyTo;
 
   return {

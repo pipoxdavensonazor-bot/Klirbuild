@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { rateLimitResponse } from "@/lib/auth/rate-limit";
 import {
+  buildFromHeader,
+  parseMailbox,
+  resolvePlatformFromName,
+} from "@/lib/email/format-from";
+import {
   demoEmailPayload,
   demoMailto,
   isHoneypotTripped,
@@ -14,8 +19,11 @@ async function sendDemoEmail(payload: ReturnType<typeof demoEmailPayload>) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { sent: false as const };
 
-  const from =
-    process.env.EMAIL_FROM?.trim() || "KlirBuild <Contact@klirline.ca>";
+  const from = buildFromHeader(
+    resolvePlatformFromName() ?? "KlirBuild",
+    parseMailbox(process.env.EMAIL_FROM)?.email ?? "Contact@klirline.ca"
+  );
+  const replyTo = parseMailbox(payload.replyTo)?.email;
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -26,7 +34,7 @@ async function sendDemoEmail(payload: ReturnType<typeof demoEmailPayload>) {
     body: JSON.stringify({
       from,
       to: [payload.to],
-      reply_to: payload.replyTo,
+      ...(replyTo ? { reply_to: replyTo } : {}),
       subject: payload.subject,
       html: payload.html,
       text: payload.text,
