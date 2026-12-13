@@ -179,14 +179,68 @@ export function jitsiJoinUrl(
     return null;
   }
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
-  const allowed = new Set([jitsiHost().toLowerCase(), "meet.ffmuc.net", "meet.jit.si"]);
+  const allowed = new Set([
+    jitsiHost().toLowerCase(),
+    "meet.element.io",
+    "meet.ffmuc.net",
+    "meet.jit.si",
+  ]);
   if (!allowed.has(url.hostname.toLowerCase())) return null;
   const segments = url.pathname.split("/").filter(Boolean);
   if (segments.length !== 1 || !JITSI_ROOM_SEGMENT.test(segments[0]!)) return null;
   const built = new URL(
     jitsiRoomUrl(segments[0]!, opts?.displayName, { viewerOnly: opts?.viewerOnly })
   );
-  // L'hôte reste celui validé ci-dessus (jitsiRoomUrl utilise l'hôte configuré).
-  built.hostname = url.hostname;
+  // Les anciennes salles (meet.ffmuc.net / meet.jit.si, qui interdisent l'iframe)
+  // sont ramenées sur l'hôte intégrable : tout le monde rejoint la même salle.
+  built.hostname = jitsiHost();
   return built.href;
 }
+
+export type JitsiEmbedConfig = {
+  domain: string;
+  roomName: string;
+  configOverwrite: Record<string, unknown>;
+  interfaceConfigOverwrite: Record<string, unknown>;
+  userInfo: { displayName: string };
+};
+
+/**
+ * Configuration `JitsiMeetExternalAPI` pour afficher la salle DANS KlirBuild
+ * (iframe). Retourne null si l'URL n'est pas une salle Jitsi de confiance.
+ * `enableClosePage: false` : à la fin, Jitsi n'affiche aucune page externe ;
+ * KlirBuild écoute `videoConferenceLeft` / `readyToClose` et reste dans l'app.
+ */
+export function jitsiEmbedConfig(
+  roomUrl: unknown,
+  opts?: { displayName?: string; viewerOnly?: boolean }
+): JitsiEmbedConfig | null {
+  const joinUrl = jitsiJoinUrl(roomUrl, opts);
+  if (!joinUrl) return null;
+  const url = new URL(joinUrl);
+  const roomName = url.pathname.split("/").filter(Boolean)[0];
+  if (!roomName) return null;
+  const muted = !!opts?.viewerOnly;
+  const displayName =
+    (opts?.displayName ?? "").replace(CONTROL_ONLY, "").replace(/[<>]/g, "").trim().slice(0, 60) ||
+    (muted ? "Spectateur" : "KlirBuild");
+  return {
+    domain: url.hostname,
+    roomName,
+    configOverwrite: {
+      prejoinConfig: { enabled: false },
+      startWithAudioMuted: muted,
+      startWithVideoMuted: muted,
+      disableDeepLinking: true,
+      enableClosePage: false,
+      enableWelcomePage: false,
+      disableInviteFunctions: true,
+    },
+    interfaceConfigOverwrite: {
+      MOBILE_APP_PROMO: false,
+      HIDE_INVITE_MORE_HEADER: true,
+    },
+    userInfo: { displayName },
+  };
+}
+

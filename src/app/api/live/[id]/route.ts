@@ -38,6 +38,8 @@ export async function POST(request: Request, { params }: Params) {
       title: typeof body.title === "string" ? body.title : undefined,
       audience,
       meetingId: typeof body.meetingId === "string" ? body.meetingId : undefined,
+      authorId: enriched.email,
+      authorName: enriched.email,
       clientIds: Array.isArray(body.clientIds)
         ? body.clientIds.filter((r: unknown): r is string => typeof r === "string")
         : [],

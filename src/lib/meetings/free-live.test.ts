@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isJitsiHostEmbeddable, jitsiHost, resolveMeetingRoomUrl } from "@/lib/meetings/daily-service";
 import {
   FREE_LIVE_PLATFORMS,
   FREE_LIVE_PRESETS,
+  jitsiEmbedConfig,
   jitsiJoinUrl,
   safeHttpsUrl,
   validateHandle,
@@ -122,7 +124,8 @@ describe("jitsiJoinUrl", () => {
     expect(url).not.toBeNull();
     const u = new URL(url!);
     expect(u.protocol).toBe("https:");
-    expect(u.hostname).toBe("meet.ffmuc.net");
+    // Ancienne salle ffmuc (iframe interdite) → hôte intégrable meet.element.io.
+    expect(u.hostname).toBe("meet.element.io");
     expect(u.pathname).toBe("/KlirBuild-live-abc123");
     expect(u.hash).toContain("config.startWithAudioMuted=false");
   });
@@ -146,5 +149,81 @@ describe("jitsiJoinUrl", () => {
     "",
   ])("returns null for %j", (value) => {
     expect(jitsiJoinUrl(value)).toBeNull();
+  });
+});
+
+describe("jitsi embeddable host", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("defaults to an iframe-friendly host (never ffmuc / meet.jit.si)", () => {
+    vi.stubEnv("NEXT_PUBLIC_JITSI_HOST", "");
+    expect(jitsiHost()).toBe("meet.element.io");
+  });
+
+  it("ignores frame-blocking hosts set via NEXT_PUBLIC_JITSI_HOST", () => {
+    for (const blocked of ["meet.ffmuc.net", "meet.jit.si", "https://meet.jit.si/", "8x8.vc"]) {
+      vi.stubEnv("NEXT_PUBLIC_JITSI_HOST", blocked);
+      expect(jitsiHost()).toBe("meet.element.io");
+    }
+  });
+
+  it("accepts a custom self-hosted Jitsi host", () => {
+    vi.stubEnv("NEXT_PUBLIC_JITSI_HOST", "https://Meet.Klirline.ca/");
+    expect(jitsiHost()).toBe("meet.klirline.ca");
+    expect(isJitsiHostEmbeddable("meet.klirline.ca")).toBe(true);
+    const u = new URL(jitsiJoinUrl("https://meet.ffmuc.net/KlirBuild-x1")!);
+    expect(u.hostname).toBe("meet.klirline.ca");
+  });
+
+  it("rejects malformed hosts", () => {
+    expect(isJitsiHostEmbeddable("evil.com/path")).toBe(false);
+    expect(isJitsiHostEmbeddable("localhost")).toBe(false);
+    expect(isJitsiHostEmbeddable("")).toBe(false);
+  });
+
+  it("resolveMeetingRoomUrl heals legacy ffmuc rooms onto the embeddable host", () => {
+    vi.stubEnv("DAILY_API_KEY", "");
+    const url = resolveMeetingRoomUrl("https://meet.ffmuc.net/KlirBuild-room1#x", "room1");
+    expect(url).toBe("https://meet.element.io/KlirBuild-room1");
+  });
+});
+
+describe("jitsiEmbedConfig", () => {
+  it("builds an in-app embed config that never redirects to an external page", () => {
+    const cfg = jitsiEmbedConfig("https://meet.ffmuc.net/KlirBuild-live-abc123", {
+      displayName: "Marie <b>",
+      viewerOnly: true,
+    });
+    expect(cfg).not.toBeNull();
+    expect(cfg!.domain).toBe("meet.element.io");
+    expect(cfg!.roomName).toBe("KlirBuild-live-abc123");
+    expect(cfg!.configOverwrite).toMatchObject({
+      prejoinConfig: { enabled: false },
+      startWithAudioMuted: true,
+      startWithVideoMuted: true,
+      disableDeepLinking: true,
+      enableClosePage: false,
+    });
+    expect(cfg!.userInfo.displayName).toBe("Marie b");
+  });
+
+  it("keeps mic and camera on for the host", () => {
+    const cfg = jitsiEmbedConfig("https://meet.element.io/KlirBuild-live-abc123", {
+      displayName: "Animateur",
+    });
+    expect(cfg!.configOverwrite).toMatchObject({
+      startWithAudioMuted: false,
+      startWithVideoMuted: false,
+    });
+  });
+
+  it.each([
+    "https://evil.example.com/KlirBuild-x",
+    "javascript:alert(1)",
+    "https://meet.element.io/a/b",
+    "",
+    null,
+  ])("returns null for untrusted %j", (value) => {
+    expect(jitsiEmbedConfig(value)).toBeNull();
   });
 });

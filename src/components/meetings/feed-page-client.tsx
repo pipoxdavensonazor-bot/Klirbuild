@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Megaphone, Radio, Square, Video, X } from "lucide-react";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -57,6 +57,7 @@ export function FeedPageClient() {
     publicPath?: string;
   } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const autoJoinedRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,6 +90,16 @@ export function FeedPageClient() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Lien du bandeau « EN DIRECT » / de la notification : /feed?live=<id> → on entre dans le live.
+  useEffect(() => {
+    if (autoJoinedRef.current) return;
+    const liveId = new URLSearchParams(window.location.search).get("live");
+    if (!liveId) return;
+    autoJoinedRef.current = true;
+    void joinLive(liveId, "Live en direct");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function publish() {
     setBusy(true);
@@ -203,6 +214,9 @@ export function FeedPageClient() {
                   roomUrl={activeLive.roomUrl}
                   token={activeLive.token}
                   title={activeLive.title}
+                  autoStart
+                  leaveHref="/feed"
+                  onLeave={() => setActiveLive(null)}
                 />
                 {canLive ? (
                   <LiveSocialConnections

@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DailyRoomEmbed } from "@/components/meetings/daily-room-embed";
+import { LiveEndedCard } from "@/components/meetings/live-ended-card";
+import { useLiveStatus } from "@/components/meetings/use-live-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiUrl } from "@/lib/api-client";
 import { KlirBuildLogo } from "@/components/brand/klirline-logo";
 import { formatDate } from "@/lib/utils";
+import type { LiveStatus } from "@/lib/meetings/live-announce";
 
 type FeedItem = {
   id: string;
@@ -27,6 +30,7 @@ export function ClientLivePortal({ token }: { token: string }) {
   const [error, setError] = useState("");
   const [joined, setJoined] = useState(false);
   const [meetingId, setMeetingId] = useState<string | undefined>();
+  const [armed, setArmed] = useState(false);
 
   const load = useCallback(async () => {
     const q = clientId
@@ -49,15 +53,28 @@ export function ClientLivePortal({ token }: { token: string }) {
     void load();
   }, [load]);
 
-  async function join() {
+  const fetchStatus = useCallback(async (): Promise<LiveStatus | null> => {
+    const res = await fetch(apiUrl(`/api/public/client-live/${token}`), {
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return null;
+    return data.type === "live" ? (data.live?.status ?? null) : null;
+  }, [token]);
+
+  // Sondage doux : la page s'active toute seule quand le live démarre / se termine.
+  const { view } = useLiveStatus(fetchStatus);
+
+  const join = useCallback(async () => {
     const res = await fetch(apiUrl(`/api/public/client-live/${token}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userName: userName || "Client" }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setError(data.error || "Impossible de rejoindre.");
+      setArmed(false);
       return;
     }
     setRoomUrl(data.roomUrl);
@@ -68,7 +85,15 @@ export function ClientLivePortal({ token }: { token: string }) {
         : undefined
     );
     setJoined(true);
-  }
+    setError("");
+  }, [token, userName]);
+
+  // Le client a cliqué avant le début : connexion automatique dès que le live démarre.
+  useEffect(() => {
+    if (armed && !joined && view === "live") void join();
+  }, [armed, joined, view, join]);
+
+  const waiting = view === "waiting";
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-slate-950">
@@ -107,7 +132,16 @@ export function ClientLivePortal({ token }: { token: string }) {
             />
           </div>
           {!joined ? (
-            <Button onClick={() => void join()}>Rejoindre la salle</Button>
+            <Button
+              disabled={armed || view === "ended"}
+              onClick={() => (waiting ? setArmed(true) : void join())}
+            >
+              {armed
+                ? "En attente du début…"
+                : waiting
+                  ? "Me connecter dès le début"
+                  : "Rejoindre la salle"}
+            </Button>
           ) : (
             <Button variant="outline" onClick={() => void load()}>
               Rafraîchir le feed
@@ -115,7 +149,16 @@ export function ClientLivePortal({ token }: { token: string }) {
           )}
         </div>
 
-        {joined && roomUrl ? (
+        {waiting && !joined ? (
+          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+            Le live n&apos;a pas encore commencé. Cette page s&apos;active
+            automatiquement dès qu&apos;il démarre — inutile de la rafraîchir.
+          </p>
+        ) : null}
+
+        {view === "ended" ? (
+          <LiveEndedCard title={title} href="/" />
+        ) : joined && roomUrl ? (
           <DailyRoomEmbed
             roomUrl={roomUrl}
             token={joinToken}
@@ -123,6 +166,8 @@ export function ClientLivePortal({ token }: { token: string }) {
             meetingId={meetingId}
             displayName={userName || "Client"}
             viewerOnly
+            autoStart
+            leaveHref="/"
           />
         ) : null}
 

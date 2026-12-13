@@ -1,6 +1,16 @@
 import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
+// Même hôte Jitsi que src/lib/meetings/daily-service.ts (salle intégrée dans l'app).
+const JITSI_HOST =
+  process.env.NEXT_PUBLIC_JITSI_HOST?.trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase() || "meet.element.io";
+const JITSI_ORIGIN = `"https://${
+  ["meet.ffmuc.net", "meet.jit.si", "8x8.vc"].includes(JITSI_HOST) ? "meet.element.io" : JITSI_HOST
+}"`;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // OpenNext needs both packages external so the workerd export condition
@@ -37,7 +47,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(self), microphone=(self), geolocation=(self)",
+            value: `camera=(self ${JITSI_ORIGIN}), microphone=(self ${JITSI_ORIGIN}), display-capture=(self ${JITSI_ORIGIN}), geolocation=(self)`,
           },
         ],
       },

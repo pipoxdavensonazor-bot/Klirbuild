@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Radio, Square } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Check, Copy, Radio, Square, Video } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { FreeJitsiRoomCard } from "@/components/meetings/free-jitsi-room-card";
 import { LiveSocialConnections } from "@/components/meetings/live-social-connections";
 import { apiUrl } from "@/lib/api-client";
 import { jitsiJoinUrl } from "@/lib/meetings/free-live";
@@ -13,7 +14,6 @@ import {
   copyText,
   type MeetingAudience,
 } from "@/lib/meetings/ui";
-import { cn } from "@/lib/utils";
 
 type StartedLive = {
   id: string;
@@ -36,6 +36,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
+  const [studioOpen, setStudioOpen] = useState(false);
 
   async function start() {
     setBusy(true);
@@ -72,6 +73,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
         clientPath: data.live.clientPath,
         studioUrl,
       });
+      setStudioOpen(Boolean(studioUrl));
     } catch {
       setError("Réseau indisponible.");
     } finally {
@@ -90,6 +92,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
         body: JSON.stringify({ action: "stop" }),
       });
       setLive(null);
+      setStudioOpen(false);
       setTitle("");
     } finally {
       setBusy(false);
@@ -162,15 +165,10 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
             </p>
             <div className="flex flex-wrap gap-2">
               {live.studioUrl ? (
-                <a
-                  href={live.studioUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(buttonVariants({ size: "default" }))}
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Ouvrir le studio Live
-                </a>
+                <Button onClick={() => setStudioOpen((v) => !v)}>
+                  <Video className="h-4 w-4" />
+                  {studioOpen ? "Masquer le studio Live" : "Ouvrir le studio Live"}
+                </Button>
               ) : (
                 <p className="text-xs text-destructive">
                   Studio indisponible — réessayez en relançant le live.
@@ -207,6 +205,17 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                 Terminer le live
               </Button>
             </div>
+            {studioOpen && live.studioUrl ? (
+              <FreeJitsiRoomCard
+                url={live.studioUrl}
+                title={live.title}
+                displayName="Animateur"
+                autoStart
+                leaveHref="/meetings"
+                leaveLabel="Retourner aux réunions"
+                onLeave={() => setStudioOpen(false)}
+              />
+            ) : null}
             {live.audience === "company" ? (
               <p className="text-xs text-muted-foreground">
                 Live réservé à l&apos;équipe : relancez avec « Public » ou « Clients » pour
@@ -244,7 +253,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                   </li>
                   <li>
                     Ajoutez une source <em>Capture de fenêtre</em> sur l&apos;onglet
-                    du studio, puis cliquez sur <em>Démarrer le direct</em>.
+                    KlirBuild du studio, puis cliquez sur <em>Démarrer le direct</em>.
                   </li>
                 </ol>
                 <LiveSocialConnections
