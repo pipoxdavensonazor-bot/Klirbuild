@@ -86,6 +86,7 @@ const coreNav: NavDef[] = [
   { href: "/locations", label: "Localisation", icon: MapPin, permission: "location:view", planFeature: "locations" },
   { href: "/payroll", label: "Paie", icon: Wallet, permission: "payroll:read", planFeature: "payroll" },
   { href: "/accounting", label: "Comptabilité", icon: Calculator, permission: "accounting:read", planFeature: "accounting" },
+  { href: "/expenses", label: "Dépenses & Achats", icon: Receipt, permission: ["accounting:read", "accounting:manage"], planFeature: "accounting" },
   { href: "/reports/t4", label: "Rapports T4", icon: FileText, permission: "payroll:read", planFeature: "t4" },
   { href: "/social-ads", label: "Pubs réseaux", icon: Megaphone, permission: "crm:write", planFeature: "social_ads" },
   { href: "/ads/sponsor", label: "Pubs sponsorisées", icon: Megaphone, permission: ["crm:write", "billing:manage", "company:manage"] },

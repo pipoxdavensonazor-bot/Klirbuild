@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { RequirePlan } from "@/components/auth/require-plan";
 import { PageHeader, StatCard } from "@/components/shared/page-header";
@@ -77,6 +78,10 @@ function AccountingInner() {
         title="Comptabilité & taxes"
         description={`Grand livre + taxes ${market.label} (${currency}) — régime ${market.payrollRegime}.`}
         actions={
+          <>
+          <Link href="/expenses">
+            <Button type="button">Scanner une facture / Dépenses</Button>
+          </Link>
           <Button
             variant="outline"
             type="button"
@@ -112,6 +117,7 @@ function AccountingInner() {
           >
             Exporter CSV
           </Button>
+          </>
         }
       />
 
