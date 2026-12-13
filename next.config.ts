@@ -2,14 +2,37 @@ import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 // Même hôte Jitsi que src/lib/meetings/daily-service.ts (salle intégrée dans l'app).
-const JITSI_HOST =
-  process.env.NEXT_PUBLIC_JITSI_HOST?.trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "")
-    .toLowerCase() || "meet.element.io";
-const JITSI_ORIGIN = `"https://${
-  ["meet.ffmuc.net", "meet.jit.si", "8x8.vc"].includes(JITSI_HOST) ? "meet.element.io" : JITSI_HOST
-}"`;
+const JITSI_DEFAULT_HOST = "meet.element.io";
+// Hôtes publics qui interdisent l'intégration en iframe (X-Frame-Options / frame-ancestors).
+const NON_EMBEDDABLE_HOSTS = new Set(["meet.ffmuc.net", "meet.jit.si", "8x8.vc"]);
+const HOSTNAME_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+function resolveJitsiHost(): string {
+  const raw = process.env.NEXT_PUBLIC_JITSI_HOST?.trim();
+  if (!raw) return JITSI_DEFAULT_HOST;
+  try {
+    const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const url = new URL(candidate);
+    const hostname = url.hostname.toLowerCase();
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      url.username ||
+      url.password ||
+      url.port ||
+      !HOSTNAME_RE.test(hostname) ||
+      NON_EMBEDDABLE_HOSTS.has(hostname)
+    ) {
+      return JITSI_DEFAULT_HOST;
+    }
+    return hostname;
+  } catch {
+    return JITSI_DEFAULT_HOST;
+  }
+}
+
+const JITSI_HOST = resolveJitsiHost();
+const JITSI_ORIGIN = `"https://${JITSI_HOST}"`;
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

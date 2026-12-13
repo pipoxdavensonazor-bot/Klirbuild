@@ -37,6 +37,14 @@ type FeedPost = {
 
 type ClientOpt = { id: string; name: string };
 
+/** Identifiant de live (cuid) : lettres, chiffres, tiret et underscore uniquement. */
+const LIVE_ID_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+
+/** Chemin API d'un live, ou null si l'identifiant n'est pas valide. */
+function liveApiPath(liveId: string): string | null {
+  return LIVE_ID_RE.test(liveId) ? `/api/live/${encodeURIComponent(liveId)}` : null;
+}
+
 export function FeedPageClient() {
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [clients, setClients] = useState<ClientOpt[]>([]);
@@ -92,14 +100,45 @@ export function FeedPageClient() {
   }, [load]);
 
   // Lien du bandeau « EN DIRECT » / de la notification : /feed?live=<id> → on entre dans le live.
+  // L'identifiant de l'URL n'est utilisé que pour retrouver un live renvoyé par l'API
+  // (posts du fil ou /api/live/active) ; seul l'identifiant issu de l'API sert à l'appel.
   useEffect(() => {
-    if (autoJoinedRef.current) return;
-    const liveId = new URLSearchParams(window.location.search).get("live");
-    if (!liveId) return;
+    if (autoJoinedRef.current || loading) return;
+    const paramLiveId = new URLSearchParams(window.location.search).get("live");
     autoJoinedRef.current = true;
-    void joinLive(liveId, "Live en direct");
+    if (!paramLiveId || !LIVE_ID_RE.test(paramLiveId)) return;
+    const match = posts.find((p) => p.live?.id === paramLiveId);
+    if (match?.live?.id) {
+      void joinLive(match.live.id, match.body.slice(0, 60) || "Live en direct");
+      return;
+    }
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl("/api/live/active"), {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          lives?: { id?: unknown; title?: unknown }[];
+        };
+        const trusted = (data.lives ?? []).find(
+          (l) => typeof l.id === "string" && l.id === paramLiveId
+        );
+        if (trusted && typeof trusted.id === "string") {
+          void joinLive(
+            trusted.id,
+            typeof trusted.title === "string" && trusted.title
+              ? trusted.title
+              : "Live en direct"
+          );
+        }
+      } catch {
+        // Live introuvable ou réseau indisponible : on reste sur le fil.
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loading, posts]);
 
   async function publish() {
     setBusy(true);
@@ -133,7 +172,9 @@ export function FeedPageClient() {
   }
 
   async function stopLive(liveId: string) {
-    await fetch(apiUrl(`/api/live/${liveId}`), {
+    const path = liveApiPath(liveId);
+    if (!path) return;
+    await fetch(apiUrl(path), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -144,7 +185,9 @@ export function FeedPageClient() {
   }
 
   async function joinLive(liveId: string, title?: string) {
-    const res = await fetch(apiUrl(`/api/live/${liveId}`), {
+    const path = liveApiPath(liveId);
+    if (!path) return;
+    const res = await fetch(apiUrl(path), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
