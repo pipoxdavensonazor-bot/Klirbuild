@@ -104,6 +104,7 @@ model Company {
   constructionClientPortalLinks   ConstructionClientPortalLink[]
   constructionClientPortalPhotos  ConstructionClientPortalPhoto[]
   constructionClientSignatures    ConstructionClientSignature[]
+  companyExpenses                 CompanyExpense[]
   socialAccounts     SocialAccountConnection[]
   socialCampaigns    SocialAdCampaignRecord[]
   zernioProfileId    String?
@@ -704,6 +705,7 @@ model ConstructionJob {
   safetyRecords  ConstructionSafetyRecord[]
   portalLinks    ConstructionClientPortalLink[]
   clientSignatures ConstructionClientSignature[]
+  companyExpenses  CompanyExpense[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -1508,4 +1510,48 @@ model CompanyBackup {
   createdAt   DateTime @default(now())
 
   @@index([companyId, createdAt])
+}
+
+/// Dépenses & achats du compte (scan de factures + comptabilisation automatique).
+model CompanyExpense {
+  id                String           @id @default(cuid())
+  companyId         String
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdById       String?
+  kind              String           @default("expense")
+  status            String           @default("recorded")
+  vendorName        String
+  invoiceNumber     String?
+  expenseDate       String
+  description       String?
+  notes             String?
+  category          String           @default("other")
+  subtotalAmount    Decimal          @default(0) @db.Decimal(14, 2)
+  taxAmount         Decimal          @default(0) @db.Decimal(14, 2)
+  gstAmount         Decimal?         @db.Decimal(14, 2)
+  qstAmount         Decimal?         @db.Decimal(14, 2)
+  totalAmount       Decimal          @db.Decimal(14, 2)
+  currency          String           @default("CAD")
+  paymentMethod     String           @default("card")
+  projectId         String?
+  project           ConstructionJob? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  receiptFileName   String?
+  receiptMimeType   String?
+  receiptSizeBytes  Int?
+  receiptStorageKey String?
+  receiptUrl        String?
+  debitAccountCode  String
+  creditAccountCode String
+  journalEntryId    String?          @unique
+  taxJournalEntryId String?          @unique
+  postedAt          DateTime?
+  scanSource        String           @default("manual")
+  scanConfidence    Float?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([companyId, expenseDate])
+  @@index([companyId, kind])
+  @@index([companyId, category])
+  @@index([companyId, projectId])
 }

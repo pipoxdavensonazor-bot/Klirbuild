@@ -59,6 +59,7 @@ export const ROUTE_PLAN_FEATURE: Record<string, PlanFeatureKey | undefined> = {
   "/locations": "locations",
   "/payroll": "payroll",
   "/accounting": "accounting",
+  "/expenses": "accounting",
   "/reports/t4": "t4",
   "/social-ads": "social_ads",
   "/team-chat": "team_chat",
