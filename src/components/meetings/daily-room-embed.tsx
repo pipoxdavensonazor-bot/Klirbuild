@@ -8,7 +8,7 @@ import { jitsiJoinUrl } from "@/lib/meetings/free-live";
  * Daily Prebuilt iframe when Daily is configured.
  * Sans Daily (mode gratuit) :
  *  - réunion (`meetingId`) : salle WebRTC native dans la page ;
- *  - live : salle Jitsi gratuite (carte « Rejoindre », nouvel onglet).
+ *  - live : salle Jitsi gratuite intégrée dans la page (iframe, retour dans l'app).
  */
 export function DailyRoomEmbed({
   roomUrl,
@@ -18,6 +18,10 @@ export function DailyRoomEmbed({
   displayName,
   meetingId,
   viewerOnly,
+  onLeave,
+  leaveHref,
+  autoRedirectOnLeave,
+  autoStart,
 }: {
   roomUrl: string;
   token?: string;
@@ -28,6 +32,14 @@ export function DailyRoomEmbed({
   meetingId?: string;
   /** Spectateur : micro et caméra coupés par défaut (salle Jitsi gratuite). */
   viewerOnly?: boolean;
+  /** Appelé quand l'utilisateur quitte la salle Jitsi intégrée. */
+  onLeave?: () => void;
+  /** Destination INTERNE après la sortie (défaut : /). */
+  leaveHref?: string;
+  /** Utilisateur connecté : redirige vers `leaveHref` dès la sortie. */
+  autoRedirectOnLeave?: boolean;
+  /** Entre directement dans la salle Jitsi (sans écran « Rejoindre »). */
+  autoStart?: boolean;
 }) {
   const isRealDaily =
     /daily\.co/i.test(roomUrl) && !token?.startsWith("sim_");
@@ -40,6 +52,11 @@ export function DailyRoomEmbed({
           url={jitsiUrl}
           title={title}
           viewerOnly={viewerOnly}
+          displayName={displayName}
+          onLeave={onLeave}
+          leaveHref={leaveHref}
+          autoRedirect={autoRedirectOnLeave}
+          autoStart={autoStart}
           className={className}
         />
       );

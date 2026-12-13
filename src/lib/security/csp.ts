@@ -5,6 +5,8 @@
  * still blocks inline event handlers. Styles stay inline for Tailwind.
  */
 
+import { jitsiHost } from "@/lib/meetings/daily-service";
+
 function isDev() {
   return process.env.NODE_ENV !== "production";
 }
@@ -13,6 +15,8 @@ export function buildContentSecurityPolicy(): string {
   const scriptSrc = [
     "'self'",
     "'unsafe-inline'",
+    // external_api.js (salle Jitsi intégrée dans l'app)
+    `https://${jitsiHost()}`,
     ...(isDev() ? ["'unsafe-eval'"] : []),
   ].join(" ");
 
@@ -38,7 +42,7 @@ export function buildContentSecurityPolicy(): string {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
-    "frame-src 'self' https://*.daily.co https://js.stripe.com https://hooks.stripe.com https://accounts.google.com",
+    `frame-src 'self' https://${jitsiHost()} https://*.daily.co https://js.stripe.com https://hooks.stripe.com https://accounts.google.com`,
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "script-src-attr 'none'",
@@ -52,13 +56,24 @@ export function buildContentSecurityPolicy(): string {
   return directives.join("; ");
 }
 
+/** Caméra / micro / partage d'écran délégués à la salle Jitsi intégrée (iframe). */
+export function permissionsPolicy(): string {
+  const jitsi = `"https://${jitsiHost()}"`;
+  return [
+    `camera=(self ${jitsi})`,
+    `microphone=(self ${jitsi})`,
+    `display-capture=(self ${jitsi})`,
+    "geolocation=(self)",
+  ].join(", ");
+}
+
 export function securityHeaders(): Record<string, string> {
   return {
     "Content-Security-Policy": buildContentSecurityPolicy(),
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self)",
+    "Permissions-Policy": permissionsPolicy(),
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Cross-Origin-Resource-Policy": "same-site",
     "X-DNS-Prefetch-Control": "off",

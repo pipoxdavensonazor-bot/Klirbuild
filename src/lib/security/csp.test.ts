@@ -19,4 +19,16 @@ describe("csp", () => {
     expect(headers["X-Frame-Options"]).toBe("DENY");
     expect(headers["Cross-Origin-Resource-Policy"]).toBe("same-site");
   });
+
+  it("autorise la salle Jitsi intégrée (script, iframe, caméra/micro) sans ffmuc", () => {
+    const csp = buildContentSecurityPolicy();
+    expect(csp).toMatch(/script-src [^;]*https:\/\/meet\.element\.io/);
+    expect(csp).toMatch(/frame-src [^;]*https:\/\/meet\.element\.io/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain("ffmuc");
+    const pp = securityHeaders()["Permissions-Policy"]!;
+    expect(pp).toContain('camera=(self "https://meet.element.io")');
+    expect(pp).toContain('microphone=(self "https://meet.element.io")');
+    expect(pp).toContain('display-capture=(self "https://meet.element.io")');
+  });
 });

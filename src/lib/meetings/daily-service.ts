@@ -16,15 +16,41 @@ export function dailyDomain() {
   );
 }
 
-/** Public Jitsi host used when Daily is not configured. */
-export function jitsiHost() {
-  return (
-    process.env.NEXT_PUBLIC_JITSI_HOST?.trim().replace(/\/$/, "") ||
-    "meet.ffmuc.net"
-  );
+/**
+ * Hôte Jitsi par défaut : meet.element.io (aucun compte, aucune salle à modérer,
+ * ni X-Frame-Options ni frame-ancestors → intégrable dans une iframe KlirBuild).
+ * Vérifié le 12 déc. 2026 (en-têtes HTTP + external_api.js + chargement iframe).
+ */
+export const JITSI_DEFAULT_HOST = "meet.element.io";
+
+/**
+ * Hôtes publics qui interdisent l'intégration en iframe
+ * (X-Frame-Options: SAMEORIGIN / frame-ancestors) ou limitent l'API embarquée :
+ * jamais utilisés pour afficher une salle dans KlirBuild.
+ */
+export const JITSI_FRAME_BLOCKED_HOSTS = ["meet.ffmuc.net", "meet.jit.si", "8x8.vc"] as const;
+
+export function isJitsiHostEmbeddable(host: string) {
+  const h = host.trim().toLowerCase();
+  return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/.test(h) &&
+    !(JITSI_FRAME_BLOCKED_HOSTS as readonly string[]).includes(h);
 }
 
-/** Build a joinable Jitsi URL (standalone tab — public instances block iframes). */
+/**
+ * Hôte Jitsi utilisé pour toutes les salles gratuites (NEXT_PUBLIC_JITSI_HOST
+ * si défini ET intégrable, sinon meet.element.io).
+ */
+export function jitsiHost() {
+  const configured = process.env.NEXT_PUBLIC_JITSI_HOST?.trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+  return configured && isJitsiHostEmbeddable(configured)
+    ? configured
+    : JITSI_DEFAULT_HOST;
+}
+
+/** Build a joinable Jitsi URL (hôte intégrable : s'affiche aussi dans l'app KlirBuild). */
 export function jitsiRoomUrl(
   roomName: string,
   displayName?: string,
@@ -48,7 +74,7 @@ export function jitsiRoomUrl(
 
 export function isJitsiRoomUrl(url: string) {
   return (
-    /jit\.si|jitsi|ffmuc\.net/i.test(url) && !/daily\.co/i.test(url)
+    /jit\.si|jitsi|ffmuc\.net|element\.io|8x8\.vc/i.test(url) && !/daily\.co/i.test(url)
   );
 }
 

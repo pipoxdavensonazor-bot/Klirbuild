@@ -3,6 +3,7 @@ import { hasDatabase } from "@/lib/auth/auth-service";
 import { generateOpaqueToken } from "@/lib/auth/token-hash";
 import { prisma } from "@/lib/db";
 import { clientIdsForViewer, shareAllowsClient } from "@/lib/meetings/share-access";
+import { announceLiveStarted } from "@/lib/meetings/live-announce-service";
 import { canApp } from "@/lib/workforce/types";
 import type { Role } from "@/types";
 import {
@@ -272,6 +273,14 @@ export async function createFeedPost(input: {
     include: { liveSession: true },
   });
 
+  if (liveSessionId && post.liveSession) {
+    // Le post existe déjà : seule la notification est créée (idempotent, non bloquant).
+    await announceLiveStarted(post.liveSession, {
+      id: input.authorId,
+      name: input.authorName,
+    });
+  }
+
   return { post: mapPost(post), simulated };
 }
 
@@ -282,6 +291,8 @@ export async function startLiveSession(input: {
   audience: FeedAudience;
   meetingId?: string;
   clientIds?: string[];
+  authorId?: string;
+  authorName?: string;
 }) {
   if (!hasDatabase()) return { error: "DATABASE_URL requis." as const };
   if (!canApp(input.role, "live:host")) {
@@ -320,6 +331,9 @@ export async function startLiveSession(input: {
       clientIds: input.clientIds ?? [],
     },
   });
+
+  // Annonce automatique : post de feed + notification (best effort, jamais bloquant).
+  await announceLiveStarted(live, { id: input.authorId, name: input.authorName });
 
   return { live: mapLive(live), simulated: room.simulated };
 }
@@ -399,6 +413,9 @@ export async function issueLiveJoinToken(input: {
 
   if (!row) return { error: "Live introuvable." as const };
 
+  if ((input.asPublic || input.asClient) && row.status === "ended") {
+    return { error: "Ce live est terminé." as const };
+  }
   if (input.asPublic && row.audience !== "public") {
     return { error: "Ce live n'est pas public." as const };
   }
