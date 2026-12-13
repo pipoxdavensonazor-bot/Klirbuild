@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import {
   getCompanyEmailContext,
 } from "@/lib/email/company-email";
+import { resolvePlatformFromEmail } from "@/lib/email/format-from";
 
 export type EmailDirection = "inbound" | "outbound";
 
@@ -61,11 +62,7 @@ function mapRow(row: {
 
 /** @deprecated Utilisez getCompanyEmailContext(companyId).logicalFrom */
 export function platformEmailFallback() {
-  return (
-    process.env.EMAIL_FROM?.trim() ||
-    process.env.COMPANY_INBOX_EMAIL?.trim() ||
-    "billing@klirline.ca"
-  );
+  return resolvePlatformFromEmail();
 }
 
 export async function companyInboxAddress(companyId: string) {
