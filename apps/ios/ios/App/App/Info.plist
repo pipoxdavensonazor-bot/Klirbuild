@@ -20,6 +20,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>KlirBuild utilise la caméra pour scanner vos factures et reçus, prendre des photos de chantier et participer aux lives et visioconférences.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>KlirBuild utilise le micro pour les lives et les visioconférences avec votre équipe et vos clients.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>KlirBuild accède à vos photos pour joindre des factures, reçus et photos de chantier à vos dossiers.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

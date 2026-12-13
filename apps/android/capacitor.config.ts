@@ -12,14 +12,14 @@ const config: CapacitorConfig = {
     // Load live KlirBuild (Cloudflare). For local QA, point to http://10.0.2.2:3000
     url: process.env.KLIRBUILD_NATIVE_URL || "https://klirline.app",
     cleartext: false,
+    // Liste stricte : seuls les domaines KlirBuild et les hôtes de visio réellement
+    // utilisés (Jitsi meet.element.io, Daily si configuré) peuvent s'ouvrir dans
+    // la WebView avec accès au pont natif. Jamais de *.workers.dev ni d'hôtes obsolètes.
     allowNavigation: [
       "klirline.app",
       "*.klirline.app",
-      "*.workers.dev",
+      "meet.element.io",
       "*.daily.co",
-      "meet.ffmuc.net",
-      "meet.jit.si",
-      "*.jit.si",
     ],
   },
   android: {
