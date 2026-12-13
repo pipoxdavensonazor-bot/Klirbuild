@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import {
   buildFromHeader,
   firstValidEmail,
+  resolveCompanySenderEmail,
   resolvePlatformFromEmail,
 } from "@/lib/email/format-from";
 
@@ -14,6 +15,10 @@ export type CompanyEmailContext = {
   logicalFrom: string;
   /** Adresse Resend vérifiée (domaine plateforme) */
   platformFrom: string;
+  /** Adresse réellement utilisée dans le From (générée ou plateforme) */
+  senderEmail: string;
+  /** Vrai si le From est l'adresse générée de l'entreprise */
+  usesCompanyAddress: boolean;
   /** En-tête From complet pour Resend */
   displayFrom: string;
   replyTo: string;
@@ -229,15 +234,34 @@ export async function getCompanyEmailContext(
   companyId: string
 ): Promise<CompanyEmailContext> {
   const company = await loadCompanyRecord(companyId);
-  const platformFrom = platformFromAddress();
+  return buildCompanyEmailContext(companyId, company);
+}
+
+/** Calcule le contexte courriel (pur, testable) à partir de la fiche entreprise. */
+export function buildCompanyEmailContext(
+  companyId: string,
+  company: {
+    name: string;
+    email: string | null;
+    emailFrom: string | null;
+    inboxEmail: string | null;
+    emailSenderName: string | null;
+  },
+  env: Record<string, string | null | undefined> = process.env
+): CompanyEmailContext {
+  const platformFrom = resolvePlatformFromEmail(env);
   const senderName = company.emailSenderName?.trim() || company.name;
+  // Adresse générée (prefixe@inbox.klirline.ca) si COMPANY_FROM_DOMAIN l'autorise.
+  const companySender = resolveCompanySenderEmail(company.inboxEmail, env);
+  const senderEmail = companySender ?? platformFrom;
   const logicalFrom =
+    companySender ||
     company.emailFrom?.trim() ||
     company.email?.trim() ||
     company.inboxEmail?.trim() ||
     platformFrom;
   const replyTo = firstValidEmail(
-    [company.inboxEmail, company.emailFrom, company.email, logicalFrom],
+    [companySender, company.inboxEmail, company.emailFrom, company.email, logicalFrom],
     platformFrom
   );
   const inboxEmail = company.inboxEmail?.trim() || company.email?.trim() || replyTo;
@@ -248,7 +272,9 @@ export async function getCompanyEmailContext(
     senderName,
     logicalFrom,
     platformFrom,
-    displayFrom: buildDisplayFrom(senderName, platformFrom),
+    senderEmail,
+    usesCompanyAddress: Boolean(companySender),
+    displayFrom: buildDisplayFrom(senderName, senderEmail),
     replyTo,
     inboxEmail,
   };

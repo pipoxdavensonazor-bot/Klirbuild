@@ -156,3 +156,35 @@ export function firstValidEmail(
   }
   return fallback;
 }
+
+/**
+ * Domaine d'envoi des adresses générées (ex. « inbox.klirline.ca »), activé
+ * seulement quand ce domaine est vérifié dans Resend (COMPANY_FROM_DOMAIN).
+ */
+export function companyFromDomain(
+  env: Record<string, string | null | undefined> = process.env
+): string | null {
+  const raw = env.COMPANY_FROM_DOMAIN?.trim().toLowerCase().replace(/^@/, "");
+  if (!raw || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(raw)) {
+    return null;
+  }
+  return raw;
+}
+
+/**
+ * Adresse d'expédition d'une entreprise : son adresse générée
+ * (`prefixe@COMPANY_FROM_DOMAIN`) si elle est valide et que le domaine est
+ * activé pour l'envoi ; sinon null (repli sur l'expéditeur plateforme).
+ */
+export function resolveCompanySenderEmail(
+  inboxEmail: string | null | undefined,
+  env: Record<string, string | null | undefined> = process.env
+): string | null {
+  const domain = companyFromDomain(env);
+  if (!domain) return null;
+  const parsed = parseMailbox(inboxEmail);
+  if (!parsed) return null;
+  const [local, host] = parsed.email.toLowerCase().split("@");
+  if (host !== domain) return null;
+  return buildInboxAddress(local, domain);
+}
