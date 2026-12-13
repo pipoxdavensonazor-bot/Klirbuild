@@ -31,6 +31,21 @@ describe("share access", () => {
     expect(clientIdsForViewer(["c1"], "")).toEqual([]);
   });
 
+  it("refuse un clientId arbitraire sur un partage public", () => {
+    expect(
+      shareAllowsClient({ audience: "public", clientIds: ["c1"], clientId: "c-intrus" })
+    ).toBe(false);
+    expect(
+      shareAllowsClient({ audience: "public", clientIds: [], clientId: "c1" })
+    ).toBe(false);
+  });
+
+  it("accepte un client listé sur un partage public", () => {
+    expect(
+      shareAllowsClient({ audience: "public", clientIds: ["c1"], clientId: " c1 " })
+    ).toBe(true);
+  });
+
   it("refuse une audience interne", () => {
     expect(
       shareAllowsClient({ audience: "company", clientIds: ["c1"], clientId: "c1" })

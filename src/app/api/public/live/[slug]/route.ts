@@ -7,6 +7,7 @@ import {
   getMeetingBySlug,
   issueMeetingJoinToken,
 } from "@/lib/meetings/meetings-service";
+import { publicLiveView, publicMeetingView } from "@/lib/meetings/public-view";
 
 export const runtime = "nodejs";
 
@@ -20,7 +21,7 @@ export async function GET(_request: Request, { params }: Params) {
     if (live.audience !== "public") {
       return NextResponse.json({ error: "Live non public." }, { status: 403 });
     }
-    return NextResponse.json({ type: "live", live });
+    return NextResponse.json({ type: "live", live: publicLiveView(live) });
   }
 
   const meeting = await getMeetingBySlug(slug);
@@ -28,7 +29,7 @@ export async function GET(_request: Request, { params }: Params) {
     if (meeting.audience !== "public") {
       return NextResponse.json({ error: "Réunion non publique." }, { status: 403 });
     }
-    return NextResponse.json({ type: "meeting", meeting });
+    return NextResponse.json({ type: "meeting", meeting: publicMeetingView(meeting) });
   }
 
   return NextResponse.json({ error: "Introuvable." }, { status: 404 });
@@ -50,7 +51,13 @@ export async function POST(request: Request, { params }: Params) {
     if ("error" in result && result.error) {
       return NextResponse.json({ error: result.error }, { status: 403 });
     }
-    return NextResponse.json({ type: "live", ...result });
+    return NextResponse.json({
+      type: "live",
+      token: result.token,
+      roomUrl: result.roomUrl,
+      simulated: result.simulated,
+      live: result.live ? publicLiveView(result.live) : null,
+    });
   }
 
   const meeting = await getMeetingBySlug(slug);
@@ -63,7 +70,14 @@ export async function POST(request: Request, { params }: Params) {
     if ("error" in result && result.error) {
       return NextResponse.json({ error: result.error }, { status: 403 });
     }
-    return NextResponse.json({ type: "meeting", ...result });
+    return NextResponse.json({
+      type: "meeting",
+      token: result.token,
+      roomUrl: result.roomUrl,
+      roomName: result.roomName,
+      simulated: result.simulated,
+      meeting: result.meeting ? publicMeetingView(result.meeting) : null,
+    });
   }
 
   return NextResponse.json({ error: "Introuvable." }, { status: 404 });

@@ -8,7 +8,8 @@ import {
   getMeetingByShareToken,
   issueMeetingJoinToken,
 } from "@/lib/meetings/meetings-service";
-import { clientIdsForViewer, shareAllowsClient } from "@/lib/meetings/share-access";
+import { shareAllowsClient } from "@/lib/meetings/share-access";
+import { publicLiveView, publicMeetingView } from "@/lib/meetings/public-view";
 
 export const runtime = "nodejs";
 
@@ -40,11 +41,11 @@ export async function GET(request: Request, { params }: Params) {
     feed = await listClientFeed(clientId, token);
   }
 
-  const visibleIds = clientIdsForViewer(tokenClientIds, clientId);
+  // Vue minimale : ni shareToken, ni companyId, ni clientIds dans la réponse publique.
   return NextResponse.json({
     type: live ? "live" : "meeting",
-    live: live ? { ...live, clientIds: visibleIds } : null,
-    meeting: meeting ? { ...meeting, clientIds: visibleIds } : null,
+    live: live ? publicLiveView(live) : null,
+    meeting: meeting ? publicMeetingView(meeting) : null,
     feed: feed && !("error" in feed) ? feed : null,
   });
 }
@@ -65,7 +66,13 @@ export async function POST(request: Request, { params }: Params) {
     if ("error" in result && result.error) {
       return NextResponse.json({ error: result.error }, { status: 403 });
     }
-    return NextResponse.json({ type: "live", ...result });
+    return NextResponse.json({
+      type: "live",
+      token: result.token,
+      roomUrl: result.roomUrl,
+      simulated: result.simulated,
+      live: result.live ? publicLiveView(result.live) : null,
+    });
   }
 
   const meeting = await getMeetingByShareToken(token);
@@ -79,7 +86,14 @@ export async function POST(request: Request, { params }: Params) {
     if ("error" in result && result.error) {
       return NextResponse.json({ error: result.error }, { status: 403 });
     }
-    return NextResponse.json({ type: "meeting", ...result });
+    return NextResponse.json({
+      type: "meeting",
+      token: result.token,
+      roomUrl: result.roomUrl,
+      roomName: result.roomName,
+      simulated: result.simulated,
+      meeting: result.meeting ? publicMeetingView(result.meeting) : null,
+    });
   }
 
   return NextResponse.json({ error: "Lien invalide." }, { status: 404 });
