@@ -1,11 +1,31 @@
 /** Préfixes de réponse / transfert (FR, EN, ES, DE…) à retirer pour relier un fil. */
-const REPLY_PREFIX_RE = /^\s*(?:re|r[ée]p|réf|ref|tr|fw|fwd|wg|aw|sv|rv|antw)\s*(?:\[\d+\])?\s*:\s*/i;
+const REPLY_PREFIXES: ReadonlySet<string> = new Set([
+  "re", "rep", "rép", "ref", "réf", "tr", "fw", "fwd", "wg", "aw", "sv", "rv", "antw",
+]);
+
+/** Retire un préfixe « RE: », « Re[2]: », « Réf : »… sans expression régulière (pas de ReDoS). */
+function stripOnePrefix(value: string): string | null {
+  const colon = value.indexOf(":");
+  if (colon <= 0 || colon > 12) return null;
+  let head = value.slice(0, colon).trim().toLowerCase();
+  const bracket = head.indexOf("[");
+  if (bracket !== -1) {
+    if (!head.endsWith("]")) return null;
+    const digits = head.slice(bracket + 1, -1);
+    if (!digits || [...digits].some((ch) => ch < "0" || ch > "9")) return null;
+    head = head.slice(0, bracket).trim();
+  }
+  if (!REPLY_PREFIXES.has(head)) return null;
+  return value.slice(colon + 1).trim();
+}
 
 /** « RE: TR: Soumission S-001 — Koba » → « Soumission S-001 — Koba ». */
 export function normalizeThreadSubject(subject: string | null | undefined): string {
-  let value = (subject ?? "").replace(/\s+/g, " ").trim();
-  for (let i = 0; i < 10 && REPLY_PREFIX_RE.test(value); i++) {
-    value = value.replace(REPLY_PREFIX_RE, "").trim();
+  let value = (subject ?? "").slice(0, 500).split(/\s+/).filter(Boolean).join(" ");
+  for (let i = 0; i < 10; i++) {
+    const next = stripOnePrefix(value);
+    if (next === null) break;
+    value = next;
   }
   return value;
 }
