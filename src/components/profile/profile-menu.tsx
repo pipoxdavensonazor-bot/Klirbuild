@@ -18,6 +18,7 @@ import { useSessionStore } from "@/lib/workforce/session";
 import { roleLabelFr } from "@/lib/workforce/roles";
 import { getMarket, marketProfiles, type MarketRegionId } from "@/lib/markets/regions";
 import { cn } from "@/lib/utils";
+import { clearServiceWorkerCaches } from "@/lib/pwa/clear-caches";
 
 type CompanyBrief = {
   name: string;
@@ -86,6 +87,7 @@ export function ProfileMenu() {
     try {
       await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include" });
       useSessionStore.persist.clearStorage();
+      await clearServiceWorkerCaches();
       router.push("/login");
       router.refresh();
     } catch {

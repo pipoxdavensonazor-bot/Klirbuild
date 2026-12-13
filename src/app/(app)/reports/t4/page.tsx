@@ -273,6 +273,7 @@ function T4ReportsInner() {
                   ) : null}
                 </div>
 
+                <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
                   <thead className="text-left text-xs uppercase text-muted-foreground">
                     <tr>
@@ -295,6 +296,7 @@ function T4ReportsInner() {
                       ))}
                   </tbody>
                 </table>
+                </div>
 
                 <p className="text-xs text-muted-foreground">
                   Aperçu T4 à des fins opérationnelles. Validez avec un professionnel

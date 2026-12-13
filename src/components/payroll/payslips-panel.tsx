@@ -247,6 +247,7 @@ export function PayslipsPanel({
               Aucune fiche. Pointez des heures, puis générez la paie pour la période.
             </p>
           ) : (
+            <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
@@ -337,6 +338,7 @@ export function PayslipsPanel({
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -349,6 +351,7 @@ export function PayslipsPanel({
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
@@ -372,6 +375,7 @@ export function PayslipsPanel({
                 ))}
               </tbody>
             </table>
+            </div>
             {selected.emailError ? (
               <p className="mt-3 text-sm text-red-700 dark:text-red-300">{selected.emailError}</p>
             ) : null}

@@ -186,6 +186,7 @@ function AccountingInner() {
             <CardTitle>Taux du marché actif + catalogue</CardTitle>
           </CardHeader>
           <CardContent>
+            <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
@@ -208,6 +209,7 @@ function AccountingInner() {
                 ))}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -231,6 +233,7 @@ function AccountingInner() {
             <CardTitle>Plan comptable</CardTitle>
           </CardHeader>
           <CardContent>
+            <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
@@ -252,6 +255,7 @@ function AccountingInner() {
                 ))}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
 
