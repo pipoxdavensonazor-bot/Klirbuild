@@ -90,3 +90,10 @@ Variable optionnelle : `KLIRBUILD_NATIVE_URL=https://klirline.app` (ou URL de pr
 - Daily.co (Jitsi couvre le besoin)
 - OpenAI payant (OpenRouter/Gemini suffisent)
 - Hyperdrive (DB directe pooler fonctionne)
+
+## Live gratuit (0 $) et connexion simple des réseaux
+
+- **Aucune clé requise** : `/social-ads` et `/meetings` ont un bouton « Lancer un Live gratuit (0 $) » (salle Jitsi gratuite, liens public / client avec bouton Copier).
+- **Sans Zernio** : « Connecter » ouvre un formulaire dans KlirBuild (nom de page + lien de profil optionnel). Plus aucune redirection vers `klirline.ca/marketing/connect`.
+- **Diffusion YouTube / Facebook / Instagram / TikTok / LinkedIn** : gratuit avec OBS. L'URL RTMP officielle est pré-remplie (YouTube, Facebook, Instagram) ; TikTok et LinkedIn fournissent l'URL avec la clé. La clé de stream n'est jamais renvoyée par l'API (seulement « clé enregistrée »).
+- `ZERNIO_API_KEY` et `DAILY_API_KEY` restent **optionnelles**.

@@ -12,9 +12,9 @@ import {
   syncCampaignInsights,
 } from "@/lib/social-ads/social-ads-service";
 import {
-  klirlineMarketingPortalUrl,
-  klirlineOAuthUrl,
-} from "@/lib/social-ads/klirline-marketing";
+  connectFreeAccount,
+  disconnectFreeAccount,
+} from "@/lib/meetings/live-social";
 import {
   getAudienceRecommendations,
   getZernioConnectUrl,
@@ -33,6 +33,20 @@ import type { SocialPlatform } from "@/lib/reports/types";
 import { requireCompanyPlanFeature } from "@/lib/billing/require-plan-server";
 
 export const runtime = "nodejs";
+
+const SOCIAL_PLATFORMS: readonly string[] = [
+  "meta",
+  "instagram",
+  "facebook",
+  "google",
+  "linkedin",
+  "tiktok",
+  "youtube",
+];
+
+function isSocialPlatform(v: string): v is SocialPlatform {
+  return SOCIAL_PLATFORMS.includes(v);
+}
 
 async function companyContext(): Promise<
   { companyId: string; companyName: string } | NextResponse
@@ -94,7 +108,7 @@ export async function GET(request: Request) {
       campaigns,
       connections,
       zernioMeta,
-      provider: zernioEnabled ? "zernio" : "klirline",
+      provider: zernioEnabled ? "zernio" : "free",
       zernio: {
         enabled: zernioEnabled,
         dashboardUrl: "https://zernio.com/dashboard/connections",
@@ -102,11 +116,10 @@ export async function GET(request: Request) {
         profileId: zernioMeta.profileId,
       },
       klirline: {
-        hubUrl: klirlineMarketingPortalUrl(companyId),
         contact: "Contact@klirline.ca",
         managedBy: isZernioEnabled()
           ? "Zernio API — publication multi-réseaux"
-          : "Klirline.ca — partenaire marketing officiel",
+          : "Mode gratuit KlirBuild — connexion en 1 étape, sans Zernio",
       },
       audience,
       nextSlot,
@@ -119,7 +132,7 @@ export async function GET(request: Request) {
         accounts: [],
         campaigns: [],
         error: socialAdsLoadErrorMessage(err),
-        provider: isZernioEnabled() ? "zernio" : "klirline",
+        provider: isZernioEnabled() ? "zernio" : "free",
         klirline: {
           contact: "Contact@klirline.ca",
           managedBy: "Klirline.ca",
@@ -163,16 +176,30 @@ export async function POST(request: Request) {
         );
         return NextResponse.json({ oauthUrl: authUrl, provider: "zernio" });
       }
-      const platform = platformOrKey as SocialPlatform;
+      // Mode gratuit : formulaire de connexion dans KlirBuild (aucune redirection externe).
       return NextResponse.json({
-        oauthUrl: klirlineOAuthUrl({
-          companyId,
-          companyName,
-          platform,
-          returnUrl: callbackUrl,
-        }),
-        provider: "klirline",
+        freeConnect: true,
+        platform: platformOrKey,
+        provider: "free",
       });
+    }
+
+    if (action === "connect_free") {
+      const platform = typeof body.platform === "string" ? body.platform.trim() : "";
+      if (!isSocialPlatform(platform)) {
+        return NextResponse.json({ error: "Plateforme invalide." }, { status: 400 });
+      }
+      const result = await connectFreeAccount(companyId, platform, {
+        handle: body.handle,
+        profileUrl: body.profileUrl,
+        rtmpUrl: body.rtmpUrl,
+        streamKey: body.streamKey,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      const accounts = await listSocialAccounts(companyId, companyName);
+      return NextResponse.json({ ok: true, accounts, message: "Compte connecté (gratuit)." });
     }
 
     if (action === "sync_accounts") {
@@ -213,9 +240,19 @@ export async function POST(request: Request) {
     if (action === "disconnect") {
       const id = typeof body.id === "string" ? body.id : "";
       if (!id) return NextResponse.json({ error: "ID requis." }, { status: 400 });
+      const existing = isZernioEnabled()
+        ? null
+        : await prisma.socialAccountConnection.findFirst({
+            where: { id, companyId },
+            select: { platform: true },
+          });
       const result = await disconnectSocialAccount(companyId, id);
       if ("error" in result && result.error) {
         return NextResponse.json({ error: result.error }, { status: 404 });
+      }
+      if (existing && isSocialPlatform(existing.platform)) {
+        // Mode gratuit : efface aussi la clé de stream / URL RTMP enregistrées.
+        await disconnectFreeAccount(companyId, existing.platform);
       }
       return NextResponse.json(result);
     }
@@ -229,14 +266,7 @@ export async function POST(request: Request) {
         const { authUrl } = await getZernioConnectUrl(companyId, companyName, platform);
         return NextResponse.json({ oauthUrl: authUrl });
       }
-      return NextResponse.json({
-        oauthUrl: klirlineOAuthUrl({
-          companyId,
-          companyName,
-          platform,
-          returnUrl: callbackUrl,
-        }),
-      });
+      return NextResponse.json({ freeConnect: true, platform });
     }
 
     if (action === "sync") {

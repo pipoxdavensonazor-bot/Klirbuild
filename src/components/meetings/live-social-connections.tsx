@@ -1,18 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Link2, Megaphone, Radio } from "lucide-react";
+import { Check, Copy, Link2, Megaphone, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FreePlatformConnectForm } from "@/components/meetings/free-platform-connect-form";
 import { apiUrl } from "@/lib/api-client";
+import { FREE_LIVE_PRESETS, safeHttpsUrl } from "@/lib/meetings/free-live";
 import type { LiveSocialDestination } from "@/lib/meetings/live-social";
-
-const LABELS: Record<string, string> = {
-  facebook: "Facebook",
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
+import { copyText } from "@/lib/meetings/ui";
 
 type Props = {
   liveUrl?: string;
@@ -24,12 +19,25 @@ type Props = {
 export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
   const [destinations, setDestinations] = useState<LiveSocialDestination[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [provider, setProvider] = useState<"zernio" | "free">("free");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const [rtmpUrl, setRtmpUrl] = useState("");
-  const [streamKey, setStreamKey] = useState("");
+  const [announceText, setAnnounceText] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const applyDestinations = useCallback((list: LiveSocialDestination[]) => {
+    setDestinations(list);
+    setSelected((prev) => {
+      const connected = list
+        .filter((d) => d.status === "connected")
+        .map((d) => d.platform as string);
+      const kept = prev.filter((p) => connected.includes(p));
+      const fresh = connected.filter((p) => !prev.includes(p));
+      return [...kept, ...fresh];
+    });
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -41,23 +49,24 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         setError(data.error || "Chargement des comptes impossible.");
         return;
       }
-      setDestinations(data.destinations ?? []);
-      setSelected(
-        (data.destinations ?? [])
-          .filter((d: LiveSocialDestination) => d.status === "connected")
-          .map((d: LiveSocialDestination) => d.platform)
-      );
+      setProvider(data.provider === "zernio" ? "zernio" : "free");
+      applyDestinations(data.destinations ?? []);
       setError("");
     } catch {
       setError("Réseau indisponible.");
     }
-  }, []);
+  }, [applyDestinations]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function connect(platform: string) {
+    // Mode gratuit : formulaire dans KlirBuild, aucune redirection externe.
+    if (provider !== "zernio") {
+      setEditing(editing === platform ? null : platform);
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -72,39 +81,16 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         setError(data.error || "Connexion impossible.");
         return;
       }
-      if (data.oauthUrl) {
-        window.location.href = data.oauthUrl;
+      if (data.freeConnect) {
+        setEditing(platform);
         return;
       }
-      setError("URL OAuth manquante.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveRtmp(platform: string) {
-    setBusy(true);
-    try {
-      const res = await fetch(apiUrl("/api/live/social"), {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "save_rtmp",
-          platform,
-          rtmpUrl,
-          streamKey,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Enregistrement impossible.");
+      const target = safeHttpsUrl(data.oauthUrl);
+      if (target) {
+        window.location.assign(target);
         return;
       }
-      setDestinations(data.destinations ?? []);
-      setEditing(null);
-      setStreamKey("");
-      setMessage(`Clé Live enregistrée pour ${LABELS[platform] || platform}.`);
+      setError("Lien de connexion invalide.");
     } finally {
       setBusy(false);
     }
@@ -121,6 +107,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
     }
     setBusy(true);
     setMessage("");
+    setAnnounceText("");
     try {
       const res = await fetch(apiUrl("/api/live/social"), {
         method: "POST",
@@ -139,11 +126,12 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         return;
       }
       setError("");
-      setMessage(
-        data.simulated
-          ? data.message
-          : `Annonce live publiée sur ${selected.length} réseau(x).`
-      );
+      if (data.simulated) {
+        setMessage(data.message);
+        if (typeof data.content === "string") setAnnounceText(data.content);
+      } else {
+        setMessage(`Annonce live publiée sur ${selected.length} réseau(x).`);
+      }
     } finally {
       setBusy(false);
     }
@@ -163,13 +151,13 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         <Radio className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
         <div>
           <p className="text-sm font-semibold">
-            Diffuser / annoncer sur les réseaux
+            Diffuser aussi sur vos réseaux (gratuit)
           </p>
           {!compact ? (
             <p className="text-xs text-muted-foreground">
-              Connectez les comptes <strong>entreprise</strong> YouTube,
-              Facebook, TikTok et Instagram. Ajoutez la clé RTMP pour OBS /
-              encodeur, puis annoncez le lien du live.
+              Enregistrez le nom de votre page et, si vous diffusez avec OBS
+              (gratuit), l&apos;URL et la clé RTMP de chaque réseau. Aucun
+              abonnement requis.
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
@@ -182,6 +170,8 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
       <div className="space-y-2">
         {destinations.map((d) => {
           const connected = d.status === "connected";
+          const label = FREE_LIVE_PRESETS[d.platform]?.label ?? d.platform;
+          const profileHref = safeHttpsUrl(d.profileUrl);
           return (
             <div
               key={d.platform}
@@ -196,12 +186,11 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                     checked={selected.includes(d.platform)}
                     onChange={() => toggle(d.platform)}
                   />
-                  <span className="font-medium">
-                    {LABELS[d.platform] || d.platform}
-                  </span>
+                  <span className="font-medium">{label}</span>
                   {connected ? (
                     <span className="truncate text-xs text-emerald-700 dark:text-emerald-300">
                       {d.accountName || d.handle || "Connecté"}
+                      {d.hasStreamKey ? " · clé enregistrée" : ""}
                     </span>
                   ) : (
                     <span className="text-xs text-muted-foreground">
@@ -218,49 +207,54 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                     onClick={() => void connect(d.platform)}
                   >
                     <Link2 className="mr-1 h-3.5 w-3.5" />
-                    {connected ? "Reconnecter" : "Connecter"}
+                    {connected ? "Modifier" : "Connecter (gratuit)"}
                   </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditing(editing === d.platform ? null : d.platform);
-                      setRtmpUrl(d.rtmpUrl || "");
-                      setStreamKey("");
-                    }}
-                  >
-                    RTMP
-                  </Button>
+                  {provider === "zernio" ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        setEditing(editing === d.platform ? null : d.platform)
+                      }
+                    >
+                      Clé Live
+                    </Button>
+                  ) : null}
                 </div>
               </div>
+              {connected && profileHref ? (
+                <a
+                  href={profileHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 block truncate text-xs text-brand-600 hover:underline"
+                >
+                  Voir la page
+                </a>
+              ) : null}
               {editing === d.platform ? (
-                <div className="mt-2 space-y-2 border-t border-border pt-2">
-                  <Input
-                    placeholder="URL RTMP (ex. rtmps://a.rtmp.youtube.com/live2)"
-                    value={rtmpUrl}
-                    onChange={(e) => setRtmpUrl(e.target.value)}
-                  />
-                  <Input
-                    type="password"
-                    placeholder={
-                      d.hasStreamKey
-                        ? "Nouvelle clé de stream (laisser vide pour garder)"
-                        : "Clé de stream Live"
-                    }
-                    value={streamKey}
-                    onChange={(e) => setStreamKey(e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void saveRtmp(d.platform)}
-                  >
-                    Enregistrer la clé Live
-                  </Button>
-                </div>
+                <FreePlatformConnectForm
+                  platform={d.platform}
+                  label={label}
+                  endpoint="/api/live/social"
+                  initial={{
+                    handle: d.handle || d.accountName,
+                    profileUrl: d.profileUrl,
+                    rtmpUrl: d.rtmpUrl,
+                    hasStreamKey: d.hasStreamKey,
+                  }}
+                  onCancel={() => setEditing(null)}
+                  onSaved={(data) => {
+                    applyDestinations(
+                      (data.destinations as LiveSocialDestination[]) ?? []
+                    );
+                    setEditing(null);
+                    setError("");
+                    setMessage(`${label} connecté — gratuit.`);
+                  }}
+                />
               ) : null}
             </div>
           );
@@ -274,8 +268,34 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         onClick={() => void announce()}
       >
         <Megaphone className="mr-2 h-4 w-4" />
-        Annoncer le live sur les réseaux sélectionnés
+        {provider === "zernio"
+          ? "Annoncer le live sur les réseaux sélectionnés"
+          : "Préparer l'annonce du live"}
       </Button>
+
+      {announceText ? (
+        <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+          <p className="whitespace-pre-wrap text-sm">{announceText}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              if (await copyText(announceText)) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              }
+            }}
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            Copier l&apos;annonce
+          </Button>
+        </div>
+      ) : null}
 
       {message ? (
         <p className="text-xs text-emerald-700 dark:text-emerald-300">{message}</p>

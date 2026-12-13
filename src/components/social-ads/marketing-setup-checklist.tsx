@@ -69,7 +69,7 @@ export function MarketingSetupChecklist({ error, provider, onRetry }: Props) {
       detail:
         provider === "zernio"
           ? "Actif"
-          : "Optionnel — sans clé, mode Klirline / inventaire pubs in-app",
+          : "Optionnel — sans clé : mode gratuit KlirBuild (connexion en 1 étape + Live à 0 $)",
       fix: "wrangler secret put ZERNIO_API_KEY",
       optional: true,
     },
