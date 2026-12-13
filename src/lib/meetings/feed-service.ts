@@ -2,7 +2,8 @@ import { randomBytes } from "crypto";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { generateOpaqueToken } from "@/lib/auth/token-hash";
 import { prisma } from "@/lib/db";
-import { clientIdsForViewer, shareAllowsClient } from "@/lib/meetings/share-access";
+import { shareAllowsClient } from "@/lib/meetings/share-access";
+import { publicFeedPostView, publicLiveView } from "@/lib/meetings/public-view";
 import { announceLiveStarted } from "@/lib/meetings/live-announce-service";
 import { canApp } from "@/lib/workforce/types";
 import type { Role } from "@/types";
@@ -183,17 +184,11 @@ export async function listClientFeed(clientId: string, shareToken: string) {
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  const visibleIds = clientIdsForViewer(tokenClientIds, requested);
+  // Vue publique : jamais de companyId, clientIds, rôles ni shareToken dans la réponse.
   return {
-    posts: posts.map((row) => ({
-      ...mapPost(row),
-      clientIds: clientIdsForViewer(row.clientIds, requested),
-    })),
-    live: live
-      ? { ...mapLive(live), clientIds: visibleIds }
-      : null,
+    posts: posts.map((row) => publicFeedPostView(mapPost(row))),
+    live: live ? publicLiveView(mapLive(live)) : null,
     meetingId: meeting?.id,
-    shareToken,
   };
 }
 
@@ -422,7 +417,11 @@ export async function issueLiveJoinToken(input: {
   if (input.asClient && row.audience !== "clients" && row.audience !== "public") {
     return { error: "Accès client non autorisé." as const };
   }
-  if (!input.asPublic && !input.asClient && input.role) {
+  if (!input.asPublic && !input.asClient) {
+    // Refus par défaut : sans mode public/client, un rôle authentifié est requis.
+    if (!input.role) {
+      return { error: "Authentification requise." as const };
+    }
     if (!canApp(input.role, "meetings:join") && !canApp(input.role, "live:host")) {
       return { error: "Permission refusée." as const };
     }

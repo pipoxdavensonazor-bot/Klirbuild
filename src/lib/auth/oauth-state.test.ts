@@ -38,7 +38,9 @@ describe("oauth signed state", () => {
     process.env.BETTER_AUTH_SECRET = "test-secret-at-least-32-characters!!";
     const state = createSignedRedirectState("/dashboard");
     const [body, sig] = state.split(".");
-    const flipped = sig!.endsWith("A") ? `${sig!.slice(0, -1)}B` : `${sig!.slice(0, -1)}A`;
+    // Altère le PREMIER caractère : le dernier caractère base64url d'une signature
+    // de 32 octets porte des bits de remplissage (A→B pouvait décoder à l'identique → test instable).
+    const flipped = sig!.startsWith("A") ? `B${sig!.slice(1)}` : `A${sig!.slice(1)}`;
     const verified = verifySignedRedirectState(`${body}.${flipped}`);
     expect(verified).toEqual({ ok: false, error: "State OAuth falsifié." });
   });

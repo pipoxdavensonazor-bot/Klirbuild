@@ -32,7 +32,19 @@ jobs:
             echo "::error::DATABASE_URL secret missing — prisma migrate deploy cannot run."
             exit 1
           fi
-          npx prisma migrate deploy
+          # Neon peut renvoyer P1002 (verrou consultatif / délai) de façon transitoire :
+          # 3 tentatives espacées de 10 s avant d'échouer.
+          for attempt in 1 2 3; do
+            if npx prisma migrate deploy; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::prisma migrate deploy a échoué (tentative $attempt/3) — nouvel essai dans 10 s."
+              sleep 10
+            fi
+          done
+          echo "::error::prisma migrate deploy a échoué après 3 tentatives."
+          exit 1
       - name: Deploy OpenNext Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

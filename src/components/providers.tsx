@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { ThemeProvider } from "next-themes";
+import { AndroidBackButton } from "@/components/native/android-back-button";
 
 function markNativeShell() {
   if (typeof window === "undefined") return;
@@ -30,6 +31,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+      <AndroidBackButton />
       {children}
     </ThemeProvider>
   );

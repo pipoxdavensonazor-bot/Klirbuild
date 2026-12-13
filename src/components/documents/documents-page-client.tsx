@@ -130,7 +130,7 @@ export function DocumentsPageClient() {
         <StatCard label="Stockage" value={formatBytes(storageBytes)} />
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-soft">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground dark:bg-slate-900/50">
             <tr>

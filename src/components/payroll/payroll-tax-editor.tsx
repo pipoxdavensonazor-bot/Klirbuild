@@ -170,6 +170,7 @@ export function PayrollTaxEditor({
         {(value.extraDeductions.length > 0 || value.extraEmployerCharges.length > 0) && (
           <div className="space-y-2">
             <p className="text-sm font-medium">Lignes personnalisées</p>
+            <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
@@ -207,6 +208,7 @@ export function PayrollTaxEditor({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </CardContent>

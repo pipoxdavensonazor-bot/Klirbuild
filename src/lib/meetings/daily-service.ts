@@ -135,14 +135,26 @@ async function dailyFetch<T>(
   }
 }
 
-function slugifyRoom(base: string) {
+/**
+ * Suffixe aléatoire cryptographique (128 bits, 32 caractères hex).
+ * En mode gratuit (Jitsi public), le nom de salle est la seule protection :
+ * il ne doit jamais être devinable (pas de Math.random).
+ */
+export function secureRoomSuffix(bytes = 16): string {
+  const buf = new Uint8Array(bytes);
+  globalThis.crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Nom de salle : préfixe lisible (30 car. max) + 128 bits aléatoires. */
+export function slugifyRoom(base: string) {
   const clean = base
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 40);
-  const suffix = Math.random().toString(36).slice(2, 8);
-  return `${clean || "room"}-${suffix}`;
+    .slice(0, 30)
+    .replace(/-$/, "");
+  return `${clean || "room"}-${secureRoomSuffix()}`;
 }
 
 export type CreatedDailyRoom = {

@@ -341,7 +341,7 @@ export function ConstructionJobsPageClient() {
         ]}
       />
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-border">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-border">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-muted-foreground dark:bg-slate-900/50">
             <tr>
