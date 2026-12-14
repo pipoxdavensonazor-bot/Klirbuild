@@ -1,9 +1,15 @@
 import crypto from "crypto";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { prisma } from "@/lib/db";
+import { inboundEmailDomain } from "@/lib/email/company-email";
 import { recordInboundEmail } from "@/lib/email/email-service";
 import { normalizeAddress, resendReceivingUrl } from "@/lib/email/inbound-parse";
-import { extractAddresses, matchThread } from "@/lib/email/inbound-thread";
+import {
+  extractAddresses,
+  headerValue,
+  matchThread,
+  pickGeneratedRecipient,
+} from "@/lib/email/inbound-thread";
 
 export type ResendReceivedEvent = {
   type: string;
@@ -15,6 +21,7 @@ export type ResendReceivedEvent = {
     /** Adresse d’origine si le message a été transféré (ex. Cloudflare → Resend). */
     received_for?: string[];
     subject?: string;
+    headers?: Record<string, unknown>;
   };
 };
 
@@ -168,10 +175,16 @@ function sleep(ms: number) {
 }
 
 /** Resend webhook arrives before body is always ready — retry briefly. */
-export async function fetchReceivedEmailContent(emailId: string): Promise<{
+export type ReceivedEmailContent = {
   text?: string;
   html?: string;
-}> {
+  /** Destinataires d'origine du transfert (clause « for » des en-têtes Received). */
+  receivedFor?: string[];
+  headers?: Record<string, unknown>;
+  to?: string[];
+};
+
+export async function fetchReceivedEmailContent(emailId: string): Promise<ReceivedEmailContent> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return {};
 
@@ -189,10 +202,20 @@ export async function fetchReceivedEmailContent(emailId: string): Promise<{
         const data = (await res.json().catch(() => ({}))) as {
           text?: string | null;
           html?: string | null;
+          received_for?: string[] | null;
+          headers?: Record<string, unknown> | null;
+          to?: string[] | null;
         };
         const text = data.text?.trim() || undefined;
         const html = data.html?.trim() || undefined;
-        if (text || html) return { text, html };
+        const extra = {
+          receivedFor: Array.isArray(data.received_for) ? data.received_for : undefined,
+          headers: data.headers ?? undefined,
+          to: Array.isArray(data.to) ? data.to : undefined,
+        };
+        if (text || html || extra.receivedFor?.length || extra.headers) {
+          return { text, html, ...extra };
+        }
       } else if (res.status === 404 || res.status === 409 || res.status >= 500) {
         /* content may not be ready yet — retry */
       } else {
@@ -264,7 +287,13 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
 
   // Prefer original recipient (forwarded) then envelope To — enables free
   // branding: *@inbox.klirline.ca → Cloudflare → *@estabronae.resend.app
-  const routeCandidates = [...receivedFor, ...toList];
+  const eventHeaders = event.data.headers;
+  const headerRecipients = [
+    headerValue(eventHeaders, "delivered-to"),
+    headerValue(eventHeaders, "x-original-to"),
+    headerValue(eventHeaders, "to"),
+  ].filter((v): v is string => Boolean(v));
+  const routeCandidates = [...receivedFor, ...headerRecipients, ...toList];
   if (!routeCandidates.length) {
     return { error: "Destinataire manquant dans l'événement Resend." as const };
   }
@@ -286,7 +315,23 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
   const thread = await resolveThreadContext(companyId, from, subject).catch(() => null);
   const clientId = (await resolveClientId(companyId, from)) ?? thread?.clientId ?? undefined;
   const content = emailId ? await fetchReceivedEmailContent(emailId) : {};
+  const inboundDomain = inboundEmailDomain();
+  const contentHeaders = content.headers;
   const displayTo =
+    // Adresse générée d'origine (prefixe@inbox.klirline.ca) plutôt que le relais Resend.
+    pickGeneratedRecipient(
+      [
+        receivedFor,
+        content.receivedFor,
+        headerRecipients,
+        headerValue(contentHeaders, "delivered-to"),
+        headerValue(contentHeaders, "x-original-to"),
+        headerValue(contentHeaders, "to"),
+        content.to,
+        toList,
+      ],
+      inboundDomain
+    ) ||
     receivedFor.map(normalizeAddress).find(Boolean) ||
     toList.map(normalizeAddress).find(Boolean) ||
     routeCandidates[0];

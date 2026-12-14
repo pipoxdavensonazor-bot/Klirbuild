@@ -158,33 +158,56 @@ export function firstValidEmail(
 }
 
 /**
- * Domaine d'envoi des adresses générées (ex. « inbox.klirline.ca »), activé
- * seulement quand ce domaine est vérifié dans Resend (COMPANY_FROM_DOMAIN).
+ * Domaine d'envoi des adresses d'entreprise. Par défaut « klirline.ca »
+ * (domaine racine déjà vérifié dans Resend) : From = prefixe@klirline.ca.
+ * « off » / « none » / « false » désactive (repli sur EMAIL_FROM).
  */
+export const DEFAULT_COMPANY_FROM_DOMAIN = "klirline.ca";
+
 export function companyFromDomain(
   env: Record<string, string | null | undefined> = process.env
 ): string | null {
-  const raw = env.COMPANY_FROM_DOMAIN?.trim().toLowerCase().replace(/^@/, "");
-  if (!raw || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(raw)) {
+  const configured = env.COMPANY_FROM_DOMAIN?.trim().toLowerCase().replace(/^@/, "");
+  if (configured && ["off", "none", "false", "0", "disabled"].includes(configured)) {
     return null;
+  }
+  const raw = configured || DEFAULT_COMPANY_FROM_DOMAIN;
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(raw)) {
+    return DEFAULT_COMPANY_FROM_DOMAIN;
   }
   return raw;
 }
 
+/** Préfixe d'une adresse générée `prefixe@<domaine de réception>`, sinon null. */
+export function inboxPrefixOf(
+  inboxEmail: string | null | undefined,
+  inboundDomain: string
+): string | null {
+  const parsed = parseMailbox(inboxEmail);
+  if (!parsed) return null;
+  const at = parsed.email.lastIndexOf("@");
+  if (at <= 0) return null;
+  const local = parsed.email.slice(0, at).toLowerCase();
+  const host = parsed.email.slice(at + 1).toLowerCase();
+  if (host !== inboundDomain.trim().toLowerCase()) return null;
+  return buildInboxAddress(local, host) ? local : null;
+}
+
 /**
- * Adresse d'expédition d'une entreprise : son adresse générée
- * (`prefixe@COMPANY_FROM_DOMAIN`) si elle est valide et que le domaine est
- * activé pour l'envoi ; sinon null (repli sur l'expéditeur plateforme).
+ * Adresse d'expédition d'une entreprise : `prefixe@COMPANY_FROM_DOMAIN`
+ * (par défaut prefixe@klirline.ca) si le préfixe généré est valide et non
+ * réservé ; sinon null (repli sur l'expéditeur plateforme).
  */
 export function resolveCompanySenderEmail(
   inboxEmail: string | null | undefined,
-  env: Record<string, string | null | undefined> = process.env
+  env: Record<string, string | null | undefined> = process.env,
+  isReserved: (prefix: string) => boolean = () => false
 ): string | null {
   const domain = companyFromDomain(env);
   if (!domain) return null;
-  const parsed = parseMailbox(inboxEmail);
-  if (!parsed) return null;
-  const [local, host] = parsed.email.toLowerCase().split("@");
-  if (host !== domain) return null;
-  return buildInboxAddress(local, domain);
+  const inbound =
+    env.INBOUND_EMAIL_DOMAIN?.trim().toLowerCase() || "inbox.klirline.ca";
+  const prefix = inboxPrefixOf(inboxEmail, inbound);
+  if (!prefix || isReserved(prefix)) return null;
+  return buildInboxAddress(prefix, domain);
 }

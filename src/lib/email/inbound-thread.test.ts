@@ -1,5 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { extractAddresses, matchThread, normalizeThreadSubject } from "@/lib/email/inbound-thread";
+import {
+  extractAddresses,
+  headerValue,
+  matchThread,
+  normalizeThreadSubject,
+  pickGeneratedRecipient,
+} from "@/lib/email/inbound-thread";
+
+describe("pickGeneratedRecipient", () => {
+  const d = "inbox.klirline.ca";
+  it("retrouve l'adresse générée au lieu du relais Resend", () => {
+    expect(
+      pickGeneratedRecipient(
+        [["Adm Klirbuild <adm-klirbuild@inbox.klirline.ca>"], ["klirbuild@estabronae.resend.app"]],
+        d
+      )
+    ).toBe("adm-klirbuild@inbox.klirline.ca");
+    expect(
+      pickGeneratedRecipient([undefined, null, "klirbuild@estabronae.resend.app", "X <Koba-X@Inbox.Klirline.ca>"], d)
+    ).toBe("koba-x@inbox.klirline.ca");
+  });
+  it("null si aucune adresse du domaine de réception", () => {
+    expect(pickGeneratedRecipient(["klirbuild@estabronae.resend.app", "a@klirline.ca"], d)).toBeNull();
+  });
+});
+
+describe("headerValue", () => {
+  it("insensible à la casse, tableaux acceptés", () => {
+    expect(headerValue({ "Delivered-To": "a@inbox.klirline.ca" }, "delivered-to")).toBe("a@inbox.klirline.ca");
+    expect(headerValue({ to: ["a@x.ca", "b@x.ca"] }, "To")).toBe("a@x.ca, b@x.ca");
+    expect(headerValue(null, "to")).toBeNull();
+    expect(headerValue({}, "to")).toBeNull();
+  });
+});
 
 describe("normalizeThreadSubject", () => {
   it("retire RE/TR/Fwd en cascade", () => {

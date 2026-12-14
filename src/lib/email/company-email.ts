@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import {
   buildFromHeader,
   firstValidEmail,
+  inboxPrefixOf,
   resolveCompanySenderEmail,
   resolvePlatformFromEmail,
 } from "@/lib/email/format-from";
@@ -17,7 +18,7 @@ export type CompanyEmailContext = {
   platformFrom: string;
   /** Adresse réellement utilisée dans le From (générée ou plateforme) */
   senderEmail: string;
-  /** Vrai si le From est l'adresse générée de l'entreprise */
+  /** Vrai si le From est l'adresse de l'entreprise (prefixe@domaine d'envoi) */
   usesCompanyAddress: boolean;
   /** En-tête From complet pour Resend */
   displayFrom: string;
@@ -55,6 +56,24 @@ export function slugifyCompanyName(name: string) {
 
 /** Préfixes réservés (adresses système / RFC 2142) — jamais attribuables à une entreprise. */
 export const RESERVED_INBOX_LOCAL_PARTS: ReadonlySet<string> = new Set([
+  // Boîtes et alias existants sur klirline.ca (règles Cloudflare Email Routing)
+  "contact",
+  "support",
+  "ceo",
+  "info",
+  "promotion",
+  "philippedavensonazor",
+  // Adresses de rôle / techniques
+  "privacy",
+  "legal",
+  "sales",
+  "hello",
+  "team",
+  "mail",
+  "dmarc",
+  "send",
+  "bounce",
+  "bounces",
   "postmaster",
   "abuse",
   "hostmaster",
@@ -83,6 +102,14 @@ export type CompanyInboxInputResult =
  * Accepte le préfixe seul (« adm-klirbuild ») ou l'adresse complète sur le
  * domaine de réception plateforme (« adm-klirbuild@inbox.klirline.ca »).
  */
+/** Préfixe interdit pour une boîte ou un expéditeur d'entreprise. */
+export function isReservedInboxPrefix(prefix: string | null | undefined): boolean {
+  return RESERVED_INBOX_LOCAL_PARTS.has((prefix ?? "").trim().toLowerCase());
+}
+
+export const RESERVED_INBOX_MESSAGE =
+  "Ce préfixe est réservé par la plateforme (adresses système ou boîtes existantes de klirline.ca). Choisissez-en un autre.";
+
 export function normalizeCompanyInboxInput(
   raw: string
 ): CompanyInboxInputResult {
@@ -128,8 +155,7 @@ export function normalizeCompanyInboxInput(
   if (RESERVED_INBOX_LOCAL_PARTS.has(localPart)) {
     return {
       ok: false,
-      error:
-        "Ce préfixe est réservé par la plateforme. Choisissez-en un autre.",
+      error: RESERVED_INBOX_MESSAGE,
     };
   }
 
@@ -150,6 +176,7 @@ export async function allocateCompanyInboxEmail(companyName: string) {
   const candidates = [base, ...Array.from({ length: 50 }, (_, i) => `${base}-${i + 2}`)];
 
   for (const local of candidates) {
+    if (RESERVED_INBOX_LOCAL_PARTS.has(local)) continue;
     const inboxEmail = `${local}@${domain}`;
     if (!hasDatabase()) return inboxEmail;
 
@@ -251,17 +278,24 @@ export function buildCompanyEmailContext(
 ): CompanyEmailContext {
   const platformFrom = resolvePlatformFromEmail(env);
   const senderName = company.emailSenderName?.trim() || company.name;
-  // Adresse générée (prefixe@inbox.klirline.ca) si COMPANY_FROM_DOMAIN l'autorise.
-  const companySender = resolveCompanySenderEmail(company.inboxEmail, env);
+  // From = prefixe@klirline.ca (domaine vérifié) ; Reply-To = prefixe@inbox.klirline.ca.
+  const companySender = resolveCompanySenderEmail(
+    company.inboxEmail,
+    env,
+    isReservedInboxPrefix
+  );
   const senderEmail = companySender ?? platformFrom;
+  const generatedInbox = inboxPrefixOf(company.inboxEmail, inboundEmailDomain())
+    ? company.inboxEmail!.trim().toLowerCase()
+    : null;
   const logicalFrom =
-    companySender ||
+    generatedInbox ||
     company.emailFrom?.trim() ||
     company.email?.trim() ||
     company.inboxEmail?.trim() ||
     platformFrom;
   const replyTo = firstValidEmail(
-    [companySender, company.inboxEmail, company.emailFrom, company.email, logicalFrom],
+    [generatedInbox, company.inboxEmail, company.emailFrom, company.email, logicalFrom],
     platformFrom
   );
   const inboxEmail = company.inboxEmail?.trim() || company.email?.trim() || replyTo;

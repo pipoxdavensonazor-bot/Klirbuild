@@ -78,3 +78,35 @@ export function extractAddresses(values: Array<string | null | undefined>): stri
   }
   return out;
 }
+
+/**
+ * Choisit l'adresse générée d'origine (prefixe@<domaine de réception>) parmi
+ * les destinataires et en-têtes disponibles, dans l'ordre de priorité fourni.
+ * Retourne null si aucune adresse du domaine de réception n'est trouvée.
+ */
+export function pickGeneratedRecipient(
+  sources: Array<string | string[] | null | undefined>,
+  inboundDomain: string
+): string | null {
+  const domain = inboundDomain.trim().toLowerCase();
+  for (const source of sources) {
+    const values = Array.isArray(source) ? source : [source];
+    const hit = extractAddresses(values).find((a) => a.endsWith(`@${domain}`));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** Lit un en-tête (insensible à la casse) dans un objet d'en-têtes Resend. */
+export function headerValue(
+  headers: Record<string, unknown> | null | undefined,
+  name: string
+): string | null {
+  if (!headers) return null;
+  const key = Object.keys(headers).find((k) => k.toLowerCase() === name.toLowerCase());
+  if (!key) return null;
+  const value = headers[key];
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.filter((v) => typeof v === "string").join(", ");
+  return null;
+}

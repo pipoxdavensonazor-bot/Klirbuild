@@ -1,23 +1,29 @@
-# Courriels d'entreprise : envoi et réception sur `@inbox.klirline.ca`
+# Courriels d'entreprise : From `prefixe@klirline.ca`, réponses sur `prefixe@inbox.klirline.ca`
 
 Chaque entreprise a une adresse générée `prefixe@inbox.klirline.ca` (Paramètres → Profil entreprise).
 
-## Envoi (From = adresse générée)
+## Envoi
 
-1. Resend → Domains → **Add domain** `inbox.klirline.ca` (région us-east-1), activer **Receiving**.
-2. Ajouter dans Cloudflare (zone klirline.ca) les enregistrements affichés par Resend, uniquement sur le sous-domaine :
-   - TXT `resend._domainkey.inbox` (DKIM)
-   - MX + TXT SPF `send.inbox` (return-path)
-   - MX `inbox` → `inbound-smtp.us-east-1.amazonaws.com` (priorité 10) pour la réception
-     (remplace les MX Cloudflare Email Routing du sous-domaine ; ne pas toucher aux MX/SPF/DMARC de `klirline.ca`).
-3. Quand le domaine est **Verified** : `npx wrangler secret put COMPANY_FROM_DOMAIN` → `inbox.klirline.ca`.
-   Sans cette variable, le From reste l'expéditeur plateforme (`EMAIL_FROM`) et seul le Reply-To utilise l'adresse générée.
+- **From** : `"Nom expéditeur" <prefixe@klirline.ca>` — `klirline.ca` est déjà vérifié dans Resend.
+- **Reply-To** : `prefixe@inbox.klirline.ca` — la réponse du client arrive dans la boîte KlirBuild.
+- Domaine du From : `COMPANY_FROM_DOMAIN` (défaut `klirline.ca`). `COMPANY_FROM_DOMAIN=off` rétablit l'expéditeur plateforme (`EMAIL_FROM`).
+- Repli sur `EMAIL_FROM` si l'entreprise n'a pas d'adresse générée (ex. Gmail) ou si le préfixe est invalide ou réservé.
+- Préfixes réservés (refusés à l'enregistrement du profil et jamais utilisés dans le From) :
+  contact, support, ceo, info, promotion, philippedavensonazor, billing, noreply, no-reply, admin,
+  administrator, postmaster, abuse, hostmaster, mailer-daemon, webmaster, security, privacy, legal,
+  sales, hello, team, mail, root, dmarc, send, bounce, bounces, klirline, klirbuild.
 
 ## Réception
 
-1. Resend → Webhooks → endpoint `https://klirline.app/api/resend/webhook`, événement `email.received`.
-2. Copier le *Signing secret* (`whsec_…`) : `npx wrangler secret put RESEND_WEBHOOK_SECRET`.
+Chaîne : `*@inbox.klirline.ca` → Cloudflare Email Routing → `klirbuild@estabronae.resend.app`
+→ webhook Resend `https://klirline.app/api/resend/webhook` (événement `email.received`).
+
+1. Le webhook doit être **activé** dans Resend ; son *Signing secret* (`whsec_…`) doit être dans
+   `RESEND_WEBHOOK_SECRET` du Worker (`npx wrangler secret put RESEND_WEBHOOK_SECRET`).
    Plusieurs secrets peuvent être séparés par une virgule (rotation).
-3. Le webhook associe le destinataire à l'entreprise (`Company.inboxEmail`), relie la réponse au
-   courriel d'origine (client, soumission, facture) et crée une notification « Nouveau courriel reçu ».
-   En cas de refus, les journaux Worker affichent `[resend-webhook] signature refusée <raison>`.
+2. Le webhook associe le destinataire à l'entreprise (`Company.inboxEmail`), enregistre l'adresse
+   générée d'origine comme destinataire (et non le relais Resend), relie la réponse au courriel
+   d'origine (client, soumission, facture) et crée une notification « Nouveau courriel reçu ».
+3. En cas de refus, les journaux Worker affichent `[resend-webhook] signature refusée <raison>`.
+
+Ne pas modifier les MX / SPF / DMARC de `klirline.ca` ni ajouter de catch-all sur `klirline.ca`.
