@@ -1,8 +1,15 @@
 import crypto from "crypto";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { prisma } from "@/lib/db";
+import { inboundEmailDomain } from "@/lib/email/company-email";
 import { recordInboundEmail } from "@/lib/email/email-service";
 import { normalizeAddress, resendReceivingUrl } from "@/lib/email/inbound-parse";
+import {
+  extractAddresses,
+  headerValue,
+  matchThread,
+  pickGeneratedRecipient,
+} from "@/lib/email/inbound-thread";
 
 export type ResendReceivedEvent = {
   type: string;
@@ -14,8 +21,84 @@ export type ResendReceivedEvent = {
     /** Adresse d’origine si le message a été transféré (ex. Cloudflare → Resend). */
     received_for?: string[];
     subject?: string;
+    headers?: Record<string, unknown>;
   };
 };
+
+export type WebhookVerification =
+  | { ok: true }
+  | { ok: false; reason: "no_secret" | "missing_headers" | "bad_timestamp" | "stale_timestamp" | "signature_mismatch" };
+
+function webhookSecrets(): string[] {
+  const raw = process.env.RESEND_WEBHOOK_SECRET ?? "";
+  return raw
+    .split(/[\s,]+/)
+    .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+    .filter(Boolean);
+}
+
+function signatureMatches(secret: string, signedContent: string, svixSignature: string) {
+  const secretPart = secret.startsWith("whsec_") ? secret.slice(6) : secret;
+  let key: Buffer;
+  try {
+    key = Buffer.from(secretPart, "base64");
+  } catch {
+    return false;
+  }
+  if (!key.length) return false;
+  const expected = Buffer.from(
+    crypto.createHmac("sha256", key).update(signedContent).digest("base64")
+  );
+  for (const part of svixSignature.split(" ")) {
+    const [version, sig] = part.split(",");
+    if (version !== "v1" || !sig) continue;
+    const given = Buffer.from(sig);
+    if (given.length === expected.length && crypto.timingSafeEqual(given, expected)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Vérifie la signature Svix d'un webhook Resend. RESEND_WEBHOOK_SECRET peut
+ * contenir plusieurs secrets (rotation) séparés par une virgule ou un espace.
+ */
+export function verifyResendWebhookDetailed(
+  payload: string,
+  headers: {
+    "svix-id"?: string | null;
+    "svix-timestamp"?: string | null;
+    "svix-signature"?: string | null;
+  },
+  nowSeconds: number = Math.floor(Date.now() / 1000)
+): WebhookVerification {
+  const secrets = webhookSecrets();
+  if (!secrets.length) {
+    // Fail-closed unless explicit local override.
+    const allowed =
+      process.env.ALLOW_INSECURE_WEBHOOKS === "true" &&
+      process.env.NODE_ENV !== "production";
+    return allowed ? { ok: true } : { ok: false, reason: "no_secret" };
+  }
+
+  const svixId = headers["svix-id"];
+  const svixTimestamp = headers["svix-timestamp"];
+  const svixSignature = headers["svix-signature"];
+  if (!svixId || !svixTimestamp || !svixSignature) {
+    return { ok: false, reason: "missing_headers" };
+  }
+
+  const ts = Number(svixTimestamp);
+  if (!Number.isFinite(ts)) return { ok: false, reason: "bad_timestamp" };
+  if (Math.abs(nowSeconds - ts) > 300) return { ok: false, reason: "stale_timestamp" };
+
+  const signedContent = `${svixId}.${svixTimestamp}.${payload}`;
+  for (const secret of secrets) {
+    if (signatureMatches(secret, signedContent, svixSignature)) return { ok: true };
+  }
+  return { ok: false, reason: "signature_mismatch" };
+}
 
 export function verifyResendWebhook(
   payload: string,
@@ -25,68 +108,53 @@ export function verifyResendWebhook(
     "svix-signature"?: string | null;
   }
 ) {
-  const secret = process.env.RESEND_WEBHOOK_SECRET?.trim();
-  if (!secret) {
-    // Fail-closed unless explicit local override.
-    return (
-      process.env.ALLOW_INSECURE_WEBHOOKS === "true" &&
-      process.env.NODE_ENV !== "production"
-    );
-  }
-
-  const svixId = headers["svix-id"];
-  const svixTimestamp = headers["svix-timestamp"];
-  const svixSignature = headers["svix-signature"];
-  if (!svixId || !svixTimestamp || !svixSignature) return false;
-
-  const ts = Number(svixTimestamp);
-  if (!Number.isFinite(ts)) return false;
-  const now = Math.floor(Date.now() / 1000);
-  if (Math.abs(now - ts) > 300) return false;
-
-  const signedContent = `${svixId}.${svixTimestamp}.${payload}`;
-  const secretPart = secret.startsWith("whsec_") ? secret.slice(6) : secret;
-  let key: Buffer;
-  try {
-    key = Buffer.from(secretPart, "base64");
-  } catch {
-    return false;
-  }
-
-  const expected = crypto.createHmac("sha256", key).update(signedContent).digest("base64");
-  const parts = svixSignature.split(" ");
-  for (const part of parts) {
-    const [version, sig] = part.split(",");
-    if (version !== "v1" || !sig) continue;
-    try {
-      const a = Buffer.from(sig);
-      const b = Buffer.from(expected);
-      if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
-    } catch {
-      /* continue */
-    }
-  }
-  return false;
+  return verifyResendWebhookDetailed(payload, headers).ok;
 }
 
 async function resolveCompanyIdForRecipients(recipients: string[]) {
-  const addresses = recipients.map(normalizeAddress).filter(Boolean);
+  const addresses = extractAddresses(recipients);
   if (!addresses.length) return null;
 
-  const companies = await prisma.company.findMany({
-    select: { id: true, inboxEmail: true, email: true, emailFrom: true },
-  });
-
+  // 1. Adresse générée (prefixe@inbox.klirline.ca) — prioritaire et unique.
   for (const addr of addresses) {
-    const hit = companies.find((c) => {
-      const candidates = [c.inboxEmail, c.email, c.emailFrom]
-        .filter(Boolean)
-        .map((e) => normalizeAddress(e!));
-      return candidates.includes(addr);
+    const hit = await prisma.company.findFirst({
+      where: { inboxEmail: { equals: addr, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (hit) return hit.id;
+  }
+
+  // 2. Repli : adresse publique / d'envoi déclarée par l'entreprise.
+  for (const addr of addresses) {
+    const hit = await prisma.company.findFirst({
+      where: {
+        OR: [
+          { email: { equals: addr, mode: "insensitive" } },
+          { emailFrom: { equals: addr, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true },
     });
     if (hit) return hit.id;
   }
   return null;
+}
+
+/** Relie une réponse au courriel sortant d'origine (client, soumission, facture). */
+async function resolveThreadContext(companyId: string, fromEmail: string, subject: string) {
+  const from = normalizeAddress(fromEmail);
+  if (!from) return null;
+  const candidates = await prisma.emailMessage.findMany({
+    where: {
+      companyId,
+      direction: "outbound",
+      toEmail: { equals: from, mode: "insensitive" },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { toEmail: true, subject: true, clientId: true, quoteId: true, invoiceId: true },
+  });
+  return matchThread(candidates, from, subject);
 }
 
 async function resolveClientId(companyId: string, fromEmail: string) {
@@ -107,10 +175,16 @@ function sleep(ms: number) {
 }
 
 /** Resend webhook arrives before body is always ready — retry briefly. */
-export async function fetchReceivedEmailContent(emailId: string): Promise<{
+export type ReceivedEmailContent = {
   text?: string;
   html?: string;
-}> {
+  /** Destinataires d'origine du transfert (clause « for » des en-têtes Received). */
+  receivedFor?: string[];
+  headers?: Record<string, unknown>;
+  to?: string[];
+};
+
+export async function fetchReceivedEmailContent(emailId: string): Promise<ReceivedEmailContent> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return {};
 
@@ -128,10 +202,20 @@ export async function fetchReceivedEmailContent(emailId: string): Promise<{
         const data = (await res.json().catch(() => ({}))) as {
           text?: string | null;
           html?: string | null;
+          received_for?: string[] | null;
+          headers?: Record<string, unknown> | null;
+          to?: string[] | null;
         };
         const text = data.text?.trim() || undefined;
         const html = data.html?.trim() || undefined;
-        if (text || html) return { text, html };
+        const extra = {
+          receivedFor: Array.isArray(data.received_for) ? data.received_for : undefined,
+          headers: data.headers ?? undefined,
+          to: Array.isArray(data.to) ? data.to : undefined,
+        };
+        if (text || html || extra.receivedFor?.length || extra.headers) {
+          return { text, html, ...extra };
+        }
       } else if (res.status === 404 || res.status === 409 || res.status >= 500) {
         /* content may not be ready yet — retry */
       } else {
@@ -203,7 +287,13 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
 
   // Prefer original recipient (forwarded) then envelope To — enables free
   // branding: *@inbox.klirline.ca → Cloudflare → *@estabronae.resend.app
-  const routeCandidates = [...receivedFor, ...toList];
+  const eventHeaders = event.data.headers;
+  const headerRecipients = [
+    headerValue(eventHeaders, "delivered-to"),
+    headerValue(eventHeaders, "x-original-to"),
+    headerValue(eventHeaders, "to"),
+  ].filter((v): v is string => Boolean(v));
+  const routeCandidates = [...receivedFor, ...headerRecipients, ...toList];
   if (!routeCandidates.length) {
     return { error: "Destinataire manquant dans l'événement Resend." as const };
   }
@@ -213,9 +303,35 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
     return { error: "Aucune entreprise ne correspond à cette adresse de réception." as const };
   }
 
-  const clientId = await resolveClientId(companyId, from);
+  // Resend peut rejouer un webhook : ne pas créer de doublon.
+  if (emailId) {
+    const existing = await prisma.emailMessage.findFirst({
+      where: { companyId, providerId: emailId, direction: "inbound" },
+      select: { id: true },
+    });
+    if (existing) return { ok: true as const, duplicate: true as const, companyId };
+  }
+
+  const thread = await resolveThreadContext(companyId, from, subject).catch(() => null);
+  const clientId = (await resolveClientId(companyId, from)) ?? thread?.clientId ?? undefined;
   const content = emailId ? await fetchReceivedEmailContent(emailId) : {};
+  const inboundDomain = inboundEmailDomain();
+  const contentHeaders = content.headers;
   const displayTo =
+    // Adresse générée d'origine (prefixe@inbox.klirline.ca) plutôt que le relais Resend.
+    pickGeneratedRecipient(
+      [
+        receivedFor,
+        content.receivedFor,
+        headerRecipients,
+        headerValue(contentHeaders, "delivered-to"),
+        headerValue(contentHeaders, "x-original-to"),
+        headerValue(contentHeaders, "to"),
+        content.to,
+        toList,
+      ],
+      inboundDomain
+    ) ||
     receivedFor.map(normalizeAddress).find(Boolean) ||
     toList.map(normalizeAddress).find(Boolean) ||
     routeCandidates[0];
@@ -228,6 +344,8 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
     bodyText: content.text,
     bodyHtml: content.html,
     clientId,
+    quoteId: thread?.quoteId ?? undefined,
+    invoiceId: thread?.invoiceId ?? undefined,
     providerId: emailId,
   });
 

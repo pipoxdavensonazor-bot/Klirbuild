@@ -270,11 +270,15 @@ export async function recordInboundEmail(input: {
   bodyText?: string;
   bodyHtml?: string;
   clientId?: string;
+  quoteId?: string;
+  invoiceId?: string;
   providerId?: string;
 }) {
   const result = await logEmail({
     companyId: input.companyId,
     direction: "inbound",
+    quoteId: input.quoteId,
+    invoiceId: input.invoiceId,
     fromEmail: input.from,
     toEmail: input.to,
     subject: input.subject,
