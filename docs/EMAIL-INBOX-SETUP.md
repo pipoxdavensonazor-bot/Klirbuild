@@ -26,4 +26,33 @@ Chaîne : `*@inbox.klirline.ca` → Cloudflare Email Routing → `klirbuild@esta
    d'origine (client, soumission, facture) et crée une notification « Nouveau courriel reçu ».
 3. En cas de refus, les journaux Worker affichent `[resend-webhook] signature refusée <raison>`.
 
+## Adresse du From (`prefixe@klirline.ca`)
+
+Le catch-all Cloudflare de la zone `klirline.ca` transfère aussi `prefixe@klirline.ca` vers Resend.
+Le webhook associe `prefixe@klirline.ca` à l'entreprise dont la boîte est `prefixe@inbox.klirline.ca`
+(préfixes réservés exclus) et enregistre l'adresse d'origine comme destinataire.
+
+## Rejouer un courriel entrant rejeté
+
+```bash
+# Simulation (aucune écriture)
+RESEND_ADMIN_API_KEY=… DATABASE_URL=… npx tsx scripts/replay-inbound-email.ts <email_id>
+# Enregistrement réel (idempotent : ignoré si déjà enregistré)
+RESEND_ADMIN_API_KEY=… DATABASE_URL=… npx tsx scripts/replay-inbound-email.ts --apply <email_id>
+```
+
+Le script lit le courriel via l'API Resend « received emails » et le passe dans
+`handleResendInboundEvent`, le même chemin que le webhook. Il n'envoie aucun courriel.
+
 Ne pas modifier les MX / SPF / DMARC de `klirline.ca` ni ajouter de catch-all sur `klirline.ca`.
+
+## Répondre à un message reçu (/inbox)
+
+Bouton **Répondre** sur chaque message reçu (`src/components/inbox/inbox-page-client.tsx`) :
+- À = Reply-To de l'expéditeur s'il existe, sinon son adresse From (jamais une adresse de l'entreprise ni système) ; non modifiable.
+- Objet = `Re: …` sans doubler « Re: » ; corps = citation de l'original (« > »), modifiable.
+- Envoi par le chemin entreprise (From `"Nom" <prefixe@klirline.ca>`, Reply-To `prefixe@inbox.klirline.ca`) avec `In-Reply-To` / `References`.
+  Le Message-ID de l'original est lu chez Resend (API « received emails », par `providerId`) au moment de répondre ; il n'est pas stocké en base (aucune migration).
+- La réponse est enregistrée en sortant (`EmailMessage`) avec le même client / soumission / facture ; la conversation (même correspondant + même objet) s'affiche dans le détail.
+- API : `GET|POST /api/inbox/[id]/reply` — `crm:read` pour préparer, `crm:write` pour envoyer ; `companyId` toujours pris de la session.
+- Limites : pas de pièces jointes dans les réponses, pas de Cc/Cci, un seul destinataire.

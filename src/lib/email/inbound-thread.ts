@@ -110,3 +110,68 @@ export function headerValue(
   if (Array.isArray(value)) return value.filter((v) => typeof v === "string").join(", ");
   return null;
 }
+
+/**
+ * Adresses de boîte candidates pour des destinataires reçus :
+ * - `prefixe@<domaine de réception>` tel quel ;
+ * - `prefixe@<domaine d'envoi>` (ex. klirline.ca, adresse affichée dans le From)
+ *   → `prefixe@<domaine de réception>`, sauf préfixe réservé.
+ * Retourne les adresses générées correspondantes, sans doublon, par priorité.
+ */
+export function companyInboxCandidates(
+  addresses: string[],
+  inboundDomain: string,
+  fromDomain: string | null,
+  isReserved: (prefix: string) => boolean
+): string[] {
+  const inbound = inboundDomain.trim().toLowerCase();
+  const from = fromDomain?.trim().toLowerCase() || null;
+  const out: string[] = [];
+  const add = (a: string) => {
+    if (!out.includes(a)) out.push(a);
+  };
+  for (const raw of addresses) {
+    const addr = raw.trim().toLowerCase();
+    const at = addr.lastIndexOf("@");
+    if (at <= 0) continue;
+    const local = addr.slice(0, at);
+    const host = addr.slice(at + 1);
+    if (host === inbound) add(`${local}@${inbound}`);
+  }
+  if (from && from !== inbound) {
+    for (const raw of addresses) {
+      const addr = raw.trim().toLowerCase();
+      const at = addr.lastIndexOf("@");
+      if (at <= 0) continue;
+      const local = addr.slice(0, at);
+      const host = addr.slice(at + 1);
+      if (host === from && !isReserved(local)) add(`${local}@${inbound}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * Destinataire d'origine à enregistrer : adresse sur le domaine de réception,
+ * sinon adresse d'entreprise sur le domaine d'envoi (préfixe non réservé).
+ */
+export function pickCompanyRecipient(
+  sources: Array<string | string[] | null | undefined>,
+  inboundDomain: string,
+  fromDomain: string | null,
+  isReserved: (prefix: string) => boolean
+): string | null {
+  const direct = pickGeneratedRecipient(sources, inboundDomain);
+  if (direct) return direct;
+  const from = fromDomain?.trim().toLowerCase() || null;
+  if (!from || from === inboundDomain.trim().toLowerCase()) return null;
+  for (const source of sources) {
+    const values = Array.isArray(source) ? source : [source];
+    const hit = extractAddresses(values).find((a) => {
+      const at = a.lastIndexOf("@");
+      return at > 0 && a.slice(at + 1) === from && !isReserved(a.slice(0, at));
+    });
+    if (hit) return hit;
+  }
+  return null;
+}

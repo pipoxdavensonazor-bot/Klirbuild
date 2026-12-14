@@ -1,13 +1,16 @@
 import crypto from "crypto";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { prisma } from "@/lib/db";
-import { inboundEmailDomain } from "@/lib/email/company-email";
+import { inboundEmailDomain, isReservedInboxPrefix } from "@/lib/email/company-email";
+import { companyFromDomain } from "@/lib/email/format-from";
 import { recordInboundEmail } from "@/lib/email/email-service";
 import { normalizeAddress, resendReceivingUrl } from "@/lib/email/inbound-parse";
 import {
   extractAddresses,
   headerValue,
   matchThread,
+  companyInboxCandidates,
+  pickCompanyRecipient,
   pickGeneratedRecipient,
 } from "@/lib/email/inbound-thread";
 
@@ -115,8 +118,15 @@ async function resolveCompanyIdForRecipients(recipients: string[]) {
   const addresses = extractAddresses(recipients);
   if (!addresses.length) return null;
 
-  // 1. Adresse générée (prefixe@inbox.klirline.ca) — prioritaire et unique.
-  for (const addr of addresses) {
+  // 1. Adresse générée (prefixe@inbox.klirline.ca), ou adresse du From
+  //    (prefixe@klirline.ca) ramenée à prefixe@inbox.klirline.ca — prioritaire.
+  const inboxCandidates = companyInboxCandidates(
+    addresses,
+    inboundEmailDomain(),
+    companyFromDomain(),
+    isReservedInboxPrefix
+  );
+  for (const addr of inboxCandidates) {
     const hit = await prisma.company.findFirst({
       where: { inboxEmail: { equals: addr, mode: "insensitive" } },
       select: { id: true },
@@ -298,7 +308,23 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
     return { error: "Destinataire manquant dans l'événement Resend." as const };
   }
 
-  const companyId = await resolveCompanyIdForRecipients(routeCandidates);
+  // Le contenu Resend contient received_for / en-têtes d'origine (le webhook
+  // ne les fournit pas toujours) : on l'utilise aussi pour le routage.
+  const emailIdForContent = emailId;
+  const content = emailIdForContent ? await fetchReceivedEmailContent(emailIdForContent) : {};
+  const contentHeaderRecipients = [
+    headerValue(content.headers, "delivered-to"),
+    headerValue(content.headers, "x-original-to"),
+    headerValue(content.headers, "to"),
+  ].filter((v): v is string => Boolean(v));
+  const allCandidates = [
+    ...routeCandidates,
+    ...(content.receivedFor ?? []),
+    ...contentHeaderRecipients,
+    ...(content.to ?? []),
+  ];
+
+  const companyId = await resolveCompanyIdForRecipients(allCandidates);
   if (!companyId) {
     return { error: "Aucune entreprise ne correspond à cette adresse de réception." as const };
   }
@@ -314,12 +340,11 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
 
   const thread = await resolveThreadContext(companyId, from, subject).catch(() => null);
   const clientId = (await resolveClientId(companyId, from)) ?? thread?.clientId ?? undefined;
-  const content = emailId ? await fetchReceivedEmailContent(emailId) : {};
   const inboundDomain = inboundEmailDomain();
   const contentHeaders = content.headers;
   const displayTo =
-    // Adresse générée d'origine (prefixe@inbox.klirline.ca) plutôt que le relais Resend.
-    pickGeneratedRecipient(
+    // Adresse d'origine (prefixe@inbox.klirline.ca ou prefixe@klirline.ca) plutôt que le relais Resend.
+    pickCompanyRecipient(
       [
         receivedFor,
         content.receivedFor,
@@ -330,7 +355,9 @@ export async function handleResendInboundEvent(event: ResendReceivedEvent) {
         content.to,
         toList,
       ],
-      inboundDomain
+      inboundDomain,
+      companyFromDomain(),
+      isReservedInboxPrefix
     ) ||
     receivedFor.map(normalizeAddress).find(Boolean) ||
     toList.map(normalizeAddress).find(Boolean) ||
