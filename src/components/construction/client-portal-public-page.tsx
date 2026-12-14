@@ -79,6 +79,9 @@ type PortalPayload = {
   estimates: PublicEstimate[];
   changeOrders: PublicChangeOrder[];
   invoices: PublicInvoice[] | null;
+  howToPay?: {
+    methods: { id: string; title: string; lines: { label: string; value: string }[]; note?: string }[];
+  } | null;
   signingAllowed: boolean;
   signatures: PublicSignature[];
 };
@@ -479,6 +482,34 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
                 ))}
               </ul>
             )}
+            {portal.howToPay && portal.howToPay.methods.length > 0 ? (
+              <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+                <h3 className="font-semibold">Comment payer</h3>
+                {portal.howToPay.methods.map((method) => (
+                  <div key={method.id} className="mt-2">
+                    <p className="font-medium">{method.title}</p>
+                    <dl className="mt-1 space-y-0.5">
+                      {method.lines.map((line, index) =>
+                        line.label ? (
+                          <div key={index} className="flex flex-wrap gap-2">
+                            <dt className="text-slate-600">{line.label}</dt>
+                            <dd className="font-medium">{line.value}</dd>
+                          </div>
+                        ) : (
+                          <p key={index} className="whitespace-pre-line">
+                            {line.value}
+                          </p>
+                        )
+                      )}
+                    </dl>
+                    {method.note ? <p className="mt-1 text-xs text-slate-600">{method.note}</p> : null}
+                  </div>
+                ))}
+                <p className="mt-3 font-medium">
+                  Indiquez le numéro de la facture concernée comme référence de votre paiement.
+                </p>
+              </div>
+            ) : null}
           </section>
         ) : null}
 

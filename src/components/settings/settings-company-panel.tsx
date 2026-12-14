@@ -5,6 +5,7 @@ import { Copy, Check, RefreshCw } from "lucide-react";
 import { apiUrl } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SettingsPaymentPanel } from "@/components/settings/settings-payment-panel";
 
 const DEFAULT_INBOX_DOMAIN = "inbox.klirline.ca";
 
@@ -299,6 +300,7 @@ export function SettingsCompanyPanel() {
       <Button onClick={save} disabled={saving}>
         {saving ? "Enregistrement…" : "Enregistrer l'entreprise"}
       </Button>
+      <SettingsPaymentPanel />
     </div>
   );
 }

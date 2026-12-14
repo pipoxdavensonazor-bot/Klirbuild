@@ -64,7 +64,8 @@ export async function POST(request: Request, routeCtx: Ctx) {
   if (action === "stripe_checkout") {
     const result = await createInvoiceStripeCheckout(companyId, id);
     if ("error" in result && result.error) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      const status = "forbidden" in result && result.forbidden ? 403 : 400;
+      return NextResponse.json({ error: result.error }, { status });
     }
     return NextResponse.json(result);
   }

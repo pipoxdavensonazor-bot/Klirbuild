@@ -4,6 +4,9 @@ import { prisma } from "@/lib/db";
 import { getCompanyEmailContext } from "@/lib/email/company-email";
 import { logEmail, sendEmail } from "@/lib/email/email-service";
 import { invoiceEmailHtml, invoiceEmailText } from "@/lib/email/templates";
+import { buildHowToPay, howToPayHtml, howToPayText } from "@/lib/payments/payment-details";
+import { getPaymentSettings } from "@/lib/payments/payment-settings-service";
+import { isStripeInvoiceCheckoutAllowed } from "@/lib/payments/stripe-invoice-access";
 import { createInvoiceStripeCheckout } from "@/lib/payments/stripe-invoice-checkout";
 import { isStripeConfigured } from "@/lib/stripe";
 import { computeDocumentTax, type LineItemInput } from "@/lib/tax/document-tax";
@@ -184,12 +187,21 @@ export async function sendInvoiceToClient(companyId: string, id: string) {
   }
 
   let paymentUrl: string | undefined;
-  if (isStripeConfigured() && invoice.status !== "paid") {
+  if (
+    isStripeConfigured() &&
+    isStripeInvoiceCheckoutAllowed(companyId) &&
+    invoice.status !== "paid"
+  ) {
     const checkout = await createInvoiceStripeCheckout(companyId, id);
     if ("url" in checkout && checkout.url) {
       paymentUrl = checkout.url;
     }
   }
+
+  // « Comment payer » : uniquement les modes renseignés par CETTE entreprise.
+  const howToPay = buildHowToPay(await getPaymentSettings(companyId), invoice.number);
+  const howToPayBlockHtml = howToPayHtml(howToPay);
+  const howToPayBlockText = howToPayText(howToPay);
 
   const html = invoiceEmailHtml({
     companyName,
@@ -200,6 +212,7 @@ export async function sendInvoiceToClient(companyId: string, id: string) {
     dueDate: invoice.dueDate,
     appUrl: appUrl(),
     paymentUrl,
+    howToPayHtml: howToPayBlockHtml,
   });
   const text = invoiceEmailText({
     companyName,
@@ -209,6 +222,7 @@ export async function sendInvoiceToClient(companyId: string, id: string) {
     currency: invoice.currency,
     dueDate: invoice.dueDate,
     paymentUrl,
+    howToPayText: howToPayBlockText,
   });
 
   const sent = await sendEmail({

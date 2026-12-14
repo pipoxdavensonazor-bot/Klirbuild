@@ -45,11 +45,14 @@ export function invoiceEmailHtml(input: {
   dueDate: string;
   appUrl: string;
   paymentUrl?: string;
+  /** Bloc HTML « Comment payer » déjà échappé (voir payment-details). */
+  howToPayHtml?: string;
 }) {
   const payBlock = input.paymentUrl
     ? `<p style="margin:24px 0"><a href="${input.paymentUrl}" style="background:#004F6E;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block;font-weight:bold">Payer en ligne</a></p>
       <p style="font-size:12px;color:#64748b">Ou ouvrez ce lien : ${input.paymentUrl}</p>`
     : `<p>Merci de procéder au paiement avant la date d'échéance.</p>`;
+  const howToPay = input.howToPayHtml ?? "";
 
   return `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a365d">
@@ -63,6 +66,7 @@ export function invoiceEmailHtml(input: {
             <td style="padding:8px;border:1px solid #e2e8f0">${formatDate(input.dueDate)}</td></tr>
       </table>
       ${payBlock}
+      ${howToPay}
       <p style="font-size:12px;color:#64748b">— ${input.companyName}</p>
     </div>
   `;
@@ -87,9 +91,11 @@ export function invoiceEmailText(input: {
   currency: string;
   dueDate: string;
   paymentUrl?: string;
+  howToPayText?: string;
 }) {
   const pay = input.paymentUrl ? `\nPayer en ligne: ${input.paymentUrl}\n` : "\n";
-  return `Bonjour ${input.clientName},\n\n${input.companyName} vous envoie la facture ${input.invoiceNumber}.\nMontant: ${formatCurrency(input.total, input.currency)}\nÉchéance: ${formatDate(input.dueDate)}${pay}\n— ${input.companyName}`;
+  const howToPay = input.howToPayText ? `\n${input.howToPayText}\n` : "";
+  return `Bonjour ${input.clientName},\n\n${input.companyName} vous envoie la facture ${input.invoiceNumber}.\nMontant: ${formatCurrency(input.total, input.currency)}\nÉchéance: ${formatDate(input.dueDate)}${pay}${howToPay}\n— ${input.companyName}`;
 }
 
 export function inviteEmailHtml(input: {

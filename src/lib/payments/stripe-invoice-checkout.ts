@@ -2,6 +2,10 @@ import type Stripe from "stripe";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { DATABASE_REQUIRED_MESSAGE } from "@/lib/api/database-guard";
 import { prisma } from "@/lib/db";
+import {
+  isStripeInvoiceCheckoutAllowed,
+  STRIPE_INVOICE_FORBIDDEN_MESSAGE,
+} from "@/lib/payments/stripe-invoice-access";
 import { appUrl, getStripe, isStripeConfigured } from "@/lib/stripe";
 
 export const INVOICE_PAYMENT_PURPOSE = "invoice_payment";
@@ -11,6 +15,10 @@ function toCents(amount: number) {
 }
 
 export async function createInvoiceStripeCheckout(companyId: string, invoiceId: string) {
+  // Compte Stripe de la plateforme : réservé aux entreprises explicitement autorisées.
+  if (!isStripeInvoiceCheckoutAllowed(companyId)) {
+    return { error: STRIPE_INVOICE_FORBIDDEN_MESSAGE, forbidden: true as const };
+  }
   if (!isStripeConfigured()) {
     return {
       error:

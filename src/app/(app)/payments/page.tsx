@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { MANUAL_PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payments/payment-details";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Client } from "@/types";
 
@@ -147,10 +148,11 @@ export default function PaymentsPage() {
               value={method}
               onChange={(e) => setMethod(e.target.value)}
             >
-              <option value="virement">Virement</option>
-              <option value="cheque">Chèque</option>
-              <option value="comptant">Comptant</option>
-              <option value="carte">Carte</option>
+              {MANUAL_PAYMENT_METHODS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
             </select>
             <Button
               className="w-full"
@@ -181,7 +183,7 @@ export default function PaymentsPage() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {p.invoiceNumber ? `Facture ${p.invoiceNumber} · ` : ""}
-                      {p.method} · {formatDate(p.createdAt)}
+                      {paymentMethodLabel(p.method)} · {formatDate(p.createdAt)}
                     </p>
                   </div>
                   <StatusBadge status={p.status} />

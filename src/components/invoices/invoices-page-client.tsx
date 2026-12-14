@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CreditCard, Pencil, Plus, Repeat, Send } from "lucide-react";
+import { CreditCard, Landmark, Pencil, Plus, Repeat, Send } from "lucide-react";
 import { DocumentFormCard } from "@/components/billing/document-form-card";
 import { PageHeader, StatCard } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { buildHowToPay, type PaymentSettingsDto } from "@/lib/payments/payment-details";
 import type { LineItemInput } from "@/lib/tax/document-tax";
 import { useSessionStore } from "@/lib/workforce/session";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -24,6 +25,53 @@ type RecurringInvoice = {
   nextRunAt: string;
   lastRunAt: string | null;
 };
+
+function HowToPayPanel({
+  invoiceNumber,
+  settings,
+}: {
+  invoiceNumber: string;
+  settings: PaymentSettingsDto | null;
+}) {
+  const info = buildHowToPay(settings, invoiceNumber);
+  if (!info) {
+    return (
+      <p className="mt-3 text-xs text-muted-foreground">
+        Aucun mode de paiement configuré. Ajoutez Interac, virement bancaire ou instructions dans{" "}
+        <Link href="/settings" className="text-brand-600 hover:underline">
+          Paramètres → Entreprise
+        </Link>
+        .
+      </p>
+    );
+  }
+  return (
+    <div className="mt-3 max-w-md rounded-lg border border-border bg-slate-50 p-3 text-xs dark:bg-slate-900/50">
+      <p className="text-sm font-semibold">Comment payer</p>
+      {info.methods.map((method) => (
+        <div key={method.id} className="mt-2">
+          <p className="font-medium">{method.title}</p>
+          {method.lines.map((line, index) =>
+            line.label ? (
+              <p key={index}>
+                <span className="text-muted-foreground">{line.label} : </span>
+                <span className="font-medium">{line.value}</span>
+              </p>
+            ) : (
+              <p key={index} className="whitespace-pre-line">
+                {line.value}
+              </p>
+            )
+          )}
+          {method.note ? <p className="text-muted-foreground">{method.note}</p> : null}
+        </div>
+      ))}
+      <p className="mt-3 font-semibold">
+        Indiquez le numéro de facture {info.reference} comme référence de votre paiement.
+      </p>
+    </div>
+  );
+}
 
 export function InvoicesPageClient() {
   const searchParams = useSearchParams();
@@ -45,6 +93,10 @@ export function InvoicesPageClient() {
     useState<RecurringInvoice["interval"]>("monthly");
   const [recurringDescription, setRecurringDescription] = useState("Services mensuels");
   const [recurringAmount, setRecurringAmount] = useState("0");
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettingsDto | null>(null);
+  // Bouton « Payer en ligne » : masqué tant que le serveur ne l'autorise pas pour l'entreprise.
+  const [stripeInvoiceCheckout, setStripeInvoiceCheckout] = useState(false);
+  const [howToPayId, setHowToPayId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(apiUrl("/api/invoices"), { credentials: "include" });
@@ -58,6 +110,16 @@ export function InvoicesPageClient() {
       .then((r) => r.json())
       .then((d) => setClients(d.clients ?? []))
       .catch(() => setClients([]));
+    fetch(apiUrl("/api/company/payment-settings"), { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        setPaymentSettings((d.settings as PaymentSettingsDto) ?? null);
+        setStripeInvoiceCheckout(d.stripeInvoiceCheckout === true);
+      })
+      .catch(() => {
+        setPaymentSettings(null);
+        setStripeInvoiceCheckout(false);
+      });
     fetch(apiUrl("/api/recurring-invoices"), { credentials: "include" })
       .then((r) => r.json())
       .then((d) => setRecurringInvoices(d.recurringInvoices ?? []))
@@ -463,7 +525,19 @@ export function InvoicesPageClient() {
                         <Send className="h-3.5 w-3.5" />
                         Envoyer
                       </Button>
-                      {invoice.status !== "paid" && invoice.status !== "cancelled" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setHowToPayId(howToPayId === invoice.id ? null : invoice.id)
+                        }
+                      >
+                        <Landmark className="h-3.5 w-3.5" />
+                        Comment payer
+                      </Button>
+                      {stripeInvoiceCheckout &&
+                      invoice.status !== "paid" &&
+                      invoice.status !== "cancelled" ? (
                         <Button
                           size="sm"
                           disabled={loadingId === invoice.id}
@@ -474,6 +548,12 @@ export function InvoicesPageClient() {
                         </Button>
                       ) : null}
                     </div>
+                    {howToPayId === invoice.id ? (
+                      <HowToPayPanel
+                        invoiceNumber={invoice.number}
+                        settings={paymentSettings}
+                      />
+                    ) : null}
                   </td>
                 </tr>
               ))
