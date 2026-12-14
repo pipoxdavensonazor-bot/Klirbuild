@@ -1,3 +1,5 @@
+import { buildHowToPay, type HowToPay } from "@/lib/payments/payment-details";
+import { getPaymentSettings } from "@/lib/payments/payment-settings-service";
 import { Prisma } from "@prisma/client/wasm";
 import { DATABASE_REQUIRED_MESSAGE } from "@/lib/api/database-guard";
 import { hasDatabase } from "@/lib/auth/auth-service";
@@ -151,6 +153,8 @@ export type PublicSignature = {
   documentSnapshotHash: string;
 };
 
+export type PublicHowToPay = HowToPay;
+
 export type PublicPortal = {
   company: { name: string };
   job: PublicJob;
@@ -159,6 +163,8 @@ export type PublicPortal = {
   estimates: PublicEstimate[];
   changeOrders: PublicChangeOrder[];
   invoices: PublicInvoice[] | null;
+  /** Modes de paiement renseignés par l'entreprise (seulement si des factures sont affichées). */
+  howToPay: PublicHowToPay | null;
   signingAllowed: boolean;
   signatures: PublicSignature[];
 };
@@ -919,6 +925,12 @@ export async function getPublicPortal(
     }
   }
 
+  let howToPay: PublicHowToPay | null = null;
+  if (invoices && invoices.length > 0) {
+    // Référence générique : le numéro de la facture concernée est affiché dans la liste.
+    howToPay = buildHowToPay(await getPaymentSettings(link.companyId), "");
+  }
+
   const publicSignatures: PublicSignature[] = signatures
     .filter((row) => row.companyId === link.companyId && row.jobId === link.jobId)
     .filter((row) => isPortalDocumentType(row.documentType))
@@ -940,6 +952,7 @@ export async function getPublicPortal(
     estimates: publicEstimates,
     changeOrders: publicChanges,
     invoices,
+    howToPay,
     signingAllowed: link.allowSigning,
     signatures: publicSignatures,
   };

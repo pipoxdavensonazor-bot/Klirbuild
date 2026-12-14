@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCompanyEmailContext } from "@/lib/email/company-email";
 import { logEmail, sendEmail } from "@/lib/email/email-service";
 import { receiptEmailHtml, receiptEmailText } from "@/lib/email/templates";
+import { isManualPaymentMethod } from "@/lib/payments/payment-details";
 import { formatCurrency } from "@/lib/utils";
 
 export type ClientPaymentDto = {
@@ -80,6 +81,13 @@ export async function recordClientPayment(input: {
     return { error: "Montant invalide." as const };
   }
 
+  const method = input.method?.trim() ? input.method.trim() : "virement";
+  if (!isManualPaymentMethod(method)) {
+    return {
+      error: "Mode de paiement invalide (Interac, virement, chèque, comptant ou autre)." as const,
+    };
+  }
+
   if (!hasDatabase()) {
     return { error: "DATABASE_URL requis." as const };
   }
@@ -112,7 +120,7 @@ export async function recordClientPayment(input: {
       amount,
       currency: invoice?.currency ?? "CAD",
       status: "succeeded",
-      method: input.method ?? "virement",
+      method,
     },
     include: {
       invoice: {

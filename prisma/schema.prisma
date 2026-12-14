@@ -82,6 +82,7 @@ model Company {
   apiKeys            ApiKey[]
   emailMessages      EmailMessage[]
   notifications      Notification[]
+  paymentSettings    CompanyPaymentSettings?
   constructionWorkspace ConstructionWorkspace?
   constructionJobs              ConstructionJob[]
   constructionLeads             ConstructionLead[]
@@ -482,6 +483,28 @@ model InvoiceItem {
   quantity    Decimal @default(1) @db.Decimal(12, 2)
   unitPrice   Decimal @default(0) @db.Decimal(12, 2)
   total       Decimal @default(0) @db.Decimal(12, 2)
+}
+
+/// Coordonnées de paiement d'une entreprise (Interac, virement bancaire, instructions).
+/// Table séparée de Company : les numéros bancaires ne sortent jamais avec le profil public.
+model CompanyPaymentSettings {
+  id                     String   @id @default(cuid())
+  companyId              String   @unique
+  company                Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  interacEmail           String?
+  interacAutodeposit     Boolean  @default(false)
+  interacQuestion        String?
+  interacAnswer          String?
+  bankBeneficiary        String?
+  bankInstitutionName    String?
+  bankInstitutionNumber  String?
+  bankTransitNumber      String?
+  bankAccountNumber      String?
+  paymentInstructions    String?
+  /// Réservé : compte Stripe Connect de l'entreprise (non utilisé pour l'instant).
+  stripeConnectAccountId String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 }
 
 model Payment {
