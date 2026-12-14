@@ -100,6 +100,8 @@ export async function sendEmail(input: {
   html: string;
   text?: string;
   attachments?: EmailAttachment[];
+  /** En-têtes additionnels (ex. In-Reply-To / References pour répondre dans un fil). */
+  headers?: Record<string, string>;
 }) {
   const ctx = await getCompanyEmailContext(input.companyId);
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -130,6 +132,7 @@ export async function sendEmail(input: {
           html: input.html,
           text: input.text,
           ...(attachments ? { attachments } : {}),
+          ...(input.headers && Object.keys(input.headers).length ? { headers: input.headers } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };

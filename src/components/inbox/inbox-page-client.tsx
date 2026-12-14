@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Inbox, Mail, MailOpen, Send } from "lucide-react";
+import { Inbox, Mail, MailOpen, Reply, Send } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
 import { sanitizeEmailHtml } from "@/lib/security/sanitize-html";
 import { formatDate } from "@/lib/utils";
 import type { EmailRecord } from "@/lib/email/email-service";
+import { threadOf } from "@/lib/email/reply";
 import type { Client } from "@/types";
 
 export function InboxPageClient() {
@@ -30,6 +31,13 @@ export function InboxPageClient() {
   const [composeBody, setComposeBody] = useState("");
   const [composeOpen, setComposeOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyLoading, setReplyLoading] = useState(false);
+  const [replySending, setReplySending] = useState(false);
+  const [replyTo, setReplyTo] = useState("");
+  const [replySubject, setReplySubject] = useState("");
+  const [replyBody, setReplyBody] = useState("");
+  const [replyError, setReplyError] = useState("");
 
   const load = useCallback(async () => {
     const q = filterClientId ? `?clientId=${encodeURIComponent(filterClientId)}` : "";
@@ -79,6 +87,61 @@ export function InboxPageClient() {
     await load();
   }
 
+  function closeReply() {
+    setReplyOpen(false);
+    setReplyError("");
+  }
+
+  async function openReply(email: EmailRecord) {
+    setReplyOpen(true);
+    setReplyLoading(true);
+    setReplyError("");
+    setReplyTo("");
+    setReplySubject("");
+    setReplyBody("");
+    try {
+      const res = await fetch(apiUrl(`/api/inbox/${encodeURIComponent(email.id)}/reply`), {
+        credentials: "include",
+      });
+      const data = await parseApiResponse(res);
+      if (!res.ok) {
+        setReplyError(typeof data.error === "string" ? data.error : "Impossible de préparer la réponse.");
+        return;
+      }
+      setReplyTo(String(data.to ?? ""));
+      setReplySubject(String(data.subject ?? ""));
+      setReplyBody(String(data.body ?? ""));
+    } catch {
+      setReplyError("Impossible de préparer la réponse.");
+    } finally {
+      setReplyLoading(false);
+    }
+  }
+
+  async function sendReply(email: EmailRecord) {
+    setReplySending(true);
+    setReplyError("");
+    try {
+      const res = await fetch(apiUrl(`/api/inbox/${encodeURIComponent(email.id)}/reply`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ subject: replySubject, body: replyBody }),
+      });
+      const data = await parseApiResponse(res);
+      if (!res.ok) {
+        setReplyError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        return;
+      }
+      setReplyOpen(false);
+      setMessage(`Réponse envoyée à ${data.to}`);
+      await load();
+    } finally {
+      setReplySending(false);
+    }
+  }
+
+  const thread = selected ? threadOf(emails, selected) : [];
   const inbound = emails.filter((e) => e.direction === "inbound").length;
   const outbound = emails.filter((e) => e.direction === "outbound").length;
 
@@ -190,7 +253,10 @@ export function InboxPageClient() {
               emails.map((email) => (
                 <button
                   key={email.id}
-                  onClick={() => setSelected(email)}
+                  onClick={() => {
+                    setSelected(email);
+                    closeReply();
+                  }}
                   className={`w-full rounded-lg border p-3 text-left text-sm transition ${
                     selected?.id === email.id
                       ? "border-brand-400 bg-brand-50/60 dark:bg-brand-900/20"
@@ -219,9 +285,22 @@ export function InboxPageClient() {
 
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle className="text-sm">
-              {selected ? selected.subject : "Sélectionnez un message"}
-            </CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-sm">
+                {selected ? selected.subject : "Sélectionnez un message"}
+              </CardTitle>
+              {selected && selected.direction === "inbound" ? (
+                <Button
+                  size="sm"
+                  onClick={() => void openReply(selected)}
+                  disabled={replyOpen}
+                  data-testid="inbox-reply-button"
+                >
+                  <Reply className="h-4 w-4" />
+                  Répondre
+                </Button>
+              ) : null}
+            </div>
           </CardHeader>
           <CardContent>
             {selected ? (
@@ -258,6 +337,85 @@ export function InboxPageClient() {
                     </p>
                   )}
                 </div>
+
+                {thread.length > 1 ? (
+                  <div className="space-y-2" data-testid="inbox-thread">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Conversation ({thread.length} messages)
+                    </p>
+                    {thread.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setSelected(m);
+                          closeReply();
+                        }}
+                        className={`w-full rounded-md border px-3 py-2 text-left text-xs ${
+                          m.id === selected.id ? "border-brand-400 bg-brand-50/60 dark:bg-brand-900/20" : "border-border"
+                        }`}
+                      >
+                        <span className="font-medium">
+                          {m.direction === "inbound" ? "Reçu" : "Envoyé"}
+                        </span>
+                        {" · "}
+                        {formatDate(m.createdAt)}
+                        <span className="mt-0.5 block line-clamp-1 text-muted-foreground">
+                          {(m.bodyText || "").slice(0, 120)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {replyOpen && selected.direction === "inbound" ? (
+                  <div className="space-y-3 rounded-lg border border-brand-300 p-3" data-testid="inbox-reply-composer">
+                    <p className="text-sm font-medium">Répondre</p>
+                    {replyLoading ? (
+                      <p className="text-xs text-muted-foreground">Préparation de la réponse…</p>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="text-xs text-muted-foreground" htmlFor="reply-to">À</label>
+                          <Input id="reply-to" value={replyTo} readOnly aria-readonly="true" />
+                        </div>
+                        <div>
+                          <label className="text-xs text-muted-foreground" htmlFor="reply-subject">Objet</label>
+                          <Input
+                            id="reply-subject"
+                            value={replySubject}
+                            onChange={(e) => setReplySubject(e.target.value)}
+                          />
+                        </div>
+                        <Textarea
+                          aria-label="Message"
+                          className="min-h-[180px]"
+                          value={replyBody}
+                          onChange={(e) => setReplyBody(e.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Envoyé au nom de {senderName || "votre entreprise"} ; le client répond directement dans cette boîte.
+                        </p>
+                      </>
+                    )}
+                    {replyError ? (
+                      <p className="text-sm text-red-600" role="alert">{replyError}</p>
+                    ) : null}
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button
+                        className="w-full sm:w-auto"
+                        disabled={replyLoading || replySending || !replyTo || !replyBody.trim()}
+                        onClick={() => void sendReply(selected)}
+                      >
+                        <Send className="h-4 w-4" />
+                        {replySending ? "Envoi…" : "Envoyer la réponse"}
+                      </Button>
+                      <Button className="w-full sm:w-auto" variant="outline" onClick={closeReply}>
+                        Annuler
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
