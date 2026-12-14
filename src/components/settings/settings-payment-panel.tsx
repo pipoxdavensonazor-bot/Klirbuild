@@ -39,6 +39,140 @@ function toForm(s: PaymentSettingsDto): Form {
   };
 }
 
+type ConnectStatus = {
+  status: "not_connected" | "incomplete" | "active";
+  connected: boolean;
+  accountHint: string | null;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+};
+
+const CONNECT_LABELS: Record<ConnectStatus["status"], string> = {
+  not_connected: "Non connecté",
+  incomplete: "Inscription incomplète",
+  active: "Actif",
+};
+
+function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
+  const [connect, setConnect] = useState<ConnectStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!canEdit) return;
+    const params = new URLSearchParams(window.location.search);
+    const flag = params.get("stripe_connect");
+    if (flag === "refresh_failed") {
+      setError("Le lien Stripe a expiré et n'a pas pu être régénéré. Réessayez.");
+    }
+    // Au retour de l'onboarding, relire le compte chez Stripe.
+    const url = flag === "return" ? "/api/stripe/connect?refresh=1" : "/api/stripe/connect";
+    fetch(apiUrl(url), { credentials: "include" })
+      .then((r) => parseApiResponse(r))
+      .then((d) => {
+        if (d.connect) setConnect(d.connect as ConnectStatus);
+        if (flag === "return") setNotice("Retour de Stripe : statut mis à jour.");
+      })
+      .catch(() => setConnect(null));
+  }, [canEdit]);
+
+  async function call(path: string, method: "POST" | "DELETE") {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(apiUrl(path), { method, credentials: "include" });
+      const data = await parseApiResponse(res);
+      if (!res.ok) {
+        setError(typeof data.error === "string" ? data.error : "Action Stripe échouée");
+        return null;
+      }
+      return data;
+    } catch {
+      setError("Erreur réseau");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onboard() {
+    const data = await call("/api/stripe/connect/onboard", "POST");
+    if (data && typeof data.url === "string") window.location.href = data.url;
+  }
+
+  async function dashboard() {
+    const data = await call("/api/stripe/connect/login-link", "POST");
+    if (data && typeof data.url === "string") window.open(data.url, "_blank", "noopener");
+  }
+
+  async function disconnect() {
+    if (
+      !window.confirm(
+        "Déconnecter votre compte Stripe de KlirBuild ? Le bouton « Payer en ligne » sera masqué. Votre compte Stripe et vos fonds ne sont pas supprimés."
+      )
+    ) {
+      return;
+    }
+    const data = await call("/api/stripe/connect", "DELETE");
+    if (data?.connect) setConnect(data.connect as ConnectStatus);
+  }
+
+  if (!canEdit) return null;
+  const status = connect?.status ?? "not_connected";
+
+  return (
+    <div className="space-y-2 rounded-md border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">Paiement par carte — Stripe</p>
+        <span
+          className={
+            status === "active"
+              ? "rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800"
+              : status === "incomplete"
+                ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800"
+                : "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+          }
+        >
+          {CONNECT_LABELS[status]}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Reliez votre propre compte Stripe : les factures payées par carte sont versées
+        directement sur votre compte (en CAD). Le bouton « Payer en ligne » apparaît sur vos
+        factures dès que le compte est actif.
+      </p>
+      {connect?.connected ? (
+        <p className="text-xs text-muted-foreground">
+          Compte {connect.accountHint} · paiements {connect.chargesEnabled ? "activés" : "en attente"} ·
+          virements {connect.payoutsEnabled ? "activés" : "en attente"}
+        </p>
+      ) : null}
+      {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+      {notice ? <p className="text-xs text-emerald-700 dark:text-emerald-300">{notice}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        {status !== "active" ? (
+          <Button size="sm" onClick={() => void onboard()} disabled={busy}>
+            {status === "incomplete" ? "Terminer l'inscription Stripe" : "Connecter mon compte Stripe"}
+          </Button>
+        ) : null}
+        {connect?.detailsSubmitted ? (
+          <Button size="sm" variant="outline" onClick={() => void dashboard()} disabled={busy}>
+            Tableau de bord Stripe
+          </Button>
+        ) : null}
+        {connect?.connected ? (
+          <Button size="sm" variant="ghost" onClick={() => void disconnect()} disabled={busy}>
+            Déconnecter
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsPaymentPanel() {
   const [form, setForm] = useState<Form>(toForm(EMPTY_PAYMENT_SETTINGS));
   const [canEdit, setCanEdit] = useState(false);
@@ -123,6 +257,8 @@ export function SettingsPaymentPanel() {
           </p>
         ) : null}
       </div>
+
+      <StripeConnectSection canEdit={canEdit} />
 
       <div className="space-y-3">
         <p className="text-sm font-medium">Virement Interac</p>

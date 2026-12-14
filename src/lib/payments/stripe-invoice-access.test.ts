@@ -3,7 +3,7 @@ import {
   isStripeInvoiceCheckoutAllowed,
   parseCompanyIdList,
   platformStripeInvoiceCompanyIds,
-  resolveInvoiceStripeRoute,
+  chooseInvoiceStripeRoute,
   STRIPE_INVOICE_FORBIDDEN_MESSAGE,
 } from "@/lib/payments/stripe-invoice-access";
 
@@ -25,7 +25,7 @@ describe("liste blanche Stripe des factures", () => {
       "co_d",
     ]);
     expect(isStripeInvoiceCheckoutAllowed("co_b", env)).toBe(true);
-    expect(resolveInvoiceStripeRoute("co_b", env)).toEqual({ mode: "platform" });
+    expect(chooseInvoiceStripeRoute("co_b", null, env)).toEqual({ mode: "platform" });
     expect(isStripeInvoiceCheckoutAllowed("co_x", env)).toBe(false);
     expect(isStripeInvoiceCheckoutAllowed("co", env)).toBe(false);
     expect(isStripeInvoiceCheckoutAllowed("", env)).toBe(false);

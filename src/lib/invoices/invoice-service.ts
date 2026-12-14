@@ -6,7 +6,7 @@ import { logEmail, sendEmail } from "@/lib/email/email-service";
 import { invoiceEmailHtml, invoiceEmailText } from "@/lib/email/templates";
 import { buildHowToPay, howToPayHtml, howToPayText } from "@/lib/payments/payment-details";
 import { getPaymentSettings } from "@/lib/payments/payment-settings-service";
-import { isStripeInvoiceCheckoutAllowed } from "@/lib/payments/stripe-invoice-access";
+import { canUseInvoiceStripeCheckout } from "@/lib/payments/stripe-connect-service";
 import { createInvoiceStripeCheckout } from "@/lib/payments/stripe-invoice-checkout";
 import { isStripeConfigured } from "@/lib/stripe";
 import { computeDocumentTax, type LineItemInput } from "@/lib/tax/document-tax";
@@ -189,7 +189,7 @@ export async function sendInvoiceToClient(companyId: string, id: string) {
   let paymentUrl: string | undefined;
   if (
     isStripeConfigured() &&
-    isStripeInvoiceCheckoutAllowed(companyId) &&
+    (await canUseInvoiceStripeCheckout(companyId)) &&
     invoice.status !== "paid"
   ) {
     const checkout = await createInvoiceStripeCheckout(companyId, id);
