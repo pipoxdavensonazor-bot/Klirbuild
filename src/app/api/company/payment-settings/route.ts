@@ -6,7 +6,7 @@ import {
   getPaymentSettings,
   savePaymentSettings,
 } from "@/lib/payments/payment-settings-service";
-import { isStripeInvoiceCheckoutAllowed } from "@/lib/payments/stripe-invoice-access";
+import { resolveInvoiceStripeRoute } from "@/lib/payments/stripe-connect-service";
 
 export const runtime = "nodejs";
 
@@ -24,7 +24,8 @@ export async function GET() {
     settings,
     canEdit: hasPermission(auth, "company:manage"),
     // Pilote l'affichage du bouton « Payer en ligne » (liste blanche serveur).
-    stripeInvoiceCheckout: isStripeInvoiceCheckoutAllowed(auth.companyId),
+    // Plateforme (liste blanche) ou compte Connect actif de l'entreprise.
+    stripeInvoiceCheckout: (await resolveInvoiceStripeRoute(auth.companyId)) !== null,
   });
 }
 

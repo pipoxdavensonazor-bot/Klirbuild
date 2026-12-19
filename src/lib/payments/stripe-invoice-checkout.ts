@@ -2,8 +2,9 @@ import type Stripe from "stripe";
 import { hasDatabase } from "@/lib/auth/auth-service";
 import { DATABASE_REQUIRED_MESSAGE } from "@/lib/api/database-guard";
 import { prisma } from "@/lib/db";
+import { resolveInvoiceStripeRoute } from "@/lib/payments/stripe-connect-service";
 import {
-  isStripeInvoiceCheckoutAllowed,
+  connectApplicationFeeAmount,
   STRIPE_INVOICE_FORBIDDEN_MESSAGE,
 } from "@/lib/payments/stripe-invoice-access";
 import { appUrl, getStripe, isStripeConfigured } from "@/lib/stripe";
@@ -15,8 +16,9 @@ function toCents(amount: number) {
 }
 
 export async function createInvoiceStripeCheckout(companyId: string, invoiceId: string) {
-  // Compte Stripe de la plateforme : réservé aux entreprises explicitement autorisées.
-  if (!isStripeInvoiceCheckoutAllowed(companyId)) {
+  // Plateforme (liste blanche) → compte Connect actif de CETTE entreprise → sinon refus.
+  const route = await resolveInvoiceStripeRoute(companyId);
+  if (!route) {
     return { error: STRIPE_INVOICE_FORBIDDEN_MESSAGE, forbidden: true as const };
   }
   if (!isStripeConfigured()) {
@@ -49,6 +51,24 @@ export async function createInvoiceStripeCheckout(companyId: string, invoiceId: 
   const base = appUrl();
   const companyName = invoice.company?.name ?? "KlirBuild";
 
+  const amountCents = toCents(total);
+  const routeMeta: Record<string, string> =
+    route.mode === "connect"
+      ? { stripeRoute: "connect", connectAccountId: route.accountId }
+      : { stripeRoute: "platform" };
+  // Charge de destination : la session est créée sur la plateforme, l'argent est
+  // transféré au compte connecté, qui est le marchand affiché (on_behalf_of).
+  const applicationFee =
+    route.mode === "connect" ? connectApplicationFeeAmount(amountCents) : 0;
+  const connectIntentData =
+    route.mode === "connect"
+      ? {
+          on_behalf_of: route.accountId,
+          transfer_data: { destination: route.accountId },
+          ...(applicationFee > 0 ? { application_fee_amount: applicationFee } : {}),
+        }
+      : {};
+
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     line_items: [
@@ -56,7 +76,7 @@ export async function createInvoiceStripeCheckout(companyId: string, invoiceId: 
         quantity: 1,
         price_data: {
           currency,
-          unit_amount: toCents(total),
+          unit_amount: amountCents,
           product_data: {
             name: `Facture ${invoice.number}`,
             description: `${companyName} — ${invoice.client?.name ?? "Client"}`,
@@ -73,13 +93,16 @@ export async function createInvoiceStripeCheckout(companyId: string, invoiceId: 
       companyId,
       invoiceId: invoice.id,
       invoiceNumber: invoice.number,
+      ...routeMeta,
     },
     payment_intent_data: {
       metadata: {
         purpose: INVOICE_PAYMENT_PURPOSE,
         companyId,
         invoiceId: invoice.id,
+        ...routeMeta,
       },
+      ...connectIntentData,
     },
   });
 
@@ -92,6 +115,7 @@ export async function createInvoiceStripeCheckout(companyId: string, invoiceId: 
     url: session.url,
     sessionId: session.id,
     invoiceNumber: invoice.number,
+    route: route.mode,
   };
 }
 
@@ -146,7 +170,7 @@ export async function syncInvoicePaymentFromCheckoutSession(session: Stripe.Chec
         amount: amountTotal,
         currency: (session.currency ?? invoice.currency ?? "cad").toUpperCase(),
         status: "succeeded",
-        method: "stripe",
+        method: session.metadata?.stripeRoute === "connect" ? "stripe_connect" : "stripe",
         stripeSessionId: session.id,
         stripePaymentIntentId: paymentIntentId,
       },

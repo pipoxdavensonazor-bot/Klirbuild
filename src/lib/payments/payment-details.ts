@@ -403,6 +403,8 @@ export function paymentMethodLabel(method: string | null | undefined): string {
   switch (method) {
     case "stripe":
       return "Carte (Stripe)";
+    case "stripe_connect":
+      return "Carte (Stripe Connect)";
     case "carte":
       return "Carte";
     case "manual":

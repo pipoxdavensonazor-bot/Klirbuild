@@ -501,8 +501,12 @@ model CompanyPaymentSettings {
   bankTransitNumber      String?
   bankAccountNumber      String?
   paymentInstructions    String?
-  /// Réservé : compte Stripe Connect de l'entreprise (non utilisé pour l'instant).
-  stripeConnectAccountId String?
+  /// Compte Stripe Connect Express de l'entreprise (acct_…). Un compte n'appartient qu'à une entreprise.
+  stripeConnectAccountId        String?   @unique
+  stripeConnectChargesEnabled   Boolean   @default(false)
+  stripeConnectPayoutsEnabled   Boolean   @default(false)
+  stripeConnectDetailsSubmitted Boolean   @default(false)
+  stripeConnectStatusUpdatedAt  DateTime?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 }
