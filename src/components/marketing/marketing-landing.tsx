@@ -44,6 +44,7 @@ export function MarketingLanding() {
     ? ({ target: "_blank", rel: "noreferrer" } as const)
     : {};
   const loginHref = withTrackingQuery("/login", searchParams);
+  const pricingHref = withTrackingQuery("/pricing", searchParams, { lang });
   const langHref = withTrackingQuery(here, searchParams, { lang: otherLang });
 
   return (
@@ -70,6 +71,9 @@ export function MarketingLanding() {
             <a href="#fonctionnalites" className="hover:text-white">
               {t.navFeatures}
             </a>
+            <Link href={pricingHref} className="hover:text-white">
+              {t.navPricing}
+            </Link>
             <a href={demoHref} {...demoLinkProps} className="hover:text-white">
               {t.navContact}
             </a>

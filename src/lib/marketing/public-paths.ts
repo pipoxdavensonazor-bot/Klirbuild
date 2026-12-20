@@ -17,9 +17,10 @@ export const PUBLIC_PATH_PREFIXES = [
   "/accueil",
   "/marketing",
   "/contact",
+  "/pricing",
 ] as const;
 
-export const PUBLIC_EXACT_PATHS = ["/", "/accueil", "/marketing", "/contact"] as const;
+export const PUBLIC_EXACT_PATHS = ["/", "/accueil", "/marketing", "/contact", "/pricing"] as const;
 
 const NATIVE_UA = /Capacitor|KlirBuild\/|Tauri/i;
 

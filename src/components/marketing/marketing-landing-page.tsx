@@ -1,3 +1,4 @@
+import { PRICING_DATE_MODIFIED } from "@/lib/marketing/pricing";
 import { Suspense } from "react";
 import { MarketingLanding } from "@/components/marketing/marketing-landing";
 
@@ -29,6 +30,17 @@ export function MarketingLandingPage() {
             description:
               "ERP chantier, CRM, estimés, CCQ et paiements pour PME construction en Amérique du Nord et aux Caraïbes.",
             url: "https://www.klirline.app",
+            dateModified: PRICING_DATE_MODIFIED,
+            offers: {
+              "@type": "AggregateOffer",
+              priceCurrency: "CAD",
+              lowPrice: "79",
+              highPrice: "299",
+              offerCount: 3,
+              description:
+                "À partir de 79 $ CAD par mois. Essai gratuit de 14 jours. Taxes applicables en sus.",
+              url: "https://klirline.app/pricing",
+            },
             provider: {
               "@type": "Organization",
               name: "Klirline Inc.",
