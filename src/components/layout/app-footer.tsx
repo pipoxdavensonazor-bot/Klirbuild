@@ -156,6 +156,9 @@ export function AppFooter({ className }: { className?: string }) {
         </a>
 
         <div className="flex flex-wrap justify-center gap-4 text-xs text-ink-muted">
+          <Link href="/pricing" className="hover:text-accent-500 hover:underline">
+            Tarifs
+          </Link>
           <Link href="/privacy" className="hover:text-accent-500 hover:underline">
             Confidentialité
           </Link>
