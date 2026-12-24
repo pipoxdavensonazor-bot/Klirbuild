@@ -12,10 +12,12 @@ import { ActiveLiveBanner } from "@/components/meetings/active-live-banner";
 import { PlatformViewingBanner } from "@/components/platform/platform-viewing-banner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const { t } = useI18n();
 
   // Auto-collapse mobile drawer on route change / button navigation
   useEffect(() => {
@@ -38,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <button
             className="flex-1 bg-black/40"
-            aria-label="Close menu"
+            aria-label={t("topbar.closeMenu")}
             onClick={() => setMobileOpen(false)}
           />
         </div>

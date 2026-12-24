@@ -44,23 +44,42 @@ import {
   routeAllowedForPlan,
   type PlanFeatureKey,
 } from "@/lib/billing/plans";
-import { t, type UiKey } from "@/lib/markets/i18n";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const NAV_I18N: Partial<Record<string, UiKey>> = {
-  "/dashboard": "dashboard",
-  "/clients": "clients",
-  "/quotes": "quotes",
-  "/invoices": "invoices",
-  "/projects": "projects",
-  "/timeclock": "timeclock",
-  "/accounting": "accounting",
-  "/meetings": "meetings",
-  "/help": "help",
-  "/settings": "settings",
-  "/markets": "markets",
-  "/compliance": "compliance",
-  "/auto-pilot": "autoPilot",
-  "/billing": "billing",
+const NAV_I18N: Record<string, MessageKey> = {
+  "/dashboard": "nav.dashboard",
+  "/crm": "nav.crm",
+  "/clients": "nav.clients",
+  "/inbox": "nav.inbox",
+  "/quotes": "nav.quotes",
+  "/invoices": "nav.invoices",
+  "/payments": "nav.payments",
+  "/projects": "nav.projects",
+  "/tasks": "nav.tasks",
+  "/timeclock": "nav.timeclock",
+  "/presence": "nav.presence",
+  "/locations": "nav.locations",
+  "/payroll": "nav.payroll",
+  "/accounting": "nav.accounting",
+  "/expenses": "nav.expenses",
+  "/reports/t4": "nav.t4",
+  "/social-ads": "nav.socialAds",
+  "/ads/sponsor": "nav.sponsorAds",
+  "/platform": "nav.platform",
+  "/team-chat": "nav.teamChat",
+  "/meetings": "nav.meetings",
+  "/feed": "nav.feed",
+  "/documents": "nav.documents",
+  "/admin/governance": "nav.governance",
+  "/ai": "nav.ai",
+  "/automations": "nav.automations",
+  "/analytics": "nav.analytics",
+  "/markets": "nav.markets",
+  "/compliance": "nav.compliance",
+  "/auto-pilot": "nav.autoPilot",
+  "/help": "nav.help",
+  "/settings": "nav.settings",
 };
 
 type NavDef = {
@@ -125,7 +144,7 @@ export function AppSidebar({
   const pathname = usePathname();
   const role = useSessionStore((s) => s.role);
   const planId = useSessionStore((s) => s.plan);
-  const locale = useSessionStore((s) => s.locale);
+  const { t } = useI18n();
   const enabledModules = useSessionStore((s) => s.enabledModules);
   const isPlatformAdmin = useSessionStore((s) => s.isPlatformAdmin);
   const plan = getPlan(planId);
@@ -179,7 +198,7 @@ export function AppSidebar({
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
           const i18nKey = NAV_I18N[item.href];
-          const label = i18nKey ? t(locale, i18nKey) : item.label;
+          const label = i18nKey ? t(i18nKey) : item.label;
           return (
             <Link
               key={item.href}
@@ -206,7 +225,7 @@ export function AppSidebar({
           <div className="pt-4">
             {!collapsed ? (
               <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">
-                Modules
+                {t("sidebar.modules")}
               </p>
             ) : null}
             {moduleNav.map((item) => {
@@ -240,22 +259,24 @@ export function AppSidebar({
               onClick={() => setShowLocked((v) => !v)}
               className="mb-2 flex w-full items-center justify-between px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45"
             >
-              <span>Verrouillé ({lockedNav.length})</span>
+              <span>{t("sidebar.locked", { count: lockedNav.length })}</span>
               <Lock className="h-3 w-3" />
             </button>
             {showLocked
               ? lockedNav.map((item) => {
                   const Icon = item.icon;
+                  const lockedKey = NAV_I18N[item.href];
+                  const lockedLabel = lockedKey ? t(lockedKey) : item.label;
                   return (
                     <Link
                       key={item.href}
                       href="/billing"
                       onClick={handleNav}
                       className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/40 hover:bg-white/5"
-                      title={`Upgrade requis — ${item.label}`}
+                      title={t("sidebar.upgradeRequired", { label: lockedLabel })}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
-                      <span className="flex-1">{item.label}</span>
+                      <span className="flex-1">{lockedLabel}</span>
                       <Lock className="h-3 w-3" />
                     </Link>
                   );
@@ -270,10 +291,10 @@ export function AppSidebar({
           <div className="rounded-lg bg-white/10 p-3">
             <div className="mb-1 flex items-center gap-2 text-xs text-accent-300">
               <CalendarDays className="h-3.5 w-3.5" />
-              Plan {plan.name}
+              {t("sidebar.plan", { name: plan.name })}
             </div>
             <p className="text-xs text-white/75">
-              {plan.maxUsers} users · accès filtrés par abonnement
+              {t("sidebar.planUsers", { count: plan.maxUsers })}
             </p>
             {isCentralAdmin ? (
               <Link
@@ -282,7 +303,7 @@ export function AppSidebar({
                 className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-accent-500 hover:underline"
               >
                 <Sparkles className="h-3 w-3" />
-                Gérer l&apos;abonnement KlirBuild →
+                {t("sidebar.manageSubscription")}
               </Link>
             ) : null}
           </div>

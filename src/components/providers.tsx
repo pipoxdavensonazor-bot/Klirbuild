@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { ThemeProvider } from "next-themes";
 import { AndroidBackButton } from "@/components/native/android-back-button";
+import { LocaleProvider } from "@/lib/i18n/client";
+import type { LocaleCode } from "@/lib/i18n/locales";
 
 function markNativeShell() {
   if (typeof window === "undefined") return;
@@ -21,7 +23,13 @@ function markNativeShell() {
   root.classList.toggle("capacitor-ios", native && cap?.getPlatform?.() === "ios");
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  initialLocale,
+}: {
+  children: React.ReactNode;
+  initialLocale?: LocaleCode;
+}) {
   useEffect(() => {
     markNativeShell();
     // Capacitor may inject after first paint
@@ -30,9 +38,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-      <AndroidBackButton />
-      {children}
-    </ThemeProvider>
+    <LocaleProvider initialLocale={initialLocale}>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+        <AndroidBackButton />
+        {children}
+      </ThemeProvider>
+    </LocaleProvider>
   );
 }

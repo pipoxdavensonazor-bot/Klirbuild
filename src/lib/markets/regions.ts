@@ -1,3 +1,5 @@
+import type { LocaleCode } from "@/lib/i18n/locales";
+
 /** KlirBuild Markets Engine — US · Canada · Caribbean */
 
 export type MarketRegionId =
@@ -19,7 +21,8 @@ export type MarketRegionId =
 
 export type CurrencyCode = "CAD" | "USD" | "HTG" | "DOP" | "JMD" | "TTD" | "BBD" | "XCD";
 
-export type LocaleCode = "en" | "fr" | "es";
+/** Langues d'interface (fr, en, es, ht) — voir src/lib/i18n/locales.ts. */
+export type { LocaleCode };
 
 export type TaxLine = {
   code: string;
@@ -166,7 +169,7 @@ export const marketProfiles: MarketProfile[] = [
     country: "United States",
     zone: "united_states",
     currency: "USD",
-    locales: ["en"],
+    locales: ["en", "es"],
     defaultLocale: "en",
     timezone: "America/New_York",
     taxLines: [{ code: "GA-ST", name: "GA Sales Tax", rate: 0.04 }],
@@ -182,7 +185,7 @@ export const marketProfiles: MarketProfile[] = [
     country: "Haiti",
     zone: "caribbean",
     currency: "USD",
-    locales: ["fr", "en"],
+    locales: ["fr", "ht", "en"],
     defaultLocale: "fr",
     timezone: "America/Port-au-Prince",
     taxLines: [{ code: "TCA", name: "TCA", rate: 0.1 }],

@@ -6,6 +6,7 @@ import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api-client";
 import { cn, formatDate } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
 
 type NotificationRow = {
   id: string;
@@ -17,6 +18,7 @@ type NotificationRow = {
 };
 
 export function NotificationsBell() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [unread, setUnread] = useState(0);
@@ -66,7 +68,7 @@ export function NotificationsBell() {
       <Button
         variant="ghost"
         size="icon"
-        aria-label="Notifications"
+        aria-label={t("notifications.title")}
         aria-expanded={open}
         onClick={() => {
           setOpen((v) => !v);
@@ -85,21 +87,21 @@ export function NotificationsBell() {
       {open ? (
         <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-xl border border-border bg-background shadow-lg">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <p className="text-sm font-medium">Notifications</p>
+            <p className="text-sm font-medium">{t("notifications.title")}</p>
             {unread > 0 ? (
               <button
                 type="button"
                 className="text-xs text-brand-700 hover:underline"
                 onClick={() => void markAllRead()}
               >
-                Tout marquer lu
+                {t("notifications.markAllRead")}
               </button>
             ) : null}
           </div>
           <div className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                Aucune notification
+                {t("notifications.empty")}
               </p>
             ) : (
               items.map((n) => {

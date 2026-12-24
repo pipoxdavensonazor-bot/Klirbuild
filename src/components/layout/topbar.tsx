@@ -16,44 +16,48 @@ import { getMarket, marketProfiles, type MarketRegionId } from "@/lib/markets/re
 import type { Role } from "@/types";
 import { ALL_ROLES, roleLabelFr } from "@/lib/workforce/roles";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
+import { translateRole } from "@/lib/i18n/translate";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
-const commands = [
-  { label: "Dashboard", href: "/dashboard" },
-  { label: "Marchés US/CA/Caraïbes", href: "/markets" },
-  { label: "Auto-Pilot", href: "/auto-pilot" },
-  { label: "Conformité", href: "/compliance" },
-  { label: "Abonnement", href: "/billing" },
-  { label: "Construction OS", href: "/construction" },
-  { label: "Chantiers ERP", href: "/construction/jobs" },
-  { label: "Rentabilité chantier", href: "/construction/job-costing" },
-  { label: "Journal de chantier", href: "/construction/daily-logs" },
-  { label: "Planification chantiers", href: "/construction/schedule" },
-  { label: "Liste de déficiences et SST", href: "/construction/punch-list" },
-  { label: "Portail client chantier", href: "/construction/client-portal" },
-  { label: "Estimés construction", href: "/construction/estimates" },
-  { label: "CCQ conformité", href: "/construction/ccq" },
-  { label: "Sous-traitants et conformité", href: "/construction/subcontractors" },
-  { label: "CRM Construction", href: "/construction/crm" },
-  { label: "Paiements chantier", href: "/construction/payments" },
-  { label: "Marketing PME", href: "/construction/marketing" },
-  { label: "Pubs réseaux sociaux", href: "/social-ads" },
-  { label: "Pubs sponsorisées", href: "/ads/sponsor" },
-  { label: "Console plateforme", href: "/platform" },
-  { label: "Rapports T4", href: "/reports/t4" },
-  { label: "IA Chantier", href: "/construction/ai" },
-  { label: "Pointage GPS", href: "/timeclock" },
-  { label: "Localisation chantier", href: "/locations" },
-  { label: "Paie automatique", href: "/payroll" },
-  { label: "Comptabilité & taxes", href: "/accounting" },
-  { label: "Chat sécurisé", href: "/team-chat" },
-  { label: "CRM", href: "/crm" },
-  { label: "Clients", href: "/clients" },
-  { label: "Invoices", href: "/invoices" },
-  { label: "Projects", href: "/projects" },
-  { label: "Klir AI", href: "/ai" },
-  { label: "Mon profil", href: "/profile" },
-  { label: "Settings", href: "/settings" },
-  { label: "Centre d'aide", href: "/help" },
+const commands: { label: string; href: string; key: MessageKey }[] = [
+  { label: "Dashboard", href: "/dashboard", key: "nav.dashboard" },
+  { label: "Marchés US/CA/Caraïbes", href: "/markets", key: "nav.marketsLong" },
+  { label: "Auto-Pilot", href: "/auto-pilot", key: "nav.autoPilot" },
+  { label: "Conformité", href: "/compliance", key: "nav.compliance" },
+  { label: "Abonnement", href: "/billing", key: "nav.billing" },
+  { label: "Construction OS", href: "/construction", key: "nav.construction" },
+  { label: "Chantiers ERP", href: "/construction/jobs", key: "nav.jobs" },
+  { label: "Rentabilité chantier", href: "/construction/job-costing", key: "nav.jobCosting" },
+  { label: "Journal de chantier", href: "/construction/daily-logs", key: "nav.dailyLogs" },
+  { label: "Planification chantiers", href: "/construction/schedule", key: "nav.schedule" },
+  { label: "Liste de déficiences et SST", href: "/construction/punch-list", key: "nav.punchList" },
+  { label: "Portail client chantier", href: "/construction/client-portal", key: "nav.clientPortal" },
+  { label: "Estimés construction", href: "/construction/estimates", key: "nav.estimates" },
+  { label: "CCQ conformité", href: "/construction/ccq", key: "nav.ccq" },
+  { label: "Sous-traitants et conformité", href: "/construction/subcontractors", key: "nav.subcontractors" },
+  { label: "CRM Construction", href: "/construction/crm", key: "nav.constructionCrm" },
+  { label: "Paiements chantier", href: "/construction/payments", key: "nav.constructionPayments" },
+  { label: "Marketing PME", href: "/construction/marketing", key: "nav.marketing" },
+  { label: "Pubs réseaux sociaux", href: "/social-ads", key: "nav.socialAds" },
+  { label: "Pubs sponsorisées", href: "/ads/sponsor", key: "nav.sponsorAds" },
+  { label: "Console plateforme", href: "/platform", key: "nav.platform" },
+  { label: "Rapports T4", href: "/reports/t4", key: "nav.t4" },
+  { label: "IA Chantier", href: "/construction/ai", key: "nav.aiSite" },
+  { label: "Pointage GPS", href: "/timeclock", key: "nav.timeclockGps" },
+  { label: "Localisation chantier", href: "/locations", key: "nav.locationsSite" },
+  { label: "Paie automatique", href: "/payroll", key: "nav.payrollAuto" },
+  { label: "Comptabilité & taxes", href: "/accounting", key: "nav.accountingTaxes" },
+  { label: "Chat sécurisé", href: "/team-chat", key: "nav.teamChat" },
+  { label: "CRM", href: "/crm", key: "nav.crm" },
+  { label: "Clients", href: "/clients", key: "nav.clients" },
+  { label: "Invoices", href: "/invoices", key: "nav.invoices" },
+  { label: "Projects", href: "/projects", key: "nav.projects" },
+  { label: "Klir AI", href: "/ai", key: "nav.klirAi" },
+  { label: "Mon profil", href: "/profile", key: "nav.profile" },
+  { label: "Settings", href: "/settings", key: "nav.settings" },
+  { label: "Centre d'aide", href: "/help", key: "nav.help" },
 ];
 
 const roles: Role[] = ALL_ROLES;
@@ -74,6 +78,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
   const setMarketRegion = useSessionStore((s) => s.setMarketRegion);
   const plan = getPlan(planId);
   const market = getMarket(marketRegion);
+  const { t, locale } = useI18n();
   const showSimulators = showPlanRoleSimulators(userEmail);
 
   const crumbs = useMemo(
@@ -85,11 +90,14 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
     [pathname]
   );
 
-  const filtered = commands.filter(
-    (c) =>
-      c.label.toLowerCase().includes(query.toLowerCase()) &&
-      routeAllowedForPlan(planId, c.href)
-  );
+  const q = query.trim().toLowerCase();
+  const filtered = commands
+    .map((c) => ({ ...c, text: t(c.key) || c.label }))
+    .filter(
+      (c) =>
+        (c.text.toLowerCase().includes(q) || c.label.toLowerCase().includes(q)) &&
+        routeAllowedForPlan(planId, c.href)
+    );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,7 +119,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
           size="icon"
           className="h-9 w-9 shrink-0 lg:hidden"
           onClick={onMenu}
-          aria-label="Ouvrir le menu"
+          aria-label={t("topbar.openMenu")}
         >
           <Menu className="h-4 w-4" />
         </Button>
@@ -142,7 +150,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Rechercher"
+          aria-label={t("topbar.search")}
           className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-slate-50 text-muted-foreground transition hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 md:hidden"
         >
           <Search className="h-4 w-4" />
@@ -154,7 +162,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
           className="ml-auto hidden h-10 w-full max-w-xs items-center gap-2 rounded-md border border-border bg-slate-50 px-3 text-sm text-muted-foreground transition hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 md:ml-0 md:flex"
         >
           <Search className="h-4 w-4" />
-          <span className="flex-1 text-left">Search…</span>
+          <span className="flex-1 text-left">{t("topbar.searchPlaceholder")}</span>
           <kbd className="hidden items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] sm:inline-flex">
             <Command className="h-3 w-3" />K
           </kbd>
@@ -163,7 +171,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
         {showSimulators ? (
           <>
             <select
-              aria-label="Marché"
+              aria-label={t("topbar.market")}
               className="hidden h-9 max-w-[150px] rounded-md border border-border bg-background px-2 text-xs xl:block"
               value={marketRegion}
               onChange={(e) => setMarketRegion(e.target.value as MarketRegionId)}
@@ -176,7 +184,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
             </select>
 
             <select
-              aria-label="Simuler un plan"
+              aria-label={t("topbar.simulatePlan")}
               className="hidden h-9 max-w-[120px] rounded-md border border-border bg-background px-2 text-xs lg:block"
               value={planId}
               onChange={(e) => setPlan(e.target.value as SubscriptionPlanId)}
@@ -189,14 +197,14 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
             </select>
 
             <select
-              aria-label="Simuler un rôle"
+              aria-label={t("topbar.simulateRole")}
               className="hidden h-9 max-w-[160px] rounded-md border border-border bg-background px-2 text-xs md:block"
               value={role}
               onChange={(e) => setRole(e.target.value as Role)}
             >
               {roles.map((r) => (
                 <option key={r} value={r}>
-                  {roleLabelFr(r)}
+                  {translateRole(locale, r, roleLabelFr(r))}
                 </option>
               ))}
             </select>
@@ -208,11 +216,13 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
           size="icon"
           className="h-9 w-9 shrink-0"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          aria-label="Toggle theme"
+          aria-label={t("topbar.toggleTheme")}
         >
           <Sun className="h-4 w-4 dark:hidden" />
           <Moon className="hidden h-4 w-4 dark:block" />
         </Button>
+
+        <LanguageSwitcher className="shrink-0" />
 
         <div className="shrink-0">
           <NotificationsBell />
@@ -229,7 +239,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
             <div className="border-b border-border p-3">
               <Input
                 autoFocus
-                placeholder="Type a command…"
+                placeholder={t("topbar.commandPlaceholder")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -247,12 +257,12 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
                     router.push(item.href);
                   }}
                 >
-                  {item.label}
+                  {item.text}
                 </button>
               ))}
               {filtered.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  No results
+                  {t("topbar.noResults")}
                 </p>
               ) : null}
             </div>

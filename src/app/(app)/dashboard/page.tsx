@@ -27,7 +27,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiUrl } from "@/lib/api-client";
 import type { ActivityItem } from "@/types";
 import { formatMoney } from "@/lib/markets/currency";
-import { t } from "@/lib/markets/i18n";
+import { t as marketT } from "@/lib/markets/i18n";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { getMarket } from "@/lib/markets/regions";
 import { useSessionStore } from "@/lib/workforce/session";
 import { TimeclockDashboardWidget } from "@/components/dashboard/timeclock-dashboard-widget";
@@ -39,7 +41,7 @@ import { formatDate } from "@/lib/utils";
 export default function DashboardPage() {
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const currency = useSessionStore((s) => s.currency);
-  const locale = useSessionStore((s) => s.locale);
+  const { t, locale } = useI18n();
   const autoPilot = useSessionStore((s) => s.autoPilot);
   const market = getMarket(marketRegion);
 
@@ -66,14 +68,14 @@ export default function DashboardPage() {
   return (
     <div>
       <PageHeader
-        title={t(locale, "dashboard")}
+        title={marketT(locale, "dashboard")}
         description={`${market.label} · ${currency} · ${market.invoiceLabel}`}
         actions={
           <>
             <Link href="/markets">
               <Button variant="outline">
                 <Globe2 className="h-4 w-4" />
-                Marchés
+                {t("dashboard.markets")}
               </Button>
             </Link>
             <Link href="/auto-pilot">
@@ -83,7 +85,7 @@ export default function DashboardPage() {
               </Button>
             </Link>
             <Link href="/ai">
-              <Button>Ask Klir AI</Button>
+              <Button>{t("dashboard.askAi")}</Button>
             </Link>
           </>
         }
@@ -97,19 +99,19 @@ export default function DashboardPage() {
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
           <div>
             <p className="font-semibold text-foreground">
-              KlirBuild — unique CA · US · Caraïbes
+              {t("dashboard.uniqueBanner")}
             </p>
-            <p className="text-muted-foreground">{t(locale, "uniquePitch")}</p>
+            <p className="text-muted-foreground">{marketT(locale, "uniquePitch")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <span className="rounded-md bg-white/80 px-2 py-1 text-xs font-medium dark:bg-black/30">
-              Taxes: {market.taxLines.map((x) => x.code).join("+")}
+              {t("dashboard.taxes")}: {market.taxLines.map((x) => x.code).join("+")}
             </span>
             <span className="rounded-md bg-white/80 px-2 py-1 text-xs font-medium dark:bg-black/30">
-              Auto-Pilot: {autoPilot ? "ON" : "OFF"}
+              Auto-Pilot: {autoPilot ? t("dashboard.on") : t("dashboard.off")}
             </span>
             <span className="rounded-md bg-white/80 px-2 py-1 text-xs font-medium dark:bg-black/30">
-              Retainage {market.retainageDefault * 100}%
+              {t("dashboard.retainage")} {market.retainageDefault * 100}%
             </span>
           </div>
         </CardContent>
@@ -129,33 +131,33 @@ export default function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
-          label="Revenue (MTD)"
+          label={t("dashboard.revenueMtd")}
           value={formatMoney(stats.revenue, currency)}
-          hint={`${market.id} · market-aware`}
+          hint={t("dashboard.marketAware", { market: market.id })}
           icon={<Wallet className="h-4 w-4" />}
         />
         <StatCard
-          label="Open invoices"
+          label={t("dashboard.openInvoices")}
           value={String(stats.invoicesOpen)}
-          hint="1 overdue"
+          hint={t("dashboard.overdue")}
           icon={<FileText className="h-4 w-4" />}
         />
         <StatCard
-          label="Clients"
+          label={t("nav.clients")}
           value={String(stats.clients)}
-          hint="1 new lead"
+          hint={t("dashboard.newLead")}
           icon={<Users className="h-4 w-4" />}
         />
         <StatCard
-          label="Active projects"
+          label={t("dashboard.activeProjects")}
           value={String(stats.projects)}
-          hint="On track"
+          hint={t("dashboard.onTrack")}
           icon={<FolderKanban className="h-4 w-4" />}
         />
         <StatCard
-          label="Open tasks"
+          label={t("dashboard.openTasks")}
           value={String(stats.tasksDue)}
-          hint="2 due this week"
+          hint={t("dashboard.dueThisWeek")}
           icon={<CheckSquare className="h-4 w-4" />}
         />
       </div>
@@ -163,7 +165,7 @@ export default function DashboardPage() {
       <div className="mt-6 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Revenue</CardTitle>
+            <CardTitle>{t("dashboard.revenue")}</CardTitle>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -194,22 +196,24 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-accent-500" />
-              AI Summary
+              {t("dashboard.aiSummary")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
-              Pipeline {formatMoney(stats.pipeline, currency)} on {market.label}. Tax
-              stack {market.taxLines.map((x) => x.name).join(" + ")}. Auto-Pilot can
-              convert change orders → {market.invoiceLabel}.
+              {t("dashboard.aiSummaryBody", {
+                pipeline: formatMoney(stats.pipeline, currency),
+                market: market.label,
+                taxes: market.taxLines.map((x) => x.name).join(" + "),
+                invoice: market.invoiceLabel,
+              })}
             </p>
             <p>
-              Focus: collect overdue, run compliance hub, and simulate Auto-Pilot
-              for {market.zone.replace("_", " ")}.
+              {t("dashboard.aiFocus", { zone: t(`zone.${market.zone}` as MessageKey) })}
             </p>
             <Link href="/ai" className="block">
               <Button variant="outline" className="w-full">
-                Open full assistant
+                {t("dashboard.openAssistant")}
               </Button>
             </Link>
           </CardContent>
@@ -219,7 +223,7 @@ export default function DashboardPage() {
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Recent activity</CardTitle>
+            <CardTitle>{t("dashboard.recentActivity")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {stats.activities.map((item) => (
@@ -242,16 +246,16 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Quick actions</CardTitle>
+            <CardTitle>{t("dashboard.quickActions")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
             {[
-              ["Marchés US/CA/CB", "/markets"],
-              ["Auto-Pilot", "/auto-pilot"],
-              ["Conformité", "/compliance"],
-              ["New quote", "/quotes"],
-              ["New invoice", "/invoices"],
-              ["Build automation", "/automations"],
+              [t("nav.markets"), "/markets"],
+              [t("nav.autoPilot"), "/auto-pilot"],
+              [t("nav.compliance"), "/compliance"],
+              [t("dashboard.newQuote"), "/quotes"],
+              [t("dashboard.newInvoice"), "/invoices"],
+              [t("dashboard.buildAutomation"), "/automations"],
             ].map(([label, href]) => (
               <Link
                 key={href}
