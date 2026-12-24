@@ -105,7 +105,8 @@ export function SocialAdsPageClient() {
       setCampaigns(data.campaigns ?? []);
       setKlirline(data.klirline ?? null);
       setZernio(data.zernio ?? null);
-      setProvider(data.provider === "zernio" ? "zernio" : "free");
+      // Connexion directe toujours : aucun intermédiaire côté client.
+      setProvider("free");
       if (data.error) setMessage(data.error);
       if (!selectedAccount) {
         const first = list.find((a) => a.status === "connected") ?? list[0];
@@ -136,10 +137,7 @@ export function SocialAdsPageClient() {
     const connected = searchParams.get("connected");
     const error = searchParams.get("error");
     if (connected) {
-      const via =
-        searchParams.get("provider") === "zernio" || provider === "zernio"
-          ? "Zernio"
-          : "KlirBuild";
+      const via = "KlirBuild";
       setMessage(
         `Compte ${PLATFORM_LABELS[connected as keyof typeof PLATFORM_LABELS] ?? connected} connecté via ${via}.`
       );
@@ -335,7 +333,7 @@ export function SocialAdsPageClient() {
     <div>
       <PageHeader
         title="Marketing et promotion"
-        description="Connexions, Lives gratuits, planification et annonces — 100 % gratuit sans clé ; Zernio en option."
+        description="Inclus dans le forfait Business, sans intermédiaire — connexion directe de vos comptes, Lives, planification et annonces."
         actions={
           canLaunch ? (
             <div className="flex gap-2">
@@ -373,12 +371,11 @@ export function SocialAdsPageClient() {
 
       {provider !== "zernio" && !message ? (
         <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
-          Mode gratuit — connectez vos pages en 1 étape (onglet Connexions), lancez un Live à
-          0 $ ci-dessous, ou utilisez{" "}
-          <a href="/ads/sponsor" className="font-medium underline">
-            Pubs sponsorisées
-          </a>{" "}
-          (inventaire KlirBuild). Zernio reste optionnel.
+          <strong>Marketing PME inclus dans Business, sans intermédiaire.</strong> Connectez
+          directement vos comptes (Facebook, Instagram, LinkedIn, TikTok, YouTube…) en 1 étape
+          dans l&apos;onglet Connexions : nom de page / profil et flux RTMP. Vos annonces sont
+          enregistrées dans Marketing, prêtes à publier en 1 clic, et vos lives sont annoncés
+          automatiquement sur les comptes connectés.
         </div>
       ) : null}
 
@@ -454,7 +451,7 @@ export function SocialAdsPageClient() {
           ) : (
           <Card>
             <CardHeader>
-              <CardTitle>Comptes entreprise</CardTitle>
+              <CardTitle>Comptes entreprise — connexion directe</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {accounts
@@ -491,7 +488,7 @@ export function SocialAdsPageClient() {
                           onClick={() => setFreeConnectFor(account.platform)}
                         >
                           <Link2 className="h-3.5 w-3.5" />
-                          Connecter (gratuit)
+                          Connecter directement
                         </Button>
                       ) : null}
                       {account.status === "needs_reauth" ? (
@@ -538,7 +535,7 @@ export function SocialAdsPageClient() {
                         setFreeConnectFor(null);
                         setMessage("");
                         setNotice(
-                          `${PLATFORM_LABELS[account.platform]} connecté — gratuit.`
+                          `${PLATFORM_LABELS[account.platform]} connecté directement.`
                         );
                       }}
                     />
@@ -614,7 +611,7 @@ export function SocialAdsPageClient() {
                 {accessLabel ? (
                   <p className="text-xs text-muted-foreground">
                     Accès {accessLabel} — textes, photos, tableau et commentaires synchronisés
-                    via {provider === "zernio" ? "Zernio" : "Klirline.ca"}.
+                    dans KlirBuild.
                   </p>
                 ) : null}
               </>

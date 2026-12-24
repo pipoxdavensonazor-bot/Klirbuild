@@ -74,7 +74,7 @@ describe("/api/live/social (mode gratuit)", () => {
     const res = await post({ action: "oauth_url", platform: "instagram" });
     const data = await res.json();
     expect(res.status).toBe(200);
-    expect(data).toEqual({ freeConnect: true, platform: "instagram", provider: "free" });
+    expect(data).toMatchObject({ freeConnect: true, platform: "instagram", provider: "free" });
     expect(JSON.stringify(data)).not.toContain("klirline.ca");
     expect(data.oauthUrl).toBeUndefined();
   });

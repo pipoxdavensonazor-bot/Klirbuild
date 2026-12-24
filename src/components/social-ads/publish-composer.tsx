@@ -180,12 +180,12 @@ export function SocialPublishComposer({
           Planification — publication multi-réseaux
           {zernioEnabled ? (
             <span className="rounded-full bg-[#1e1e1e] px-2 py-0.5 text-[10px] font-medium text-white">
-              Zernio
+              Publication directe
             </span>
           ) : null}
         </h2>
         <p className="mt-1 text-xs text-[#6b7280]">
-          Rédigez une fois, publiez partout — comme Metricool ou Zernio.
+          Rédigez une fois, préparez pour tous vos réseaux — inclus dans Business, sans intermédiaire.
         </p>
       </div>
 
@@ -402,13 +402,13 @@ export function SocialPublishComposer({
           </p>
           {nextSlot ? (
             <p className="text-xs text-brand-700">
-              Prochain créneau Zernio : {new Date(nextSlot).toLocaleString("fr-CA")}
+              Prochain créneau recommandé : {new Date(nextSlot).toLocaleString("fr-CA")}
             </p>
           ) : null}
           <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {slots.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Créneaux recommandés par plateforme (style Metricool).
+                Créneaux recommandés par plateforme.
               </p>
             ) : (
               slots.map((slot) => (

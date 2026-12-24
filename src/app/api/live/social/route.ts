@@ -14,11 +14,9 @@ import {
 } from "@/lib/meetings/live-social";
 import { safeHttpsUrl } from "@/lib/meetings/free-live";
 import {
-  getZernioConnectUrl,
   isZernioEnabled,
   publishViaZernio,
 } from "@/lib/social-ads/zernio-service";
-import { ensureConnectionSlot } from "@/lib/social-ads/zernio-connections-service";
 
 export const runtime = "nodejs";
 
@@ -46,7 +44,9 @@ export async function GET() {
   const destinations = await listLiveSocialDestinations(ctx.enriched.companyId);
   return NextResponse.json({
     destinations,
-    provider: isZernioEnabled() ? "zernio" : "free",
+    // Connexion toujours directe dans KlirBuild (sans intermédiaire).
+    provider: "free",
+    connectionMode: "direct",
     platforms: [...LIVE_SOCIAL_PLATFORMS],
   });
 }
@@ -59,9 +59,6 @@ export async function POST(request: Request) {
   const action = typeof body.action === "string" ? body.action : "";
   const companyId = ctx.enriched.companyId;
   const companyName = ctx.companyName;
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://klirline.app";
-  const callbackUrl = `${appUrl}/api/social-ads/callback`;
 
   if (action === "oauth_url") {
     const platform =
@@ -69,19 +66,14 @@ export async function POST(request: Request) {
     if (!isLiveSocialPlatform(platform)) {
       return NextResponse.json({ error: "Plateforme invalide." }, { status: 400 });
     }
-    if (isZernioEnabled()) {
-      await ensureConnectionSlot(companyId, platform, companyName);
-      const redirectUrl = `${callbackUrl}?company_id=${encodeURIComponent(companyId)}&return=/feed`;
-      const { authUrl } = await getZernioConnectUrl(
-        companyId,
-        companyName,
-        platform,
-        redirectUrl
-      );
-      return NextResponse.json({ oauthUrl: authUrl, provider: "zernio" });
-    }
-    // Mode gratuit : pas de redirection externe — le formulaire de connexion s'ouvre dans KlirBuild.
-    return NextResponse.json({ freeConnect: true, platform, provider: "free" });
+    // Connexion directe : le formulaire s'ouvre dans KlirBuild, aucune redirection externe,
+    // même si une API de publication est configurée.
+    return NextResponse.json({
+      freeConnect: true,
+      platform,
+      provider: "free",
+      connectionMode: "direct",
+    });
   }
 
   if (action === "connect_free") {
@@ -177,12 +169,38 @@ export async function POST(request: Request) {
 
     const content = liveAnnounceMessage({ title, liveUrl, companyName });
 
-    if (!isZernioEnabled()) {
+    // Publication directe seulement si l'API de publication est active et que tous les comptes
+    // ciblés y sont reliés ; sinon annonce enregistrée dans Marketing, prête à partager.
+    const directPublish =
+      isZernioEnabled() &&
+      accounts.every((a) => a.managedBy === "zernio" && Boolean(a.zernioAccountId));
+
+    if (!directPublish) {
+      for (const account of accounts) {
+        try {
+          await prisma.socialAdCampaignRecord.create({
+            data: {
+              companyId,
+              accountId: account.id,
+              name: `Annonce live — ${title}`.slice(0, 160),
+              platform: account.platform,
+              objective: "live_announce",
+              status: "draft",
+              dailyBudget: 0,
+              content,
+              publishMode: "manual_ready",
+              startDate: new Date(),
+            },
+          });
+        } catch {
+          /* suivi best effort */
+        }
+      }
       return NextResponse.json({
         ok: true,
         simulated: true,
         message:
-          "Annonce prête : copiez le texte ci-dessous et collez-le dans vos publications (gratuit, sans Zernio).",
+          "Annonce prête et enregistrée dans Marketing PME : copiez le texte ci-dessous et collez-le dans vos publications (inclus, sans intermédiaire).",
         content,
         accountIds: accounts.map((a) => a.id),
         destinations: await listLiveSocialDestinations(companyId),

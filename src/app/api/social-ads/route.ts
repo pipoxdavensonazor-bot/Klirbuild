@@ -17,14 +17,12 @@ import {
 } from "@/lib/meetings/live-social";
 import {
   getAudienceRecommendations,
-  getZernioConnectUrl,
   getZernioNextSlot,
   isZernioEnabled,
   publishViaZernio,
   syncZernioAccounts,
 } from "@/lib/social-ads/zernio-service";
 import {
-  ensureConnectionSlot,
   getZernioConnectionsMeta,
   listZernioConnectionTiles,
 } from "@/lib/social-ads/zernio-connections-service";
@@ -108,7 +106,11 @@ export async function GET(request: Request) {
       campaigns,
       connections,
       zernioMeta,
-      provider: zernioEnabled ? "zernio" : "free",
+      // Connexion toujours directe dans KlirBuild (incluse dans Business, sans intermédiaire).
+      // Une API de publication active reste un repli technique côté serveur uniquement.
+      provider: "free",
+      connectionMode: "direct",
+      publishingApiEnabled: zernioEnabled,
       zernio: {
         enabled: zernioEnabled,
         dashboardUrl: "https://zernio.com/dashboard/connections",
@@ -117,9 +119,8 @@ export async function GET(request: Request) {
       },
       klirline: {
         contact: "Contact@klirline.ca",
-        managedBy: isZernioEnabled()
-          ? "Zernio API — publication multi-réseaux"
-          : "Mode gratuit KlirBuild — connexion en 1 étape, sans Zernio",
+        managedBy:
+          "Marketing PME inclus dans Business — connexion directe de vos comptes, sans intermédiaire",
       },
       audience,
       nextSlot,
@@ -165,22 +166,13 @@ export async function POST(request: Request) {
       if (!platformOrKey) {
         return NextResponse.json({ error: "Plateforme requise." }, { status: 400 });
       }
-      if (isZernioEnabled()) {
-        await ensureConnectionSlot(companyId, platformOrKey, companyName);
-        const redirectUrl = `${callbackUrl}?company_id=${encodeURIComponent(companyId)}`;
-        const { authUrl } = await getZernioConnectUrl(
-          companyId,
-          companyName,
-          platformOrKey,
-          redirectUrl
-        );
-        return NextResponse.json({ oauthUrl: authUrl, provider: "zernio" });
-      }
-      // Mode gratuit : formulaire de connexion dans KlirBuild (aucune redirection externe).
+      // Connexion directe : formulaire dans KlirBuild, aucune redirection vers un intermédiaire,
+      // même si une API de publication est configurée en environnement.
       return NextResponse.json({
         freeConnect: true,
         platform: platformOrKey,
         provider: "free",
+        connectionMode: "direct",
       });
     }
 
@@ -240,9 +232,7 @@ export async function POST(request: Request) {
     if (action === "disconnect") {
       const id = typeof body.id === "string" ? body.id : "";
       if (!id) return NextResponse.json({ error: "ID requis." }, { status: 400 });
-      const existing = isZernioEnabled()
-        ? null
-        : await prisma.socialAccountConnection.findFirst({
+      const existing = await prisma.socialAccountConnection.findFirst({
             where: { id, companyId },
             select: { platform: true },
           });
@@ -251,7 +241,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: result.error }, { status: 404 });
       }
       if (existing && isSocialPlatform(existing.platform)) {
-        // Mode gratuit : efface aussi la clé de stream / URL RTMP enregistrées.
+        // Connexion directe : efface aussi la clé de stream / URL RTMP enregistrées.
         await disconnectFreeAccount(companyId, existing.platform);
       }
       return NextResponse.json(result);
@@ -262,11 +252,8 @@ export async function POST(request: Request) {
       if (!id) return NextResponse.json({ error: "ID requis." }, { status: 400 });
       await reauthSocialAccount(companyId, id);
       const platform = (body.platform as SocialPlatform) ?? "meta";
-      if (isZernioEnabled()) {
-        const { authUrl } = await getZernioConnectUrl(companyId, companyName, platform);
-        return NextResponse.json({ oauthUrl: authUrl });
-      }
-      return NextResponse.json({ freeConnect: true, platform });
+      // Réautorisation directe dans KlirBuild (formulaire de connexion), sans intermédiaire.
+      return NextResponse.json({ freeConnect: true, platform, provider: "free" });
     }
 
     if (action === "sync") {
@@ -291,20 +278,59 @@ export async function POST(request: Request) {
     }
 
     if (action === "publish") {
-      if (!isZernioEnabled()) {
+      // Repli technique : la publication directe n'est tentée que si une API de publication est
+      // active ET que tous les comptes ciblés y sont reliés. Sinon (connexion directe incluse),
+      // l'annonce est enregistrée dans Marketing, prête à publier en 1 clic.
+      let directPublish = false;
+      if (isZernioEnabled()) {
+        const ids = Array.isArray(body.accountIds)
+          ? body.accountIds.filter((id: unknown) => typeof id === "string")
+          : typeof body.accountId === "string" && body.accountId
+            ? [body.accountId]
+            : [];
+        if (ids.length) {
+          const targets = await prisma.socialAccountConnection.findMany({
+            where: { id: { in: ids }, companyId, status: "connected" },
+            select: { managedBy: true, zernioAccountId: true },
+          });
+          directPublish =
+            targets.length > 0 &&
+            targets.every((t) => t.managedBy === "zernio" && Boolean(t.zernioAccountId));
+        }
+      }
+      if (!directPublish) {
+        const content = [
+          typeof body.headline === "string" ? body.headline : "",
+          typeof body.primaryText === "string" ? body.primaryText : "",
+          typeof body.callToAction === "string" ? body.callToAction : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        const accountId =
+          typeof body.accountId === "string" && body.accountId
+            ? body.accountId
+            : Array.isArray(body.accountIds) && typeof body.accountIds[0] === "string"
+              ? body.accountIds[0]
+              : "";
         const result = await createSocialCampaign(companyId, {
           name: typeof body.name === "string" ? body.name : "",
-          accountId: typeof body.accountId === "string" ? body.accountId : "",
+          accountId,
           platform: body.platform as SocialPlatform,
           objective: body.objective,
           dailyBudget: typeof body.dailyBudget === "number" ? body.dailyBudget : undefined,
+          content: content || (typeof body.content === "string" ? body.content : undefined),
         });
         if ("error" in result && result.error) {
           return NextResponse.json({ error: result.error }, { status: 400 });
         }
-        return NextResponse.json(result);
+        return NextResponse.json({
+          ...result,
+          simulated: true,
+          content,
+          message:
+            "Annonce enregistrée dans Marketing PME — prête à publier en 1 clic sur vos comptes connectés.",
+        });
       }
-
       const mode = body.mode as "now" | "schedule" | "queue";
       const headline = typeof body.headline === "string" ? body.headline : "";
       const primaryText = typeof body.primaryText === "string" ? body.primaryText : "";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Radio, Square, Video } from "lucide-react";
+import { Check, Copy, Megaphone, Radio, Square, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { FreeJitsiRoomCard } from "@/components/meetings/free-jitsi-room-card";
 import { LiveSocialConnections } from "@/components/meetings/live-social-connections";
 import { apiUrl } from "@/lib/api-client";
 import { jitsiJoinUrl } from "@/lib/meetings/free-live";
+import type { MarketingAnnounceSummary } from "@/lib/meetings/live-marketing-announce";
 import {
   absoluteAppPath,
   copyText,
@@ -22,6 +23,7 @@ type StartedLive = {
   publicPath: string;
   clientPath: string;
   studioUrl: string | null;
+  marketing: MarketingAnnounceSummary | null;
 };
 
 /**
@@ -72,6 +74,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
         publicPath: data.live.publicPath,
         clientPath: data.live.clientPath,
         studioUrl,
+        marketing: (data.announcement?.marketing as MarketingAnnounceSummary | undefined) ?? null,
       });
       setStudioOpen(Boolean(studioUrl));
     } catch {
@@ -163,6 +166,57 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
               </span>
               {live.title}
             </p>
+            {live.marketing?.summary ? (
+              <div
+                className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100"
+                data-testid="live-marketing-announce-status"
+              >
+                <p className="flex items-start gap-2">
+                  <Megaphone className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{live.marketing.summary}</span>
+                </p>
+                {live.marketing.items.length ? (
+                  <ul className="mt-1 flex flex-wrap gap-1.5 pl-6 text-xs">
+                    {live.marketing.items.map((item) => (
+                      <li
+                        key={item.accountId}
+                        className="rounded-full border border-sky-300 bg-white/70 px-2 py-0.5 dark:bg-sky-900/40"
+                      >
+                        {item.label} :{" "}
+                        {item.status === "published"
+                          ? "publié"
+                          : item.status === "failed"
+                            ? "à partager (publication directe indisponible)"
+                            : "prêt à partager"}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {live.marketing.content &&
+                live.marketing.items.some((i) => i.status !== "published") ? (
+                  <div className="mt-2 pl-6">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        if (await copyText(live.marketing?.content ?? "")) {
+                          setCopied("announce");
+                          setTimeout(() => setCopied(null), 1800);
+                        }
+                      }}
+                    >
+                      {copied === "announce" ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      Copier l&apos;annonce (1 clic)
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               {live.studioUrl ? (
                 <Button onClick={() => setStudioOpen((v) => !v)}>
