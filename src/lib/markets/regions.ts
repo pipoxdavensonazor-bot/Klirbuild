@@ -41,7 +41,11 @@ export type CompliancePackId =
   | "hurricane"
   | "work_permit"
   | "t4"
-  | "w2_1099";
+  | "w2_1099"
+  | "rbq_cnesst"
+  | "wsib"
+  | "holdback_ca"
+  | "state_rules";
 
 export type MarketProfile = {
   id: MarketRegionId;
@@ -75,10 +79,10 @@ export const marketProfiles: MarketProfile[] = [
       { code: "QST", name: "TVQ", rate: 0.09975 },
     ],
     payrollRegime: "ca_federal_qc",
-    compliance: ["ccq", "t4"],
+    compliance: ["ccq", "t4", "rbq_cnesst"],
     retainageDefault: 0.1,
     invoiceLabel: "Facture / Progress claim",
-    highlights: ["CCQ", "TPS/TVQ", "T4", "Retenue 10%"],
+    highlights: ["CCQ", "TPS/TVQ", "T4 / Relevé 1", "RBQ / CNESST", "Retenue 10%"],
   },
   {
     id: "CA-ON",
@@ -91,10 +95,10 @@ export const marketProfiles: MarketProfile[] = [
     timezone: "America/Toronto",
     taxLines: [{ code: "HST", name: "HST", rate: 0.13 }],
     payrollRegime: "ca_federal_on",
-    compliance: ["t4"],
+    compliance: ["wsib", "t4", "holdback_ca"],
     retainageDefault: 0.1,
     invoiceLabel: "Invoice / Progress claim",
-    highlights: ["HST 13%", "T4", "Holdback"],
+    highlights: ["HST 13%", "WSIB / OHSA", "T4", "Holdback 10 %"],
   },
   {
     id: "US-FL",
@@ -107,7 +111,7 @@ export const marketProfiles: MarketProfile[] = [
     timezone: "America/New_York",
     taxLines: [{ code: "FL-ST", name: "FL Sales Tax", rate: 0.06 }],
     payrollRegime: "us_federal_state",
-    compliance: ["osha", "lien_us", "w2_1099", "hurricane"],
+    compliance: ["osha", "lien_us", "w2_1099", "hurricane", "state_rules"],
     retainageDefault: 0.1,
     invoiceLabel: "AIA-style Pay Application",
     highlights: ["Sales tax", "OSHA", "Mechanic's lien", "Hurricane season"],
@@ -123,7 +127,7 @@ export const marketProfiles: MarketProfile[] = [
     timezone: "America/New_York",
     taxLines: [{ code: "NY-ST", name: "NY Sales Tax", rate: 0.08875 }],
     payrollRegime: "us_federal_state",
-    compliance: ["osha", "lien_us", "w2_1099"],
+    compliance: ["osha", "lien_us", "w2_1099", "state_rules"],
     retainageDefault: 0.05,
     invoiceLabel: "Pay Application",
     highlights: ["NY sales tax", "OSHA", "W-2 / 1099"],
@@ -139,7 +143,7 @@ export const marketProfiles: MarketProfile[] = [
     timezone: "America/Chicago",
     taxLines: [{ code: "TX-ST", name: "TX Sales Tax", rate: 0.0825 }],
     payrollRegime: "us_federal_state",
-    compliance: ["osha", "lien_us", "w2_1099"],
+    compliance: ["osha", "lien_us", "w2_1099", "state_rules"],
     retainageDefault: 0.1,
     invoiceLabel: "Pay Application",
     highlights: ["TX sales tax", "OSHA", "Lien rights"],
@@ -155,7 +159,7 @@ export const marketProfiles: MarketProfile[] = [
     timezone: "America/Los_Angeles",
     taxLines: [{ code: "CA-ST", name: "CA Sales Tax", rate: 0.0725 }],
     payrollRegime: "us_federal_state",
-    compliance: ["osha", "lien_us", "w2_1099"],
+    compliance: ["osha", "lien_us", "w2_1099", "state_rules"],
     retainageDefault: 0.05,
     invoiceLabel: "Pay Application",
     highlights: ["CA sales tax", "OSHA", "Prevailing wage ready"],
@@ -171,7 +175,7 @@ export const marketProfiles: MarketProfile[] = [
     timezone: "America/New_York",
     taxLines: [{ code: "GA-ST", name: "GA Sales Tax", rate: 0.04 }],
     payrollRegime: "us_federal_state",
-    compliance: ["osha", "lien_us", "w2_1099"],
+    compliance: ["osha", "lien_us", "w2_1099", "state_rules"],
     retainageDefault: 0.1,
     invoiceLabel: "Pay Application",
     highlights: ["GA sales tax", "OSHA"],
@@ -305,6 +309,31 @@ export const marketProfiles: MarketProfile[] = [
     highlights: ["XCD", "VAT 16%", "Island logistics"],
   },
 ];
+
+/** Les 15 codes de marché reconnus (source de vérité pour la validation serveur). */
+export const MARKET_REGION_IDS: MarketRegionId[] = marketProfiles.map((m) => m.id);
+
+export function isMarketRegionId(value: unknown): value is MarketRegionId {
+  return (
+    typeof value === "string" &&
+    (MARKET_REGION_IDS as string[]).includes(value.trim())
+  );
+}
+
+/** Normalise une valeur stockée (base ou locale) vers un marché connu. */
+export function normalizeMarketRegion(
+  value: unknown,
+  fallback: MarketRegionId = "CA-QC"
+): MarketRegionId {
+  return isMarketRegionId(value) ? (value.trim() as MarketRegionId) : fallback;
+}
+
+/** La CCQ (Commission de la construction du Québec) ne s'applique qu'au Québec. */
+export const CCQ_MARKET: MarketRegionId = "CA-QC";
+
+export function isCcqMarket(regionId: string | null | undefined): boolean {
+  return regionId === CCQ_MARKET;
+}
 
 export function getMarket(id: MarketRegionId) {
   return marketProfiles.find((m) => m.id === id) ?? marketProfiles[0];

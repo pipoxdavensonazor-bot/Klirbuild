@@ -525,3 +525,29 @@ export function constructionKpis() {
     ).length,
   };
 }
+
+export type ConstructionNavItem = (typeof constructionNav)[number];
+
+/**
+ * Sous-menu Construction OS selon le marché : l'onglet « CCQ » n'existe qu'au
+ * Québec (CA-QC). Ailleurs, il est remplacé par « Conformité » (/compliance),
+ * qui présente la conformité locale du marché actif.
+ */
+export function constructionNavForMarket(
+  regionId: string | null | undefined
+): ConstructionNavItem[] {
+  if (regionId === "CA-QC") return constructionNav;
+  return constructionNav.map((item) =>
+    item.href === "/construction/ccq"
+      ? { href: "/compliance", label: "Conformité" }
+      : item
+  );
+}
+
+export function constructionSubnavSubtitle(
+  regionId: string | null | undefined
+): string {
+  return regionId === "CA-QC"
+    ? "ERP · CRM · IA · CCQ · Paiements · Marketing — PME Canada"
+    : "ERP · CRM · IA · Conformité · Paiements · Marketing — PME construction";
+}
