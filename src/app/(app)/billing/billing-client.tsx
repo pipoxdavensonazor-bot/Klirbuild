@@ -16,6 +16,7 @@ import {
 import { apiUrl } from "@/lib/api-client";
 import { EnterpriseContactForm } from "@/components/billing/enterprise-contact-form";
 import { useSessionStore } from "@/lib/workforce/session";
+import { isCcqMarket } from "@/lib/markets/regions";
 import { cn } from "@/lib/utils";
 
 type StripeStatus = {
@@ -30,6 +31,7 @@ type StripeStatus = {
 
 export default function BillingPage() {
   const searchParams = useSearchParams();
+  const marketRegion = useSessionStore((s) => s.marketRegion);
   const planId = useSessionStore((s) => s.plan);
   const billingCycle = useSessionStore((s) => s.billingCycle);
   const subscriptionStatus = useSessionStore((s) => s.subscriptionStatus);
@@ -462,7 +464,7 @@ export default function BillingPage() {
                 ["Localisation live", false, true, true, true],
                 ["Paie + T4", false, true, true, true],
                 ["Comptabilité", false, true, true, true],
-                ["Construction OS + CCQ", false, true, true, true],
+                [isCcqMarket(marketRegion) ? "Construction OS + CCQ" : "Construction OS + Conformité", false, true, true, true],
                 ["IA", false, true, true, true],
                 ["Pubs réseaux", false, false, true, true],
                 ["Automatisations", false, false, true, true],

@@ -1,3 +1,4 @@
+import { normalizeMarketRegion } from "@/lib/markets/regions";
 import { NextResponse } from "next/server";
 import { enrichSession, getRequestSession, hasDatabase } from "@/lib/auth/auth-service";
 import { prisma } from "@/lib/db";
@@ -68,7 +69,7 @@ export async function GET() {
         companyName: company.name,
         plan: company.plan,
         subscriptionStatus: company.subscriptionStatus,
-        marketRegion: (company.marketRegion || "CA-QC") as MarketRegionId,
+        marketRegion: normalizeMarketRegion(company.marketRegion),
         employeeId: employee?.id ?? null,
         enabledModules: company.enabledModules?.length
           ? company.enabledModules

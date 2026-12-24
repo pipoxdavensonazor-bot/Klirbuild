@@ -12,7 +12,12 @@ import { Input } from "@/components/ui/input";
 import { useSessionStore } from "@/lib/workforce/session";
 import { getPlan, routeAllowedForPlan, type SubscriptionPlanId } from "@/lib/billing/plans";
 import { showPlanRoleSimulators } from "@/lib/demo/show-simulators";
-import { getMarket, marketProfiles, type MarketRegionId } from "@/lib/markets/regions";
+import {
+  getMarket,
+  isCcqMarket,
+  marketProfiles,
+  type MarketRegionId,
+} from "@/lib/markets/regions";
 import type { Role } from "@/types";
 import { ALL_ROLES, roleLabelFr } from "@/lib/workforce/roles";
 import { cn } from "@/lib/utils";
@@ -85,8 +90,16 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
     [pathname]
   );
 
-  const filtered = commands.filter(
-    (c) =>
+  // « CCQ conformité » uniquement au Québec ; ailleurs « Conformité marché ».
+  const marketCommands = commands.map((c) =>
+    c.href === "/construction/ccq" && !isCcqMarket(marketRegion)
+      ? { label: "Conformité marché", href: "/compliance" }
+      : c
+  );
+
+  const filtered = marketCommands.filter(
+    (c, index, all) =>
+      all.findIndex((o) => o.href === c.href && o.label === c.label) === index &&
       c.label.toLowerCase().includes(query.toLowerCase()) &&
       routeAllowedForPlan(planId, c.href)
   );
