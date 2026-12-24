@@ -18,6 +18,10 @@ import {
   type PortalError,
 } from "@/lib/construction/client-portal-service";
 import { isPortalToken } from "@/lib/construction/client-portal-paths";
+import {
+  parsePortalSendRequest,
+  sendPortalLinkEmail,
+} from "@/lib/construction/client-portal-send";
 import { isDailyLogPhotoId } from "@/lib/construction/daily-log-validation";
 import {
   MARKETING_UPLOAD_TYPES,
@@ -161,5 +165,36 @@ export async function publicPortalSignResponse(token: string, request: Request) 
     return jsonOk({ receipt: result }, 201);
   } catch (error) {
     return unexpectedPublicFailure("portal-sign", error);
+  }
+}
+
+export async function sendPortalLinkResponse(id: string, request: Request) {
+  const access = await requireConstructionAccess();
+  if (access instanceof NextResponse) return access;
+  if (!isRecordId(id)) return jsonError(LINK_NOT_FOUND);
+  const parsed = parsePortalSendRequest(await readBody(request));
+  if (!parsed.ok) return jsonError({ error: parsed.error, code: "VALIDATION" });
+  try {
+    const result = await sendPortalLinkEmail(access.companyId, id, parsed.value);
+    if (!("ok" in result)) {
+      return NextResponse.json(
+        {
+          error: result.error,
+          code: result.code,
+          ...(result.needsRegeneration ? { needsRegeneration: true } : {}),
+          ...(result.regenerated
+            ? { regenerated: true, token: result.token, portalPath: result.portalPath }
+            : {}),
+        },
+        {
+          status: statusFor(result),
+          headers: { "Cache-Control": "private, no-store" },
+        }
+      );
+    }
+    return jsonOk(result);
+  } catch {
+    console.error("[client-portal] send failed");
+    return jsonError(TEMPORARILY_UNAVAILABLE);
   }
 }

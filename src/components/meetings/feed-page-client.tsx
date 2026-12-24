@@ -7,6 +7,7 @@ import { RequirePermission } from "@/components/auth/require-permission";
 import { RequirePlan } from "@/components/auth/require-plan";
 import { DailyRoomEmbed } from "@/components/meetings/daily-room-embed";
 import { LiveSocialConnections } from "@/components/meetings/live-social-connections";
+import { ShareLinkMenu } from "@/components/shared/share-link-menu";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -427,6 +428,16 @@ export function FeedPageClient() {
                             Lien public
                           </Button>
                         ) : null}
+                        {p.audience === "public" ? (
+                          <ShareLinkMenu
+                            url={p.live!.publicPath}
+                            title="Live KlirBuild"
+                            text="Suivez le live en direct :"
+                            label="Partager le lien public"
+                            size="sm"
+                            variant="secondary"
+                          />
+                        ) : null}
                         {p.audience === "clients" || p.audience === "public" ? (
                           <Button
                             size="sm"
@@ -442,6 +453,15 @@ export function FeedPageClient() {
                             )}
                             Lien client
                           </Button>
+                        ) : null}
+                        {p.audience === "clients" || p.audience === "public" ? (
+                          <ShareLinkMenu
+                            url={p.live!.clientPath}
+                            title="Live KlirBuild"
+                            text="Suivez le live en direct :"
+                            label="Partager le lien client"
+                            size="sm"
+                          />
                         ) : null}
                       </div>
                     ) : null}

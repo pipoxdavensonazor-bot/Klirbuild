@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Link2, RefreshCw, ShieldOff } from "lucide-react";
+import { Link2, Mail, RefreshCw, ShieldOff } from "lucide-react";
+import { ShareLinkMenu } from "@/components/shared/share-link-menu";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,7 +90,11 @@ async function requestJson(path: string, init?: RequestInit) {
   });
   const body = await parseApiResponse(res);
   if (!res.ok) {
-    throw new Error(typeof body.error === "string" ? body.error : "Demande impossible.");
+    const failure = new Error(
+      typeof body.error === "string" ? body.error : "Demande impossible."
+    ) as Error & { body?: Record<string, unknown> };
+    failure.body = body;
+    throw failure;
   }
   return body;
 }
@@ -122,6 +127,11 @@ export function ClientPortalAdminPage() {
   const [createSigning, setCreateSigning] = useState(true);
   const [photoSelection, setPhotoSelection] = useState<string[]>([]);
   const [origin, setOrigin] = useState("");
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [sendTo, setSendTo] = useState("");
+  const [sendMessage, setSendMessage] = useState("");
+  const [sendRegenerate, setSendRegenerate] = useState(false);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -191,6 +201,14 @@ export function ClientPortalAdminPage() {
     setAllowSigning(selected.allowSigning);
     setPhotoSelection(selected.photoIds);
   }, [selected]);
+
+  useEffect(() => {
+    setEmailOpen(false);
+    setSendRegenerate(false);
+    setSendMessage("");
+    setSendTo(selected?.clientEmail ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id]);
 
   function chooseJob(next: string) {
     setJobId(next);
@@ -327,6 +345,74 @@ export function ClientPortalAdminPage() {
     }
   }
 
+
+  async function sendByEmail(event: FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    setError("");
+    setNotice("");
+    const token = freshTokens[selected.id];
+    if (!token && !sendRegenerate) {
+      setError("Confirmez la régénération du lien pour pouvoir l'envoyer.");
+      return;
+    }
+    setSending(true);
+    try {
+      const body = (await requestJson(
+        `/api/construction/client-portal/${encodeURIComponent(selected.id)}/send`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            to: sendTo.trim(),
+            message: sendMessage.trim() || null,
+            token: token ?? null,
+            regenerateIfNeeded: !token && sendRegenerate,
+          }),
+        }
+      )) as {
+        delivered?: boolean;
+        simulated?: boolean;
+        mailto?: string;
+        regenerated?: boolean;
+        token?: string;
+        to?: string;
+      };
+      if (body.regenerated && body.token) {
+        rememberToken({ id: selected.id, token: body.token } as PortalLink);
+      }
+      if (body.simulated && typeof body.mailto === "string" && body.mailto.startsWith("mailto:")) {
+        window.open(body.mailto, "_blank", "noopener,noreferrer");
+        setNotice(
+          "Envoi simulé (aucun service courriel configuré) : votre logiciel de courriel s'ouvre avec le message."
+        );
+      } else {
+        setNotice(
+          `Lien du portail envoyé à ${body.to ?? sendTo.trim()}.${
+            body.regenerated ? " Un nouveau lien a été généré : l'ancien ne fonctionne plus." : ""
+          }`
+        );
+      }
+      setEmailOpen(false);
+      setSendRegenerate(false);
+      if (body.regenerated) await load(jobId);
+    } catch (err) {
+      const failureBody =
+        err instanceof Error ? (err as Error & { body?: Record<string, unknown> }).body : undefined;
+      if (
+        failureBody?.regenerated === true &&
+        typeof failureBody.token === "string" &&
+        selected
+      ) {
+        rememberToken({ id: selected.id, token: failureBody.token } as PortalLink);
+        setSendRegenerate(false);
+        await load(jobId);
+      }
+      setError(err instanceof Error ? err.message : "Envoi impossible.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   function togglePhoto(id: string) {
     setPhotoSelection((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
@@ -455,6 +541,23 @@ export function ClientPortalAdminPage() {
                 <Button type="button" variant="outline" onClick={() => void copyLink(selected.id)}>
                   Copier
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={selected.status !== "active"}
+                  aria-expanded={emailOpen}
+                  onClick={() => setEmailOpen((v) => !v)}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Envoyer par email
+                </Button>
+                {freshPath ? (
+                  <ShareLinkMenu
+                    url={freshPath}
+                    title={`Portail client — ${selected.jobName}`}
+                    text={`Voici votre portail client pour le chantier ${selected.jobName} :`}
+                  />
+                ) : null}
                 <Button type="button" variant="outline" onClick={() => void regenerateLink()}>
                   <RefreshCw className="h-4 w-4" />
                   Régénérer
@@ -469,6 +572,62 @@ export function ClientPortalAdminPage() {
                   Révoquer
                 </Button>
               </div>
+              {emailOpen ? (
+                <form
+                  className="space-y-3 rounded-lg border border-border bg-muted/30 p-4"
+                  onSubmit={(event) => void sendByEmail(event)}
+                  aria-label="Envoyer le lien du portail par courriel"
+                >
+                  <label className="block text-sm">
+                    Destinataire
+                    <Input
+                      type="email"
+                      required
+                      maxLength={180}
+                      autoComplete="email"
+                      value={sendTo}
+                      onChange={(event) => setSendTo(event.target.value)}
+                      placeholder="client@exemple.com"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    Message (optionnel)
+                    <textarea
+                      className="mt-1 min-h-[88px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      maxLength={2000}
+                      value={sendMessage}
+                      onChange={(event) => setSendMessage(event.target.value)}
+                      placeholder="Bonjour, voici le lien de votre portail client…"
+                    />
+                  </label>
+                  {!fresh ? (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                      <p>
+                        L&apos;adresse complète de ce lien n&apos;est plus disponible (elle n&apos;est
+                        affichée qu&apos;à la création). Pour l&apos;envoyer, un nouveau lien sera
+                        généré : <strong>l&apos;ancien lien cessera de fonctionner</strong>.
+                      </p>
+                      <label className="mt-2 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={sendRegenerate}
+                          onChange={(event) => setSendRegenerate(event.target.checked)}
+                        />
+                        Je confirme : générer un nouveau lien et l&apos;envoyer
+                      </label>
+                    </div>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" disabled={sending || (!fresh && !sendRegenerate)}>
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      {sending ? "Envoi…" : fresh ? "Envoyer" : "Régénérer et envoyer"}
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={() => setEmailOpen(false)}>
+                      Annuler
+                    </Button>
+                  </div>
+                </form>
+              ) : null}
               <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void saveSettings(event)}>
                 <LinkFields
                   label={label}
