@@ -9,6 +9,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { marketingCopy, resolveMarketingLang } from "@/lib/marketing/copy";
+import { useI18n } from "@/lib/i18n/client";
+import { parseLocale } from "@/lib/i18n/locales";
 import { demoBookingHref, isExternalDemoBooking } from "@/lib/marketing/demo-booking";
 import { DEMO_INBOX, demoMailto, parseDemoRequest } from "@/lib/marketing/demo-request";
 import { pickTrackingParams, withTrackingQuery } from "@/lib/marketing/utm";
@@ -16,7 +18,8 @@ import { cn } from "@/lib/utils";
 
 export function DemoContactForm() {
   const searchParams = useSearchParams();
-  const lang = resolveMarketingLang(searchParams.get("lang"));
+  const { locale } = useI18n();
+  const lang = parseLocale(searchParams.get("lang")) ?? resolveMarketingLang(null, locale);
   const t = marketingCopy[lang];
   const tracking = pickTrackingParams(searchParams);
 
@@ -35,7 +38,7 @@ export function DemoContactForm() {
   const demoOpensExternally = isExternalDemoBooking(calendlyHref);
   const mailtoHref = (() => {
     const parsed = parseDemoRequest({
-      name: name || (lang === "en" ? "Name" : "Nom"),
+      name: name || marketingCopy[lang].contactName,
       email: email || "contact@example.com",
       company: company || "Company",
       phone,
@@ -99,9 +102,7 @@ export function DemoContactForm() {
         setError(
           typeof data.error === "string"
             ? data.error
-            : lang === "en"
-              ? "Could not send. Use email instead."
-              : "Envoi impossible. Utilisez le courriel."
+            : t.contactSendFailed
         );
         return;
       }

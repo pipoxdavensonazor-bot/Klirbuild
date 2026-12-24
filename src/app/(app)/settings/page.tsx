@@ -19,6 +19,24 @@ import { IntegrationStatusCards } from "@/components/settings/integration-status
 import { SettingsSecurityPanel } from "@/components/settings/settings-security-panel";
 import { SettingsApiKeysPanel } from "@/components/settings/settings-api-keys-panel";
 import { SettingsAuditLogsPanel } from "@/components/settings/settings-audit-logs-panel";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import type { MessageKey } from "@/lib/i18n/messages";
+
+const TAB_KEYS: Record<(typeof tabs)[number], MessageKey> = {
+  Company: "settings.tab.company",
+  Users: "settings.tab.users",
+  Roles: "settings.tab.roles",
+  Branding: "settings.tab.branding",
+  Security: "settings.tab.security",
+  Notifications: "settings.tab.notifications",
+  "API Keys": "settings.tab.apiKeys",
+  Integrations: "settings.tab.integrations",
+  Languages: "settings.tab.languages",
+  Subscription: "settings.tab.subscription",
+  Modules: "settings.tab.modules",
+  "Audit Logs": "settings.tab.auditLogs",
+};
 
 const tabs = [
   "Company",
@@ -46,6 +64,7 @@ export default function SettingsPage() {
   const subscriptionStatus = useSessionStore((s) => s.subscriptionStatus);
   const setSessionModules = useSessionStore((s) => s.syncProfile);
   const plan = getPlan(planId);
+  const { t } = useI18n();
 
   useEffect(() => {
     void fetch(apiUrl("/api/company"), { credentials: "include" })
@@ -75,7 +94,7 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setModulesMessage(data.error ?? "Enregistrement échoué.");
+        setModulesMessage(data.error ?? t("settings.saveFailed"));
         setEnabledModules(enabledModules);
         return;
       }
@@ -83,9 +102,9 @@ export default function SettingsPage() {
         setEnabledModules(data.company.enabledModules);
         setSessionModules({ enabledModules: data.company.enabledModules });
       }
-      setModulesMessage("Modules mis à jour.");
+      setModulesMessage(t("settings.modulesUpdated"));
     } catch {
-      setModulesMessage("Erreur réseau.");
+      setModulesMessage(t("common.networkError"));
       setEnabledModules(enabledModules);
     } finally {
       setModulesSaving(false);
@@ -95,8 +114,8 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader
-        title="Settings"
-        description="Organization, access, billing, and module flags."
+        title={t("settings.title")}
+        description={t("settings.description")}
       />
 
       <div className="flex flex-col gap-6 lg:flex-row">
@@ -112,14 +131,14 @@ export default function SettingsPage() {
                   : "hover:bg-slate-100 dark:hover:bg-slate-900"
               )}
             >
-              {item}
+              {t(TAB_KEYS[item])}
             </button>
           ))}
         </div>
 
         <Card className="flex-1">
           <CardHeader>
-            <CardTitle>{tab}</CardTitle>
+            <CardTitle>{t(TAB_KEYS[tab])}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {tab === "Company" ? <SettingsCompanyPanel /> : null}
@@ -131,7 +150,7 @@ export default function SettingsPage() {
             {tab === "Branding" ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className="mb-1 text-sm text-muted-foreground">Primary</p>
+                  <p className="mb-1 text-sm text-muted-foreground">{t("settings.primary")}</p>
                   <Input
                     type="color"
                     value={brandingPrimary}
@@ -139,7 +158,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <p className="mb-1 text-sm text-muted-foreground">Accent</p>
+                  <p className="mb-1 text-sm text-muted-foreground">{t("settings.accent")}</p>
                   <Input
                     type="color"
                     value={brandingAccent}
@@ -157,7 +176,7 @@ export default function SettingsPage() {
                     })
                   }
                 >
-                  Save branding
+                  {t("settings.saveBranding")}
                 </Button>
               </div>
             ) : null}
@@ -166,13 +185,18 @@ export default function SettingsPage() {
 
             {tab === "Notifications" ? (
               <div className="space-y-2 text-sm">
-                {["Invoice overdue", "New lead", "Task assigned", "AI digests"].map(
+                {([
+                  "settings.notif.invoiceOverdue",
+                  "settings.notif.newLead",
+                  "settings.notif.taskAssigned",
+                  "settings.notif.aiDigests",
+                ] as MessageKey[]).map(
                   (item) => (
                     <label
                       key={item}
                       className="flex items-center justify-between rounded-lg border border-border p-3"
                     >
-                      <span>{item}</span>
+                      <span>{t(item)}</span>
                       <input type="checkbox" defaultChecked className="h-4 w-4" />
                     </label>
                   )
@@ -185,15 +209,13 @@ export default function SettingsPage() {
                 <ProductionSetupChecklist />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg border border-border p-4 sm:col-span-2">
-                    <p className="font-medium">Courriel par entreprise</p>
+                    <p className="font-medium">{t("settings.companyEmailTitle")}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Chaque compte entreprise envoie les soumissions, factures et invitations
-                      au nom de son organisation. Configurez l&apos;identité dans l&apos;onglet
-                      Company. La plateforme utilise Resend (RESEND_API_KEY sur Netlify).
+                      {t("settings.companyEmailBody")}
                     </p>
                     <p className="mt-2 text-xs">
                       <a href="/inbox" className="text-brand-600 hover:underline">
-                        Ouvrir la boîte courriel →
+                        {t("settings.openInbox")}
                       </a>
                     </p>
                   </div>
@@ -205,27 +227,25 @@ export default function SettingsPage() {
             {tab === "API Keys" ? <SettingsApiKeysPanel /> : null}
 
             {tab === "Languages" ? (
-              <div className="space-y-2 text-sm">
-                <p>EN default · FR-ready i18n structure.</p>
-                <Button variant="outline">English</Button>
-                <Button variant="ghost">Français</Button>
+              <div className="space-y-3 text-sm">
+                <p className="text-muted-foreground">{t("settings.languagesIntro")}</p>
+                <LanguageSwitcher variant="buttons" />
               </div>
             ) : null}
 
             {tab === "Subscription" ? (
               <div className="space-y-3 text-sm">
                 <p>
-                  Plan: <strong>{plan.name}</strong> · {subscriptionStatus}
+                  {t("settings.plan")} <strong>{plan.name}</strong> · {subscriptionStatus}
                 </p>
                 <p className="text-muted-foreground">
-                  {plan.maxUsers === 9999 ? "Illimité" : plan.maxUsers} utilisateurs ·{" "}
-                  {plan.features.length} modules inclus
+                  {t("settings.usersModules", { users: plan.maxUsers === 9999 ? t("settings.unlimited") : plan.maxUsers, modules: plan.features.length })}
                 </p>
                 <div className="flex gap-2">
                   <Link href="/billing">
-                    <Button>Gérer l&apos;abonnement</Button>
+                    <Button>{t("settings.manageSubscription")}</Button>
                   </Link>
-                  <Button variant="outline">Customer portal</Button>
+                  <Button variant="outline">{t("settings.customerPortal")}</Button>
                 </div>
               </div>
             ) : null}
@@ -253,13 +273,13 @@ export default function SettingsPage() {
                         disabled={modulesSaving}
                         onClick={() => void toggleModule(mod.id)}
                       >
-                        {on ? "Enabled" : "Enable"}
+                        {on ? t("settings.enabled") : t("settings.enable")}
                       </Button>
                     </div>
                   );
                 })}
                 <p className="text-xs text-muted-foreground">
-                  Modules enregistrés dans Company.enabledModules (Postgres).
+                  {t("settings.modulesStored")}
                 </p>
               </div>
             ) : null}

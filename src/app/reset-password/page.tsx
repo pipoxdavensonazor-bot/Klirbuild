@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiUrl } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 function ResetInner() {
   const router = useRouter();
@@ -18,11 +20,12 @@ function ResetInner() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { t } = useI18n();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (password !== confirm) {
-      setError("Les mots de passe ne correspondent pas.");
+      setError(t("password.mismatch"));
       return;
     }
     setBusy(true);
@@ -36,13 +39,13 @@ function ResetInner() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Erreur");
+        setError(data.error ?? t("common.error"));
         return;
       }
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Erreur réseau");
+      setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -51,9 +54,9 @@ function ResetInner() {
   if (!token) {
     return (
       <p className="text-sm text-red-700">
-        Lien invalide.{" "}
+        {t("password.invalidLink")}{" "}
         <Link href="/forgot-password" className="underline">
-          Demander un nouveau lien
+          {t("password.requestNewLink")}
         </Link>
       </p>
     );
@@ -63,7 +66,7 @@ function ResetInner() {
     <form onSubmit={(e) => void submit(e)} className="space-y-3">
       <Input
         type="password"
-        placeholder="Nouveau mot de passe (8+)"
+        placeholder={t("password.newPlaceholder")}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         minLength={8}
@@ -71,7 +74,7 @@ function ResetInner() {
       />
       <Input
         type="password"
-        placeholder="Confirmer"
+        placeholder={t("password.confirmPlaceholder")}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         minLength={8}
@@ -79,20 +82,24 @@ function ResetInner() {
       />
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
       <Button className="w-full" disabled={busy}>
-        {busy ? "…" : "Réinitialiser"}
+        {busy ? "…" : t("password.reset")}
       </Button>
     </form>
   );
 }
 
 export default function ResetPasswordPage() {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,_rgba(26,54,93,0.08),_transparent_42%),linear-gradient(180deg,#f5f6f8,#e8ecf1)] dark:bg-slate-950">
       <div className="flex flex-1 items-center justify-center p-4">
-        <Card className="w-full max-w-md">
+        <Card className="relative w-full max-w-md">
+          <div className="absolute right-3 top-3">
+            <LanguageSwitcher />
+          </div>
           <CardHeader className="items-center text-center">
             <KlirBuildLogo className="mb-3 h-[64px] w-[176px]" priority />
-            <CardTitle>Nouveau mot de passe</CardTitle>
+            <CardTitle>{t("password.resetTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
             <Suspense>

@@ -121,11 +121,11 @@ export const useSessionStore = create<SessionState>()(
       setMarketRegion: (requested) => {
         const marketRegion = normalizeMarketRegion(requested);
         const m = getMarket(marketRegion);
+        // La langue d'interface est un choix libre de l'utilisateur : changer de marché ne la modifie pas.
         void persistCompanyMarketRegion(marketRegion);
         set({
           marketRegion,
           currency: m.currency,
-          locale: m.defaultLocale,
         });
       },
       setCurrency: (currency) => set({ currency }),

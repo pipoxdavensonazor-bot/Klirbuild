@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 type SocialIconProps = { className?: string };
 
@@ -126,6 +130,7 @@ const socialLinks = [
 
 /** Dark ink footer — visually distinct from the light page body */
 export function AppFooter({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <footer
       className={cn(
@@ -136,7 +141,7 @@ export function AppFooter({ className }: { className?: string }) {
       <div className="mx-auto flex max-w-[1400px] flex-col items-center gap-4 text-center">
         <p className="text-sm text-white/90">
           <span className="font-semibold text-white">KlirBuild</span>
-          {" développé par "}
+          {" "}{t("footer.developedBy")}{" "}
           <Link
             href="https://www.klirline.ca/"
             className="font-medium text-accent-500 underline-offset-2 hover:underline"
@@ -157,13 +162,13 @@ export function AppFooter({ className }: { className?: string }) {
 
         <div className="flex flex-wrap justify-center gap-4 text-xs text-ink-muted">
           <Link href="/pricing" className="hover:text-accent-500 hover:underline">
-            Tarifs
+            {t("footer.pricing")}
           </Link>
           <Link href="/privacy" className="hover:text-accent-500 hover:underline">
-            Confidentialité
+            {t("footer.privacy")}
           </Link>
           <Link href="/terms" className="hover:text-accent-500 hover:underline">
-            Conditions
+            {t("footer.terms")}
           </Link>
           <Link
             href="https://www.klirline.ca/"
@@ -177,7 +182,7 @@ export function AppFooter({ className }: { className?: string }) {
 
         <div>
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-            Suivez Klirline
+            {t("footer.follow")}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {socialLinks.map(({ label, href, Icon }) => (
@@ -195,6 +200,8 @@ export function AppFooter({ className }: { className?: string }) {
             ))}
           </div>
         </div>
+
+        <LanguageSwitcher tone="dark" />
       </div>
     </footer>
   );

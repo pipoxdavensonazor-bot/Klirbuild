@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import {
   Building2,
   ClipboardList,
@@ -17,6 +18,9 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { marketingCopy, resolveMarketingLang } from "@/lib/marketing/copy";
+import { useI18n } from "@/lib/i18n/client";
+import { parseLocale } from "@/lib/i18n/locales";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { demoBookingHref, isExternalDemoBooking } from "@/lib/marketing/demo-booking";
 import { withTrackingQuery } from "@/lib/marketing/utm";
 
@@ -30,12 +34,18 @@ const FEATURE_ICONS = {
 } as const;
 
 export function MarketingLanding() {
-  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const lang = resolveMarketingLang(searchParams.get("lang"));
+  const { locale, setLocale } = useI18n();
+  const langParam = searchParams.get("lang");
+  // ?lang= prime ; sinon la langue choisie (cookie klirbuild_locale), sinon français.
+  const lang = parseLocale(langParam) ?? resolveMarketingLang(null, locale);
   const t = marketingCopy[lang];
-  const otherLang = lang === "fr" ? "en" : "fr";
-  const here = pathname || "/";
+
+  // Un lien partagé avec ?lang=xx mémorise ce choix pour le reste de l'application.
+  useEffect(() => {
+    const fromUrl = parseLocale(langParam);
+    if (fromUrl && fromUrl !== locale) setLocale(fromUrl);
+  }, [langParam, locale, setLocale]);
 
   const trialHref = withTrackingQuery("/register", searchParams);
   const demoHref = demoBookingHref(searchParams);
@@ -45,7 +55,6 @@ export function MarketingLanding() {
     : {};
   const loginHref = withTrackingQuery("/login", searchParams);
   const pricingHref = withTrackingQuery("/pricing", searchParams, { lang });
-  const langHref = withTrackingQuery(here, searchParams, { lang: otherLang });
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#0A1C31]" lang={t.htmlLang}>
@@ -53,7 +62,7 @@ export function MarketingLanding() {
         href="#contenu"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2"
       >
-        {lang === "fr" ? "Aller au contenu" : "Skip to content"}
+        {t.skipToContent}
       </a>
 
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A1C31]/95 text-white backdrop-blur">
@@ -79,15 +88,7 @@ export function MarketingLanding() {
             </a>
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href={langHref}
-              className="rounded-md px-2 py-1 text-xs font-semibold uppercase tracking-wider text-[#D4AF37] hover:bg-white/10"
-              hrefLang={otherLang}
-              lang={otherLang}
-            >
-              {t.langOther}
-              <span className="sr-only"> — {t.langOtherLabel}</span>
-            </Link>
+            <LanguageSwitcher tone="dark" />
             <Link
               href={loginHref}
               className="text-xs font-medium text-white/85 hover:text-white sm:text-sm"
@@ -154,7 +155,7 @@ export function MarketingLanding() {
                 </a>
               </div>
               <p className="mt-4 text-sm text-white/80">
-                {lang === "fr" ? "Déjà un compte ?" : "Already have an account?"}{" "}
+                {t.alreadyAccount}{" "}
                 <Link href={loginHref} className="text-[#D4AF37] underline-offset-2 hover:underline">
                   {t.login}
                 </Link>

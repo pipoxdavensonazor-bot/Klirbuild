@@ -1,7 +1,16 @@
-export type MarketingLang = "fr" | "en";
+import { parseLocale, type LocaleCode } from "@/lib/i18n/locales";
 
-export function resolveMarketingLang(raw: string | null | undefined): MarketingLang {
-  return raw?.toLowerCase().startsWith("en") ? "en" : "fr";
+export type MarketingLang = LocaleCode;
+
+/**
+ * Langue de la landing : ?lang=fr|en|es|ht (variantes régionales acceptées).
+ * Sans paramètre valide, utilise `fallback` (cookie klirbuild_locale côté client) puis le français.
+ */
+export function resolveMarketingLang(
+  raw: string | null | undefined,
+  fallback?: string | null
+): MarketingLang {
+  return parseLocale(raw) ?? parseLocale(fallback) ?? "fr";
 }
 
 export const marketingCopy = {
@@ -17,17 +26,13 @@ export const marketingCopy = {
     trialShort: "Essai 14 jours",
     demo: "Réserver une démo 30 min",
     demoShort: "Démo 30 min",
-    langOther: "EN",
-    langOtherLabel: "English",
     kicker: "Construction OS · Klirline Inc.",
     heroTitle: "Le système d’exploitation des chantiers.",
-    heroBody:
-      "ERP chantier, CRM, estimés, ordres de changement, CCQ et paiements — une plateforme pour entrepreneurs généraux, rénovateurs et chefs de projet.",
+    heroBody: "ERP chantier, CRM, estimés, ordres de changement, CCQ et paiements — une plateforme pour entrepreneurs généraux, rénovateurs et chefs de projet.",
     trust: "Klirline Inc. · Amérique du Nord & Caraïbes",
     problemKicker: "Le problème",
     problemTitle: "Excel, WhatsApp et des classeurs ne tiennent plus un chantier.",
-    problemBody:
-      "Les PME construction perdent des marges entre l’estimé, le terrain, la facture et la conformité. KlirBuild relie chaque étape — du lead au holdback.",
+    problemBody: "Les PME construction perdent des marges entre l’estimé, le terrain, la facture et la conformité. KlirBuild relie chaque étape — du lead au holdback.",
     problems: [
       {
         title: "Devis déconnectés du réel",
@@ -44,8 +49,7 @@ export const marketingCopy = {
     ],
     solutionKicker: "La solution",
     solutionTitle: "Estimer → vendre → exécuter → facturer → déclarer. Un seul OS.",
-    solutionBody:
-      "KlirBuild est le Construction OS de Klirline Inc. : ERP chantier, CRM, paiements et aide CCQ, avec une IA de chantier pour résumer, alerter et accélérer.",
+    solutionBody: "KlirBuild est le Construction OS de Klirline Inc. : ERP chantier, CRM, paiements et aide CCQ, avec une IA de chantier pour résumer, alerter et accélérer.",
     featuresKicker: "Fonctionnalités",
     featuresTitle: "Tout le cycle du chantier, sans coller cinq logiciels.",
     features: [
@@ -89,13 +93,11 @@ export const marketingCopy = {
       "Québec, Canada, États-Unis & Caraïbes",
     ],
     ctaTitle: "Voyez KlirBuild sur vos chantiers.",
-    ctaBody:
-      "Essai de 14 jours pour démarrer tout de suite, ou démo de 30 minutes avec l’équipe.",
+    ctaBody: "Essai de 14 jours pour démarrer tout de suite, ou démo de 30 minutes avec l’équipe.",
     ctaPrimary: "Commencer l’essai 14 jours",
     ctaSecondary: "Réserver une démo 30 min",
     contactTitle: "Réserver une démo 30 min",
-    contactBody:
-      "Choisissez un créneau de 30 minutes, ou laissez vos coordonnées — on vous revient.",
+    contactBody: "Choisissez un créneau de 30 minutes, ou laissez vos coordonnées — on vous revient.",
     contactCalendly: "Ouvrir le calendrier (30 min)",
     contactName: "Nom",
     contactEmail: "Courriel professionnel",
@@ -108,8 +110,10 @@ export const marketingCopy = {
     contactSuccess: "Demande envoyée. Nous vous contactons sous peu.",
     contactMailtoOpened: "Votre client courriel s’est ouvert. Envoyez le message pour finaliser.",
     backHome: "Retour à l’accueil",
-    legalCcq:
-      "Le module CCQ est une aide à la conformité. Il ne remplace pas les outils ni les déclarations officielles de la Commission de la construction du Québec.",
+    legalCcq: "Le module CCQ est une aide à la conformité. Il ne remplace pas les outils ni les déclarations officielles de la Commission de la construction du Québec.",
+    skipToContent: "Aller au contenu",
+    alreadyAccount: "Déjà un compte ?",
+    contactSendFailed: "Envoi impossible. Utilisez le courriel.",
   },
   en: {
     htmlLang: "en",
@@ -123,17 +127,13 @@ export const marketingCopy = {
     trialShort: "14-day trial",
     demo: "Book a 30-min demo",
     demoShort: "30-min demo",
-    langOther: "FR",
-    langOtherLabel: "Français",
     kicker: "Construction OS · Klirline Inc.",
     heroTitle: "The operating system for the job site.",
-    heroBody:
-      "Job-site ERP, CRM, estimates, change orders, CCQ, and payments — built for general contractors, renovators, and project managers.",
+    heroBody: "Job-site ERP, CRM, estimates, change orders, CCQ, and payments — built for general contractors, renovators, and project managers.",
     trust: "Klirline Inc. · North America & the Caribbean",
     problemKicker: "The problem",
     problemTitle: "Excel, WhatsApp, and binders cannot run a job.",
-    problemBody:
-      "Construction SMBs leak margin between estimate, field, invoice, and compliance. KlirBuild connects every step — from lead to holdback.",
+    problemBody: "Construction SMBs leak margin between estimate, field, invoice, and compliance. KlirBuild connects every step — from lead to holdback.",
     problems: [
       {
         title: "Estimates disconnected from reality",
@@ -150,8 +150,7 @@ export const marketingCopy = {
     ],
     solutionKicker: "The solution",
     solutionTitle: "Estimate → sell → execute → invoice → report. One OS.",
-    solutionBody:
-      "KlirBuild is Klirline Inc.’s Construction OS: job ERP, CRM, payments, and CCQ assistance, plus site AI to summarize, alert, and speed the work.",
+    solutionBody: "KlirBuild is Klirline Inc.’s Construction OS: job ERP, CRM, payments, and CCQ assistance, plus site AI to summarize, alert, and speed the work.",
     featuresKicker: "Features",
     featuresTitle: "The full job cycle — without five disconnected tools.",
     features: [
@@ -212,7 +211,211 @@ export const marketingCopy = {
     contactSuccess: "Request sent. We’ll be in touch shortly.",
     contactMailtoOpened: "Your email app opened. Send the message to finish.",
     backHome: "Back to home",
-    legalCcq:
-      "The CCQ module is a compliance aid. It does not replace official Commission de la construction du Québec tools or filings.",
+    legalCcq: "The CCQ module is a compliance aid. It does not replace official Commission de la construction du Québec tools or filings.",
+    skipToContent: "Skip to content",
+    alreadyAccount: "Already have an account?",
+    contactSendFailed: "Could not send. Use email instead.",
+  },
+  es: {
+    htmlLang: "es",
+    navProduct: "Producto",
+    navFeatures: "Funcionalidades",
+    navContact: "Contacto",
+    navPricing: "Precios",
+    login: "Iniciar sesión",
+    signup: "Crear una cuenta",
+    trial: "Comenzar la prueba de 14 días",
+    trialShort: "Prueba 14 días",
+    demo: "Reservar una demo de 30 min",
+    demoShort: "Demo 30 min",
+    kicker: "Construction OS · Klirline Inc.",
+    heroTitle: "El sistema operativo de las obras.",
+    heroBody: "ERP de obra, CRM, estimados, órdenes de cambio, CCQ y pagos: una plataforma para contratistas generales, renovadores y jefes de proyecto.",
+    trust: "Klirline Inc. · América del Norte y el Caribe",
+    problemKicker: "El problema",
+    problemTitle: "Excel, WhatsApp y las carpetas ya no bastan para llevar una obra.",
+    problemBody: "Las pymes de construcción pierden margen entre el estimado, el terreno, la factura y el cumplimiento. KlirBuild conecta cada etapa, del prospecto a la retención.",
+    problems: [
+      {
+        title: "Estimados desconectados de la realidad",
+        body: "El estimado se queda en un archivo. La obra se desvía. Nadie ve el margen a tiempo.",
+      },
+      {
+        title: "Cambios sin rastro",
+        body: "Un extra verbal, una retención olvidada, un cliente que nunca firmó la orden de cambio.",
+      },
+      {
+        title: "Cumplimiento CCQ fragmentado",
+        body: "Horas, oficios y tarjetas de competencia, demasiadas veces en una hoja de cálculo aparte.",
+      },
+    ],
+    solutionKicker: "La solución",
+    solutionTitle: "Estimar → vender → ejecutar → facturar → declarar. Un solo OS.",
+    solutionBody: "KlirBuild es el Construction OS de Klirline Inc.: ERP de obra, CRM, pagos y ayuda CCQ, con una IA de obra para resumir, alertar y acelerar.",
+    featuresKicker: "Funcionalidades",
+    featuresTitle: "Todo el ciclo de la obra, sin unir cinco programas.",
+    features: [
+      {
+        id: "chantiers",
+        title: "Obras",
+        body: "Obras, presupuesto vs real, avance, documentos, planificación y fichaje GPS vinculados a la obra.",
+      },
+      {
+        id: "estimates",
+        title: "Estimados y extras",
+        body: "Cotizaciones de materiales / mano de obra / subcontratación, luego órdenes de cambio con aprobación del cliente.",
+      },
+      {
+        id: "crm",
+        title: "CRM de construcción",
+        body: "Prospectos, pipeline de licitaciones, clientes propietarios o contratistas generales, seguimientos e historial por proyecto.",
+      },
+      {
+        id: "ccq",
+        title: "CCQ (Quebec)",
+        body: "Oficios, horas declarables, tarjetas de competencia y alertas. Ayuda al cumplimiento; no reemplaza las herramientas oficiales de la CCQ.",
+      },
+      {
+        id: "payments",
+        title: "Pagos y retenciones",
+        body: "Facturación progresiva, anticipos, retención típica del 10 %, historial de pagos de obra.",
+      },
+      {
+        id: "ai",
+        title: "IA de obra",
+        body: "Resumen diario, ayuda al estimado, detección de sobrecostos, borrador de orden de cambio.",
+      },
+    ],
+    audienceKicker: "Para quién",
+    audienceTitle: "Diseñado para pymes de construcción, no para las grandes multinacionales.",
+    audience: [
+      "Contratistas generales",
+      "Renovadores",
+      "Jefes de proyecto / superintendentes",
+      "Quebec, Canadá, Estados Unidos y el Caribe",
+    ],
+    ctaTitle: "Vea KlirBuild en sus obras.",
+    ctaBody: "Prueba de 14 días para empezar ahora mismo, o demo de 30 minutos con el equipo.",
+    ctaPrimary: "Comenzar la prueba de 14 días",
+    ctaSecondary: "Reservar una demo de 30 min",
+    contactTitle: "Reservar una demo de 30 min",
+    contactBody: "Elija un horario de 30 minutos, o déjenos sus datos y le contactaremos.",
+    contactCalendly: "Abrir el calendario (30 min)",
+    contactName: "Nombre",
+    contactEmail: "Correo profesional",
+    contactCompany: "Empresa",
+    contactPhone: "Teléfono (opcional)",
+    contactMessage: "Mensaje (opcional)",
+    contactSubmit: "Enviar la solicitud",
+    contactSending: "Enviando…",
+    contactMailto: "O escribir a Contact@klirline.ca",
+    contactSuccess: "Solicitud enviada. Le contactaremos pronto.",
+    contactMailtoOpened: "Se abrió su aplicación de correo. Envíe el mensaje para finalizar.",
+    backHome: "Volver al inicio",
+    legalCcq: "El módulo CCQ es una ayuda al cumplimiento. No reemplaza las herramientas ni las declaraciones oficiales de la Commission de la construction du Québec.",
+    skipToContent: "Ir al contenido",
+    alreadyAccount: "¿Ya tiene una cuenta?",
+    contactSendFailed: "No se pudo enviar. Use el correo electrónico.",
+  },
+  ht: {
+    htmlLang: "ht",
+    navProduct: "Pwodui",
+    navFeatures: "Fonksyonalite",
+    navContact: "Kontak",
+    navPricing: "Pri",
+    login: "Konekte",
+    signup: "Kreye yon kont",
+    trial: "Kòmanse esè 14 jou a",
+    trialShort: "Esè 14 jou",
+    demo: "Rezève yon demo 30 min",
+    demoShort: "Demo 30 min",
+    kicker: "Construction OS · Klirline Inc.",
+    heroTitle: "Sistèm operasyon chantye yo.",
+    heroBody: "ERP chantye, CRM, estimasyon, òd chanjman, CCQ ak peman — yon platfòm pou kontraktè jeneral, renovatè ak chèf pwojè.",
+    trust: "Klirline Inc. · Amerik di Nò ak Karayib",
+    problemKicker: "Pwoblèm nan",
+    problemTitle: "Excel, WhatsApp ak klasè papye pa ka jere yon chantye ankò.",
+    problemBody: "PME konstriksyon yo pèdi maj ant estimasyon an, teren an, fakti a ak konfòmite a. KlirBuild konekte chak etap — soti nan pwospè rive nan retni.",
+    problems: [
+      {
+        title: "Estimasyon ki pa konekte ak reyalite a",
+        body: "Estimasyon an rete nan yon fichye. Chantye a depaman. Pèsonn pa wè maj la atan.",
+      },
+      {
+        title: "Chanjman san tras",
+        body: "Yon ekstrea vèbal, yon retni bliye, yon kliyan ki pa janm siyen òd chanjman an.",
+      },
+      {
+        title: "Konfòmite CCQ ki gaye",
+        body: "Lè, metye, kat konpetans — twò souvan nan yon fèy kalkil apa.",
+      },
+    ],
+    solutionKicker: "Solisyon an",
+    solutionTitle: "Estime → vann → egzekite → faktire → deklare. Yon sèl OS.",
+    solutionBody: "KlirBuild se Construction OS Klirline Inc. : ERP chantye, CRM, peman ak èd CCQ, ak yon IA chantye pou rezime, avèti ak akselere travay la.",
+    featuresKicker: "Fonksyonalite",
+    featuresTitle: "Tout sik chantye a, san kole senk lojisyèl ansanm.",
+    features: [
+      {
+        id: "chantiers",
+        title: "Chantye",
+        body: "Chantye, bidjè vs reyèl, pwogrè, dokiman, planifikasyon ak pwente GPS ki lye ak chantye a.",
+      },
+      {
+        id: "estimates",
+        title: "Estimasyon ak ekstrea",
+        body: "Deviz materyèl / men-dèv / sou-traitans, epi òd chanjman ak apwobasyon kliyan an.",
+      },
+      {
+        id: "crm",
+        title: "CRM konstriksyon",
+        body: "Pwospè, pipeline apèl dòf, kliyan pwopriyetè oswa kontraktè jeneral, swivi ak istorik pa pwojè.",
+      },
+      {
+        id: "ccq",
+        title: "CCQ (Kebèk)",
+        body: "Metye, lè pou deklare, kat konpetans ak alèt. Èd pou konfòmite — li pa ranplase zouti ofisyèl CCQ yo.",
+      },
+      {
+        id: "payments",
+        title: "Peman ak retni",
+        body: "Faktirasyon pwogresif, akòmpt, retni tipik 10 %, istorik peman chantye.",
+      },
+      {
+        id: "ai",
+        title: "IA chantye",
+        body: "Rezime chak jou, èd pou estimasyon, deteksyon depaman, bouyon òd chanjman.",
+      },
+    ],
+    audienceKicker: "Pou ki moun",
+    audienceTitle: "Fèt pou PME konstriksyon, pa pou gwo konpayi mondyal yo.",
+    audience: [
+      "Kontraktè jeneral",
+      "Renovatè",
+      "Chèf pwojè / sipèentandan",
+      "Kebèk, Kanada, Etazini ak Karayib",
+    ],
+    ctaTitle: "Gade KlirBuild sou chantye ou yo.",
+    ctaBody: "Esè 14 jou pou kòmanse touswit, oswa demo 30 minit ak ekip la.",
+    ctaPrimary: "Kòmanse esè 14 jou a",
+    ctaSecondary: "Rezève yon demo 30 min",
+    contactTitle: "Rezève yon demo 30 min",
+    contactBody: "Chwazi yon lè 30 minit, oswa kite kowòdone ou — n ap rele ou.",
+    contactCalendly: "Louvri kalandriye a (30 min)",
+    contactName: "Non",
+    contactEmail: "Imèl pwofesyonèl",
+    contactCompany: "Antrepriz",
+    contactPhone: "Telefòn (opsyonèl)",
+    contactMessage: "Mesaj (opsyonèl)",
+    contactSubmit: "Voye demann lan",
+    contactSending: "Ap voye…",
+    contactMailto: "Oswa ekri Contact@klirline.ca",
+    contactSuccess: "Demann lan voye. N ap kontakte ou talè.",
+    contactMailtoOpened: "Aplikasyon imèl ou louvri. Voye mesaj la pou fini.",
+    backHome: "Retounen nan paj dakèy",
+    legalCcq: "Modil CCQ a se yon èd pou konfòmite. Li pa ranplase zouti ni deklarasyon ofisyèl Commission de la construction du Québec.",
+    skipToContent: "Ale nan kontni an",
+    alreadyAccount: "Ou gen yon kont deja?",
+    contactSendFailed: "Nou pa t ka voye l. Itilize imèl la.",
   },
 } as const;

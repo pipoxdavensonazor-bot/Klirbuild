@@ -13,6 +13,9 @@ import { useSessionStore } from "@/lib/workforce/session";
 import { roleLabelFr } from "@/lib/workforce/roles";
 import { getMarket, marketProfiles, type MarketRegionId } from "@/lib/markets/regions";
 import { SettingsCompanyPanel } from "@/components/settings/settings-company-panel";
+import { useI18n } from "@/lib/i18n/client";
+import { translateRole } from "@/lib/i18n/translate";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 type CompanyProfile = {
   name: string;
@@ -39,12 +42,13 @@ function companyInitials(name: string) {
 
 export function ProfilePageClient() {
   const fileRef = useRef<HTMLInputElement>(null);
+  const { t, locale } = useI18n();
   const role = useSessionStore((s) => s.role);
   const employeeId = useSessionStore((s) => s.employeeId);
   const userName = useSessionStore((s) => s.userName);
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const setMarketRegion = useSessionStore((s) => s.setMarketRegion);
-  const employee = { name: userName || "Utilisateur", id: employeeId ?? "" };
+  const employee = { name: userName || t("common.user"), id: employeeId ?? "" };
   const market = getMarket(marketRegion);
 
   const [company, setCompany] = useState<CompanyProfile | null>(null);
@@ -78,11 +82,11 @@ export function ProfilePageClient() {
 
   function onLogoFile(file: File) {
     if (!file.type.startsWith("image/")) {
-      setError("Choisissez une image (PNG, JPG, WebP).");
+      setError(t("profile.chooseImage"));
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setError("Image max 2 Mo.");
+      setError(t("profile.imageTooLarge"));
       return;
     }
     const reader = new FileReader();
@@ -90,7 +94,7 @@ export function ProfilePageClient() {
       const url = reader.result as string;
       setCompany((c) => (c ? { ...c, logoUrl: url } : c));
       setError("");
-      setMessage("Logo chargé — cliquez Enregistrer pour sauvegarder.");
+      setMessage(t("profile.logoLoaded"));
     };
     reader.readAsDataURL(file);
   }
@@ -114,13 +118,13 @@ export function ProfilePageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Sauvegarde échouée");
+        setError(typeof data.error === "string" ? data.error : t("profile.saveFailed"));
         return;
       }
-      setMessage("Profil entreprise mis à jour.");
+      setMessage(t("profile.updated"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setSaving(false);
     }
@@ -129,11 +133,11 @@ export function ProfilePageClient() {
   return (
     <div>
       <PageHeader
-        title="Mon profil"
-        description="Logo entreprise, paramètres rapides et identité."
+        title={t("profile.title")}
+        description={t("profile.description")}
         actions={
           <Link href="/settings">
-            <Button variant="outline">Paramètres avancés</Button>
+            <Button variant="outline">{t("profile.advancedSettings")}</Button>
           </Link>
         }
       />
@@ -154,7 +158,7 @@ export function ProfilePageClient() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            title="Cliquez pour changer le logo"
+            title={t("profile.changeLogo")}
             className="group relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-brand-300 bg-white shadow-md transition hover:border-brand-500 hover:ring-4 hover:ring-brand-100 dark:bg-slate-900"
           >
             {company?.logoUrl ? (
@@ -187,24 +191,24 @@ export function ProfilePageClient() {
           />
 
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-semibold">{company?.name ?? "Chargement…"}</h2>
+            <h2 className="text-xl font-semibold">{company?.name ?? t("common.loading")}</h2>
             <p className="text-sm text-muted-foreground">
-              {employee.name} · {roleLabelFr(role)}
+              {employee.name} · {translateRole(locale, role, roleLabelFr(role))}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Cliquez sur le logo pour le modifier · {market.label}
+              {t("profile.clickLogoHint", { market: market.label })}
             </p>
             {company ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 <Input
                   className="max-w-xs"
-                  placeholder="Nom entreprise"
+                  placeholder={t("profile.companyNamePlaceholder")}
                   value={company.name}
                   onChange={(e) => setCompany({ ...company, name: e.target.value })}
                 />
                 <Button disabled={saving} onClick={() => void saveQuick()}>
                   <Save className="h-4 w-4" />
-                  Enregistrer
+                  {t("common.save")}
                 </Button>
               </div>
             ) : null}
@@ -218,14 +222,14 @@ export function ProfilePageClient() {
           onClick={() => setTab("profil")}
         >
           <User className="h-4 w-4" />
-          Mon compte
+          {t("profile.myAccount")}
         </Button>
         <Button
           variant={tab === "entreprise" ? "default" : "outline"}
           onClick={() => setTab("entreprise")}
         >
           <Building2 className="h-4 w-4" />
-          Entreprise & courriel
+          {t("profile.companyEmail")}
         </Button>
       </div>
 
@@ -233,11 +237,11 @@ export function ProfilePageClient() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Paramètres rapides</CardTitle>
+              <CardTitle className="text-base">{t("profile.quickSettings")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <label className="block text-sm">
-                <span className="mb-1 block text-muted-foreground">Région / taxes</span>
+                <span className="mb-1 block text-muted-foreground">{t("profile.regionTaxes")}</span>
                 <select
                   className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                   value={marketRegion}
@@ -252,7 +256,7 @@ export function ProfilePageClient() {
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
-                  <span className="mb-1 block text-muted-foreground">Couleur principale</span>
+                  <span className="mb-1 block text-muted-foreground">{t("profile.primaryColor")}</span>
                   <Input
                     type="color"
                     value={company?.brandingPrimary ?? "#004F6E"}
@@ -262,7 +266,7 @@ export function ProfilePageClient() {
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1 block text-muted-foreground">Couleur accent</span>
+                  <span className="mb-1 block text-muted-foreground">{t("profile.accentColor")}</span>
                   <Input
                     type="color"
                     value={company?.brandingAccent ?? "#D4AF37"}
@@ -273,24 +277,32 @@ export function ProfilePageClient() {
                 </label>
               </div>
               <Button disabled={saving} onClick={() => void saveQuick()}>
-                Sauvegarder
+                {t("profile.save")}
               </Button>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Accès</CardTitle>
+              <CardTitle className="text-base">{t("profile.language")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LanguageSwitcher variant="buttons" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("profile.access")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <p>
-                <span className="text-muted-foreground">Rôle :</span>{" "}
-                <strong>{roleLabelFr(role)}</strong>
+                <span className="text-muted-foreground">{t("profile.role")}</span>{" "}
+                <strong>{translateRole(locale, role, roleLabelFr(role))}</strong>
               </p>
               <p>
-                <span className="text-muted-foreground">Chronomètre & chat :</span> activés
+                <span className="text-muted-foreground">{t("profile.timeclockChat")}</span> {t("profile.featuresEnabled")}
               </p>
               <Link href="/settings" className="inline-block text-brand-600 hover:underline">
-                Gérer utilisateurs et rôles →
+                {t("profile.manageUsers")}
               </Link>
             </CardContent>
           </Card>

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Barlow_Condensed } from "next/font/google";
 import { LoginForm } from "@/components/auth/login-form";
+import { LocalizedText } from "@/components/i18n/localized-text";
 
 const loginDisplay = Barlow_Condensed({
   subsets: ["latin"],
@@ -15,7 +16,7 @@ export default function LoginPage() {
       <Suspense
         fallback={
             <div className="login-shell flex items-center justify-center bg-[#0A1C31] p-8 text-sm text-white">
-              Chargement du chantier…
+              <LocalizedText k="auth.loadingSite" />
             </div>
         }
       >

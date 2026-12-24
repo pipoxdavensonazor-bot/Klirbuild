@@ -9,6 +9,8 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
 import { apiUrl, networkErrorMessage, parseApiResponse } from "@/lib/api-client";
 import { sanitizeNextPath } from "@/lib/auth/safe-next";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 function isNativeShell() {
   if (typeof window === "undefined") return false;
@@ -24,6 +26,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = sanitizeNextPath(searchParams.get("next"));
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -60,7 +63,7 @@ export function LoginForm() {
         });
         const data = await parseApiResponse(res);
         if (!res.ok) {
-          setError(typeof data.error === "string" ? data.error : "Code invalide");
+          setError(typeof data.error === "string" ? data.error : t("auth.invalidCode"));
           return;
         }
         router.push(next);
@@ -77,7 +80,7 @@ export function LoginForm() {
       const data = await parseApiResponse(res);
       if (!res.ok) {
         setError(
-          typeof data.error === "string" ? data.error : "Connexion échouée"
+          typeof data.error === "string" ? data.error : t("auth.loginFailed")
         );
         return;
       }
@@ -125,11 +128,10 @@ export function LoginForm() {
               <KlirBuildLogo className="h-[64px] w-[176px] border border-[#D4AF37]/35 bg-white shadow-soft" priority />
             </div>
             <h1 className="login-welcome-enter-delay max-w-lg font-[family-name:var(--font-login-display)] text-[2.75rem] font-semibold leading-tight tracking-tight text-white">
-              Bienvenue sur le chantier numérique
+              {t("auth.welcomeTitle")}
             </h1>
             <p className="login-welcome-enter-delay max-w-lg text-base leading-relaxed text-white">
-              KlirBuild est conçu pour les entreprises de construction —
-              chantiers, équipes, devis, paie et suivi, au même endroit.
+              {t("auth.welcomeBody")}
             </p>
           </div>
         </section>
@@ -148,6 +150,9 @@ export function LoginForm() {
           </div>
 
           <div className="login-form-enter relative z-10 mx-auto w-full max-w-md rounded-xl border border-[#D4AF37]/25 bg-[#132A4A]/95 p-5 backdrop-blur-sm sm:p-8 lg:bg-[#132A4A]">
+            <div className="mb-3 flex justify-end">
+              <LanguageSwitcher tone="dark" />
+            </div>
             <div className="mb-5 space-y-2 text-center lg:mb-6 lg:text-left">
               <p className="font-[family-name:var(--font-login-display)] text-[11px] font-semibold uppercase tracking-[0.22em] text-[#D4AF37] lg:hidden">
                 Construction OS
@@ -156,15 +161,15 @@ export function LoginForm() {
                 <KlirBuildLogo className="h-[48px] w-[132px] border border-[#D4AF37]/35 bg-white sm:h-[52px] sm:w-[144px]" priority />
               </div>
               <h1 className="font-[family-name:var(--font-login-display)] text-xl font-semibold leading-snug tracking-tight text-white sm:text-2xl lg:hidden">
-                Bienvenue sur le chantier numérique
+                {t("auth.welcomeTitle")}
               </h1>
               <h2 className="hidden font-[family-name:var(--font-login-display)] text-2xl font-semibold tracking-tight text-white lg:block">
-                {requires2fa ? "Vérification 2FA" : "Connexion"}
+                {requires2fa ? t("auth.twoFaTitle") : t("auth.login")}
               </h2>
               <p className="text-sm text-white/85">
                 {requires2fa
-                  ? "Entrez le code à 6 chiffres de votre application d’authentification."
-                  : "Accédez à votre espace chantier KlirBuild."}
+                  ? t("auth.twoFaSubtitle")
+                  : t("auth.loginSubtitle")}
               </p>
             </div>
 
@@ -173,7 +178,7 @@ export function LoginForm() {
                 <>
                   <input
                     type="email"
-                    placeholder="Email"
+                    placeholder={t("auth.email")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -184,7 +189,7 @@ export function LoginForm() {
                   />
                   <input
                     type="password"
-                    placeholder="Mot de passe"
+                    placeholder={t("auth.password")}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -199,7 +204,7 @@ export function LoginForm() {
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  placeholder="Code à 6 chiffres"
+                  placeholder={t("auth.twoFaPlaceholder")}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   required
@@ -212,10 +217,10 @@ export function LoginForm() {
               {error ? <p className="text-sm text-red-700">{error}</p> : null}
               <Button type="submit" className="h-12 w-full text-base" disabled={loading}>
                 {loading
-                  ? "Connexion…"
+                  ? t("auth.loggingIn")
                   : requires2fa
-                    ? "Valider le code"
-                    : "Connexion"}
+                    ? t("auth.twoFaSubmit")
+                    : t("auth.login")}
               </Button>
               {requires2fa ? (
                 <Button
@@ -228,7 +233,7 @@ export function LoginForm() {
                     setError("");
                   }}
                 >
-                  Retour
+                  {t("common.back")}
                 </Button>
               ) : null}
             </form>
@@ -246,26 +251,26 @@ export function LoginForm() {
                       );
                     }}
                   >
-                    Continuer avec Google
+                    {t("auth.continueGoogle")}
                   </Button>
                 ) : null}
                 <div className="mt-4 flex justify-between gap-3 text-xs text-white/80">
                   <Link href="/forgot-password" className="hover:text-white hover:underline">
-                    Mot de passe oublié
+                    {t("auth.forgotPassword")}
                   </Link>
                   <Link href="/register" className="hover:text-white hover:underline">
-                    Créer un compte
+                    {t("auth.createAccount")}
                   </Link>
                 </div>
                 <p className="mt-3 text-center text-xs text-white/70">
                   <Link href="/" className="text-[#D4AF37] hover:underline">
-                    Découvrir KlirBuild
+                    {t("auth.discover")}
                   </Link>
                 </p>
                 {!nativeApp ? (
                   <div className="mt-5 space-y-2 border-t border-white/15 pt-4 lg:mt-6 lg:pt-5">
                     <p className="text-center text-xs font-medium text-white">
-                      Installer l’application
+                      {t("auth.installApp")}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <a
@@ -285,7 +290,7 @@ export function LoginForm() {
                     </div>
                     <p className="text-center text-xs text-white/75">
                       <Link href="/download" className="font-medium text-[#D4AF37] hover:underline">
-                        Toutes les versions
+                        {t("auth.allVersions")}
                       </Link>
                     </p>
                   </div>

@@ -58,16 +58,32 @@ const dict = {
     uniquePitch:
       "El único OS de construcción para Canadá, EE.UU. y el Caribe — impuestos, cumplimiento, divisas y automatización climática en un solo cockpit.",
   },
+  ht: {
+    markets: "Mache",
+    autoPilot: "Auto-Pilot",
+    compliance: "Konfòmite",
+    dashboard: "Tablo bò",
+    billing: "Abònman",
+    settings: "Paramèt",
+    clients: "Kliyan",
+    quotes: "Deviz",
+    invoices: "Fakti",
+    projects: "Pwojè",
+    timeclock: "Pwente",
+    meetings: "Reyinyon",
+    help: "Èd",
+    accounting: "Kontablite",
+    construction: "Construction OS",
+    uniquePitch:
+      "Sèl OS konstriksyon ki fèt pou Kanada, Etazini ak Karayib — taks, konfòmite, lajan ak otomatizasyon meteyo nan yon sèl kokpit.",
+  },
 } as const;
 
 export type UiKey = keyof (typeof dict)["en"];
 
 export function t(locale: LocaleCode, key: UiKey) {
-  return dict[locale][key] ?? dict.en[key];
+  const table: Partial<Record<UiKey, string>> | undefined = (dict as Record<string, Partial<Record<UiKey, string>>>)[locale];
+  return table?.[key] || dict.fr[key] || "";
 }
 
-export const localeLabels: Record<LocaleCode, string> = {
-  en: "English",
-  fr: "Français",
-  es: "Español",
-};
+export { localeLabels } from "@/lib/i18n/locales";

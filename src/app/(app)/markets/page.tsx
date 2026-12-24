@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Globe2, Languages } from "lucide-react";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { Check, Globe2 } from "lucide-react";
 import { RequirePlan } from "@/components/auth/require-plan";
 import { PageHeader, StatCard } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney } from "@/lib/markets/currency";
-import { t, localeLabels } from "@/lib/markets/i18n";
+import { t as marketT } from "@/lib/markets/i18n";
 import {
   calcMarketTaxes,
   getMarket,
@@ -28,9 +30,8 @@ export default function MarketsPage() {
 function MarketsInner() {
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const currency = useSessionStore((s) => s.currency);
-  const locale = useSessionStore((s) => s.locale);
+  const { locale, t } = useI18n();
   const setMarketRegion = useSessionStore((s) => s.setMarketRegion);
-  const setLocale = useSessionStore((s) => s.setLocale);
   const [demoSubtotal, setDemoSubtotal] = useState(10000);
   const market = getMarket(marketRegion);
   const tax = useMemo(
@@ -39,44 +40,34 @@ function MarketsInner() {
   );
 
   const zones = [
-    { id: "canada" as const, label: "Canada" },
-    { id: "united_states" as const, label: "United States" },
-    { id: "caribbean" as const, label: "Caribbean" },
+    { id: "canada" as const, label: t("zone.canada") },
+    { id: "united_states" as const, label: t("zone.united_states") },
+    { id: "caribbean" as const, label: t("zone.caribbean") },
   ];
 
   return (
     <div>
       <PageHeader
-        title={t(locale, "markets")}
-        description={t(locale, "uniquePitch")}
+        title={marketT(locale, "markets")}
+        description={marketT(locale, "uniquePitch")}
         actions={
-          <div className="flex items-center gap-2">
-            <Languages className="h-4 w-4 text-muted-foreground" />
-            <select
-              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as typeof locale)}
-            >
-              {market.locales.map((l) => (
-                <option key={l} value={l}>
-                  {localeLabels[l]}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-col items-end gap-1">
+            <LanguageSwitcher variant="select" />
+            <span className="text-[10px] text-muted-foreground">{t("markets.languageHint")}</span>
           </div>
         }
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Marché actif" value={market.label} hint={market.country} />
-        <StatCard label="Devise" value={currency} hint={market.timezone} />
+        <StatCard label={t("markets.activeMarket")} value={market.label} hint={market.country} />
+        <StatCard label={t("markets.currency")} value={currency} hint={market.timezone} />
         <StatCard
-          label="Taxes"
+          label={t("markets.taxes")}
           value={market.taxLines.map((x) => x.code).join(" + ")}
           hint={`${(market.taxLines.reduce((s, x) => s + x.rate, 0) * 100).toFixed(2)}%`}
         />
         <StatCard
-          label="Retainage"
+          label={t("markets.retainage")}
           value={`${market.retainageDefault * 100}%`}
           hint={market.invoiceLabel}
         />
@@ -129,12 +120,12 @@ function MarketsInner() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Calculateur fiscal — {market.label}</CardTitle>
+            <CardTitle>{t("markets.calculator", { market: market.label })}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <label className="block text-sm">
               <span className="mb-1 block text-muted-foreground">
-                Sous-total ({currency})
+                {t("markets.subtotalWithCurrency", { currency })}
               </span>
               <input
                 type="number"
@@ -145,7 +136,7 @@ function MarketsInner() {
             </label>
             <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
               <div className="flex justify-between">
-                <span>Sous-total</span>
+                <span>{t("markets.subtotal")}</span>
                 <span>{formatMoney(demoSubtotal, currency)}</span>
               </div>
               {tax.lines.map((line) => (
@@ -157,38 +148,33 @@ function MarketsInner() {
                 </div>
               ))}
               <div className="flex justify-between border-t border-border pt-2 font-semibold">
-                <span>Total TTC</span>
+                <span>{t("markets.totalInclTax")}</span>
                 <span>{formatMoney(tax.total, currency)}</span>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Appliqué automatiquement aux devis, factures et pay applications.
+              {t("markets.appliedNote")}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Pourquoi c&apos;est unique</CardTitle>
+            <CardTitle>{t("markets.whyUnique")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p>
-              Les ERP construction US ignorent souvent les Caraïbes. Les outils
-              canadiens s&apos;arrêtent à la CCQ. KlirBuild unifie{" "}
-              <strong className="text-foreground">3 zones</strong> avec un seul
-              cockpit : taxes locales, conformité, devises, ouragans, et Auto-Pilot.
-            </p>
+            <p>{t("markets.whyBody")}</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>Canada : TPS/TVQ/HST, CCQ, T4</li>
-              <li>USA : sales tax état, OSHA, liens, W-2/1099, AIA pay apps</li>
-              <li>Caraïbes : VAT/GCT/ITBIS/TCA, XCD/USD, permis, ouragans</li>
+              <li>{t("markets.whyCanada")}</li>
+              <li>{t("markets.whyUsa")}</li>
+              <li>{t("markets.whyCaribbean")}</li>
             </ul>
             <Button
               onClick={() => setMarketRegion(marketRegion)}
               variant="outline"
               className="w-full"
             >
-              Profil {market.label} actif
+              {t("markets.profileActive", { market: market.label })}
             </Button>
           </CardContent>
         </Card>
