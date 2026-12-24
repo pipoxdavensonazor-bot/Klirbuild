@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Coffee, MapPin, Navigation, Play, ShieldCheck, Timer } from "lucide-react";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -31,6 +33,7 @@ type PayrollSummary = {
 };
 
 export default function TimeclockPage() {
+  const t = useTranslations();
   return (
     <RequirePermission permission="timeclock:use">
       <TimeclockInner />
@@ -39,6 +42,7 @@ export default function TimeclockPage() {
 }
 
 function TimeclockInner() {
+  const t = useTranslations();
   const role = useSessionStore((s) => s.role);
   const isManager = canApp(role, "timeclock:manage");
   const canSeePayroll = canApp(role, "payroll:read");
@@ -107,7 +111,7 @@ function TimeclockInner() {
       lng = pos.coords.longitude;
       setGeoStatus(`GPS ±${Math.round(pos.coords.accuracy)}m`);
     } catch {
-      setGeoStatus("GPS refusé — position du chantier utilisée");
+      setGeoStatus(t("timeclock.geoDenied"));
     }
     return { lat, lng };
   }
@@ -116,7 +120,7 @@ function TimeclockInner() {
     const site = sites.find((s) => s.id === selectedSiteId);
     if (!site) return;
     setBusy(true);
-    setGeoStatus("Récupération GPS…");
+    setGeoStatus(t("timeclock.geoFetching"));
     try {
       const { lat, lng } = await resolveCoords(site);
       const fence = isWithinGeofence({ lat, lng }, site);
@@ -133,7 +137,7 @@ function TimeclockInner() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setGeoStatus(typeof data.error === "string" ? data.error : "Pointage échoué");
+        setGeoStatus(typeof data.error === "string" ? data.error : t("timeclock.clockInFailed"));
         return;
       }
       const entry = data.entry as TimeEntryDto | undefined;
@@ -162,7 +166,7 @@ function TimeclockInner() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setGeoStatus(typeof data.error === "string" ? data.error : "Pause échouée");
+        setGeoStatus(typeof data.error === "string" ? data.error : t("timeclock.breakFailed"));
         return;
       }
       const entry = data.entry as TimeEntryDto | undefined;
@@ -177,7 +181,7 @@ function TimeclockInner() {
   async function clockOut() {
     if (!openEntry) return;
     setBusy(true);
-    setGeoStatus("Arrêt du chronomètre…");
+    setGeoStatus(t("timeclock.stopping"));
     try {
       const site = sites.find((s) => s.id === openEntry.jobSiteId) ?? sites[0];
       const { lat, lng } = site ? await resolveCoords(site) : { lat: 0, lng: 0 };
@@ -194,14 +198,14 @@ function TimeclockInner() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setGeoStatus(typeof data.error === "string" ? data.error : "Sortie échouée");
+        setGeoStatus(typeof data.error === "string" ? data.error : t("timeclock.clockOutFailed"));
         return;
       }
       const pay = data.payroll as { hours: number; grossPay: number } | undefined;
       setGeoStatus(
         pay
           ? `Sortie · ${pay.hours}h · salaire brut ${pay.grossPay.toFixed(2)} $`
-          : "Sortie enregistrée"
+          : t("timeclock.clockedOut")
       );
       await load();
     } finally {
@@ -217,24 +221,24 @@ function TimeclockInner() {
   return (
     <div>
       <PageHeader
-        title="Chronomètre chantier"
-        description="Démarrez le chronomètre à l'arrivée sur chantier. Les heures alimentent automatiquement la paie."
+        title={t("timeclock.title")}
+        description={t("timeclock.description")}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          label="Sur chantier maintenant"
+          label={t("timeclock.onSiteNow")}
           value={String(onSiteNow)}
           icon={<MapPin className="h-4 w-4" />}
         />
         <StatCard
-          label="Chronomètre actif"
+          label={t("timeclock.activeTimer")}
           value={openEntry ? formatElapsed(elapsedMs) : "—"}
-          hint={openEntry ? `${liveHours} h en cours` : "Cliquez Début pour lancer"}
+          hint={openEntry ? t("timeclock.liveHoursHint", { hours: liveHours }) : t("timeclock.clickStartHint")}
           icon={<Timer className="h-4 w-4" />}
         />
         <StatCard
-          label="Geofence"
+          label={t("timeclock.geofence")}
           value="Actif"
           hint="Rayon 120–200 m par site"
           icon={<ShieldCheck className="h-4 w-4" />}
@@ -244,19 +248,19 @@ function TimeclockInner() {
       {canSeePayroll && payroll ? (
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-sm">Paie automatique (admin / comptabilité)</CardTitle>
+            <CardTitle className="text-sm">{t("timeclock.autoPayrollTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <div>
-              <p className="text-xs text-muted-foreground">Heures totales</p>
+              <p className="text-xs text-muted-foreground">{t("timeclock.totalHours")}</p>
               <p className="text-2xl font-semibold">{payroll.totalHours}h</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Masse salariale brute</p>
+              <p className="text-xs text-muted-foreground">{t("timeclock.grossPayroll")}</p>
               <p className="text-2xl font-semibold">{payroll.totalGross.toFixed(2)} $</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Employés</p>
+              <p className="text-xs text-muted-foreground">{t("timeclock.employees")}</p>
               <p className="text-2xl font-semibold">{payroll.employees.length}</p>
             </div>
             {payroll.employees.length > 0 ? (
@@ -281,13 +285,13 @@ function TimeclockInner() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Mon chronomètre</CardTitle>
+            <CardTitle>{t("timeclock.myTimer")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {!openEntry ? (
               <>
                 <label className="block text-sm">
-                  <span className="mb-1 block text-muted-foreground">Chantier</span>
+                  <span className="mb-1 block text-muted-foreground">{t("timeclock.site")}</span>
                   <select
                     className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                     value={selectedSiteId}
@@ -302,7 +306,7 @@ function TimeclockInner() {
                 </label>
                 <Button className="w-full" disabled={busy || !selectedSiteId} onClick={() => void clockIn()}>
                   <Navigation className="h-4 w-4" />
-                  Début (GPS)
+                  {t("timeclock.startGps")}
                 </Button>
               </>
             ) : (
@@ -374,7 +378,7 @@ function TimeclockInner() {
           </CardHeader>
           <CardContent className="space-y-3">
             {entries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun pointage enregistré.</p>
+              <p className="text-sm text-muted-foreground">{t("timeclock.empty")}</p>
             ) : (
               entries.map((entry) => (
                 <div

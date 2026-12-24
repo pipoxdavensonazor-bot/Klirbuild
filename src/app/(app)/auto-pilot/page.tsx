@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useMemo, useState } from "react";
 import {
   Bot,
@@ -22,14 +24,16 @@ import { useSessionStore } from "@/lib/workforce/session";
 import { cn } from "@/lib/utils";
 
 export default function AutoPilotPage() {
+  const ti = useTranslations();
   return (
-    <RequirePlan feature="auto_pilot" title="Auto-Pilot — plan Business+">
+    <RequirePlan feature="auto_pilot" title={ti("autopilot.planTitle")}>
       <AutoPilotInner />
     </RequirePlan>
   );
 }
 
 function AutoPilotInner() {
+  const ti = useTranslations();
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const locale = useSessionStore((s) => s.locale);
   const autoPilot = useSessionStore((s) => s.autoPilot);
@@ -64,7 +68,7 @@ function AutoPilotInner() {
     <div>
       <PageHeader
         title={t(locale, "autoPilot")}
-        description={`Automatisations avancées pour ${market.label} — paie, facturation, conformité, météo.`}
+        description={ti("autopilot.description", { market: market.label })}
         actions={
           <>
             <Button
@@ -83,15 +87,15 @@ function AutoPilotInner() {
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Recettes actives" value={String(activeCount)} />
-        <StatCard label="Marché" value={market.zone.replace("_", " ")} />
+        <StatCard label={ti("autopilot.activeRecipes")} value={String(activeCount)} />
+        <StatCard label={ti("autopilot.market")} value={market.zone.replace("_", " ")} />
         <StatCard
-          label="Alertes météo"
+          label={ti("autopilot.weatherAlerts")}
           value={String(weather.length)}
           hint={weather[0] ? riskLabel(weather[0].risk) : "N/A"}
         />
         <StatCard
-          label="Mode"
+          label={ti("autopilot.mode")}
           value={autoPilot ? "Autonome" : "Manuel"}
           hint="Business+"
         />
@@ -102,7 +106,7 @@ function AutoPilotInner() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CloudLightning className="h-4 w-4 text-amber-600" />
-              Intelligence météo / ouragans
+              {ti("autopilot.weatherTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2">
@@ -188,7 +192,7 @@ function AutoPilotInner() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Bot className="h-4 w-4" />
-                Journal d&apos;exécution
+                {ti("autopilot.execLogTitle")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 font-mono text-xs text-muted-foreground">
@@ -203,7 +207,7 @@ function AutoPilotInner() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="h-4 w-4" />
-                Différenciation marché
+                {ti("autopilot.marketDiffTitle")}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">

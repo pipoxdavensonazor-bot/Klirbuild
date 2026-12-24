@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, GraduationCap } from "lucide-react";
@@ -43,6 +45,7 @@ const items = [
 ];
 
 export function GettingStartedChecklist() {
+  const t = useTranslations();
   const [done, setDone] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -94,7 +97,7 @@ export function GettingStartedChecklist() {
                 type="button"
                 onClick={() => toggle(item.id)}
                 className="shrink-0 text-brand-600"
-                aria-label={checked ? "Marquer non fait" : "Marquer fait"}
+                aria-label={checked ? t("help.check.markUndone") : t("help.check.markDone")}
               >
                 {checked ? (
                   <CheckCircle2 className="h-4 w-4" />

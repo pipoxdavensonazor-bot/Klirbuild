@@ -2,12 +2,18 @@ import type { LocaleCode } from "@/lib/i18n/locales";
 import { settingsEn, settingsEs, settingsFr, settingsHt } from "@/lib/i18n/messages-settings";
 import { businessEn, businessEs, businessFr, businessHt } from "@/lib/i18n/messages-business";
 import { constructionEn, constructionEs, constructionFr, constructionHt } from "@/lib/i18n/messages-construction";
+import { crmFinanceEn, crmFinanceEs, crmFinanceFr, crmFinanceHt } from "@/lib/i18n/messages-crm-finance";
+import { opsCollabEn, opsCollabEs, opsCollabFr, opsCollabHt } from "@/lib/i18n/messages-ops-collab";
+import { marketingAiEn, marketingAiEs, marketingAiFr, marketingAiHt } from "@/lib/i18n/messages-marketing-ai";
 
 /** Dictionnaire de référence (français). Toute clé manquante ailleurs retombe ici. */
 export const fr = {
   ...settingsFr,
   ...businessFr,
   ...constructionFr,
+  ...crmFinanceFr,
+  ...opsCollabFr,
+  ...marketingAiFr,
   "common.save": "Enregistrer",
   "common.cancel": "Annuler",
   "common.copy": "Copier",
@@ -289,6 +295,9 @@ const en: Dictionary = {
   ...settingsEn,
   ...businessEn,
   ...constructionEn,
+  ...crmFinanceEn,
+  ...opsCollabEn,
+  ...marketingAiEn,
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.copy": "Copy",
@@ -566,6 +575,9 @@ const es: Dictionary = {
   ...settingsEs,
   ...businessEs,
   ...constructionEs,
+  ...crmFinanceEs,
+  ...opsCollabEs,
+  ...marketingAiEs,
   "common.save": "Guardar",
   "common.cancel": "Cancelar",
   "common.copy": "Copiar",
@@ -843,6 +855,9 @@ const ht: Dictionary = {
   ...settingsHt,
   ...businessHt,
   ...constructionHt,
+  ...crmFinanceHt,
+  ...opsCollabHt,
+  ...marketingAiHt,
   "common.save": "Anrejistre",
   "common.cancel": "Anile",
   "common.copy": "Kopye",

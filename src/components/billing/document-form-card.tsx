@@ -8,6 +8,7 @@ import { apiUrl, parseApiResponse } from "@/lib/api-client";
 import type { LineItemInput } from "@/lib/tax/document-tax";
 import type { MarketRegionId } from "@/lib/markets/regions";
 import type { Client } from "@/types";
+import { useTranslations } from "@/lib/i18n/client";
 import {
   LineItemsEditor,
   emptyLineItem,
@@ -38,6 +39,7 @@ export function DocumentFormCard({
   const [items, setItems] = useState<LineItemInput[]>(
     initialItems?.length ? initialItems : [emptyLineItem()]
   );
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -47,7 +49,7 @@ export function DocumentFormCard({
   async function save() {
     setError("");
     if (!clientId) {
-      setError("Choisissez un client.");
+      setError(t("docForm.chooseClientError"));
       return;
     }
     const validLines = items.filter(
@@ -57,7 +59,7 @@ export function DocumentFormCard({
         i.unitPrice >= 0
     );
     if (validLines.length === 0) {
-      setError("Ajoutez au moins une ligne avec description ou unité, quantité et prix.");
+      setError(t("docForm.addLineError"));
       return;
     }
     setLoading(true);
@@ -73,12 +75,12 @@ export function DocumentFormCard({
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Enregistrement échoué");
+        setError(typeof data.error === "string" ? data.error : t("docForm.saveFailed"));
         return;
       }
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -88,7 +90,7 @@ export function DocumentFormCard({
     <Card className="mb-6">
       <CardHeader>
         <CardTitle className="text-base">
-          {editingId ? `Modifier la ${label}` : `Nouvelle ${label}`}
+          {editingId ? (type === "quote" ? t("docForm.editQuote") : t("docForm.editInvoice")) : (type === "quote" ? t("docForm.newQuote") : t("docForm.newInvoice"))}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -98,13 +100,13 @@ export function DocumentFormCard({
           </div>
         ) : null}
         <label className="block text-sm">
-          <span className="mb-1 block text-muted-foreground">Client</span>
+          <span className="mb-1 block text-muted-foreground">{t("docForm.client")}</span>
           <select
             className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
             value={clientId}
             onChange={(e) => setClientId(e.target.value)}
           >
-            <option value="">Choisir un client</option>
+            <option value="">{t("docForm.chooseClient")}</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -115,10 +117,10 @@ export function DocumentFormCard({
         <LineItemsEditor items={items} onChange={setItems} marketRegion={marketRegion} />
         <div className="flex gap-2">
           <Button disabled={!clientId || loading} onClick={() => void save()}>
-            {loading ? "Enregistrement…" : editingId ? "Mettre à jour" : "Créer"}
+            {loading ? t("docForm.saving") : editingId ? t("docForm.update") : t("docForm.create")}
           </Button>
           <Button variant="outline" onClick={onCancel}>
-            Annuler
+            {t("common.cancel")}
           </Button>
         </div>
       </CardContent>

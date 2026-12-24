@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -25,6 +27,7 @@ export function TasksPageClient() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(empty());
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -40,7 +43,7 @@ export function TasksPageClient() {
 
   async function save() {
     if (!form.title?.trim()) {
-      setError("Titre requis.");
+      setError(t("tasks.titleRequired"));
       return;
     }
     setBusy(true);
@@ -54,20 +57,20 @@ export function TasksPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Enregistrement échoué");
+        setError(typeof data.error === "string" ? data.error : t("docForm.saveFailed"));
         return;
       }
       setFormOpen(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setBusy(false);
     }
   }
 
   async function remove(id: string) {
-    if (!confirm("Supprimer cette tâche ?")) return;
+    if (!confirm(t("tasks.deleteConfirm"))) return;
     await fetch(apiUrl("/api/tasks"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -80,8 +83,8 @@ export function TasksPageClient() {
   return (
     <div>
       <PageHeader
-        title="Tâches"
-        description="Créez et modifiez les tâches de vos chantiers."
+        title={t("tasks.title")}
+        description={t("tasks.description")}
         actions={
           <Button
             onClick={() => {
@@ -92,7 +95,7 @@ export function TasksPageClient() {
             }}
           >
             <Plus className="h-4 w-4" />
-            Nouvelle tâche
+            {t("tasks.newBtn")}
           </Button>
         }
       />
@@ -107,57 +110,57 @@ export function TasksPageClient() {
         <Card className="mb-6">
           <CardHeader>
             <CardTitle className="text-base">
-              {editingId ? "Modifier la tâche" : "Nouvelle tâche"}
+              {editingId ? t("tasks.editTitle") : t("tasks.newBtn")}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm sm:col-span-2">
-              <span className="text-muted-foreground">Titre *</span>
+              <span className="text-muted-foreground">{t("tasks.field.title")}</span>
               <Input
                 value={form.title ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               />
             </label>
             <label className="text-sm">
-              <span className="text-muted-foreground">Projet / chantier</span>
+              <span className="text-muted-foreground">{t("tasks.field.project")}</span>
               <Input
                 value={form.projectName ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, projectName: e.target.value }))}
               />
             </label>
             <label className="text-sm">
-              <span className="text-muted-foreground">Assigné à</span>
+              <span className="text-muted-foreground">{t("tasks.field.assignee")}</span>
               <Input
                 value={form.assigneeName ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, assigneeName: e.target.value }))}
               />
             </label>
             <label className="text-sm">
-              <span className="text-muted-foreground">Statut</span>
+              <span className="text-muted-foreground">{t("tasks.field.status")}</span>
               <select
                 className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                 value={form.status ?? "todo"}
                 onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
               >
-                <option value="todo">À faire</option>
-                <option value="in_progress">En cours</option>
-                <option value="done">Terminé</option>
+                <option value="todo">{t("tasks.status.todo")}</option>
+                <option value="in_progress">{t("tasks.status.in_progress")}</option>
+                <option value="done">{t("tasks.status.done")}</option>
               </select>
             </label>
             <label className="text-sm">
-              <span className="text-muted-foreground">Priorité</span>
+              <span className="text-muted-foreground">{t("tasks.field.priority")}</span>
               <select
                 className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                 value={form.priority ?? "medium"}
                 onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}
               >
-                <option value="low">Basse</option>
-                <option value="medium">Moyenne</option>
-                <option value="high">Haute</option>
+                <option value="low">{t("tasks.priority.low")}</option>
+                <option value="medium">{t("tasks.priority.medium")}</option>
+                <option value="high">{t("tasks.priority.high")}</option>
               </select>
             </label>
             <label className="text-sm">
-              <span className="text-muted-foreground">Échéance</span>
+              <span className="text-muted-foreground">{t("tasks.field.due")}</span>
               <Input
                 type="date"
                 value={form.dueDate ?? ""}
@@ -180,13 +183,13 @@ export function TasksPageClient() {
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-muted-foreground dark:bg-slate-900/50">
             <tr>
-              <th className="px-4 py-3">Tâche</th>
-              <th className="px-4 py-3">Projet</th>
-              <th className="px-4 py-3">Statut</th>
-              <th className="px-4 py-3">Priorité</th>
-              <th className="px-4 py-3">Assigné</th>
-              <th className="px-4 py-3">Échéance</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="px-4 py-3">{t("tasks.col.task")}</th>
+              <th className="px-4 py-3">{t("tasks.col.project")}</th>
+              <th className="px-4 py-3">{t("tasks.col.status")}</th>
+              <th className="px-4 py-3">{t("tasks.col.priority")}</th>
+              <th className="px-4 py-3">{t("tasks.col.assignee")}</th>
+              <th className="px-4 py-3">{t("tasks.col.due")}</th>
+              <th className="px-4 py-3 text-right">{t("tasks.col.actions")}</th>
             </tr>
           </thead>
           <tbody>

@@ -278,3 +278,22 @@ describe("i18n — Vague 2 — options internes & Construction OS", () => {
     }
   });
 });
+
+describe("Vague 3 — modules restants (es / ht)", () => {
+  it("traduit CRM, facturation, paie, opérations, live, marketing et IA en espagnol et créole haïtien", () => {
+    expect(translate("es", "quotes.title")).toBe("Cotizaciones");
+    expect(translate("ht", "quotes.title")).toBe("Soumisyon");
+    expect(translate("es", "payroll.title")).toBe("Nómina y personal");
+    expect(translate("ht", "payroll.title")).toBe("Peye ak pèsonèl");
+    expect(translate("es", "expenses.title")).toBe("Gastos y Compras");
+    expect(translate("ht", "expenses.title")).toBe("Depans ak Acha");
+    expect(translate("es", "timeclock.title")).toBe("Reloj de obra");
+    expect(translate("ht", "timeclock.title")).toBe("Kwonomèt chantye");
+    expect(translate("es", "meetings.title")).toBe("Reuniones");
+    expect(translate("ht", "meetings.title")).toBe("Reyinyon");
+    expect(translate("es", "mkt.title")).toBe("Marketing y promoción");
+    expect(translate("ht", "mkt.title")).toBe("Maketing ak pwomosyon");
+    expect(translate("es", "help.title")).toBe("Centro de ayuda");
+    expect(translate("ht", "help.title")).toBe("Sant èd");
+  });
+});

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Inbox, Mail, MailOpen, Reply, Send } from "lucide-react";
@@ -15,6 +17,7 @@ import { threadOf } from "@/lib/email/reply";
 import type { Client } from "@/types";
 
 export function InboxPageClient() {
+  const t = useTranslations();
   const searchParams = useSearchParams();
   const filterClientId = searchParams.get("clientId") ?? "";
 
@@ -77,13 +80,13 @@ export function InboxPageClient() {
     });
     const data = await parseApiResponse(res);
     if (!res.ok) {
-      setMessage(typeof data.error === "string" ? data.error : "Envoi échoué");
+      setMessage(typeof data.error === "string" ? data.error : t("clients.sendFailed"));
       return;
     }
     setComposeOpen(false);
     setComposeSubject("");
     setComposeBody("");
-    setMessage(`Courriel envoyé à ${data.to}`);
+    setMessage(t("clients.emailSent", { to: String(data.to ?? "") }));
     await load();
   }
 
@@ -105,14 +108,14 @@ export function InboxPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setReplyError(typeof data.error === "string" ? data.error : "Impossible de préparer la réponse.");
+        setReplyError(typeof data.error === "string" ? data.error : t("inbox.prepareReplyFailed"));
         return;
       }
       setReplyTo(String(data.to ?? ""));
       setReplySubject(String(data.subject ?? ""));
       setReplyBody(String(data.body ?? ""));
     } catch {
-      setReplyError("Impossible de préparer la réponse.");
+      setReplyError(t("inbox.prepareReplyFailed"));
     } finally {
       setReplyLoading(false);
     }
@@ -130,11 +133,11 @@ export function InboxPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setReplyError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        setReplyError(typeof data.error === "string" ? data.error : t("clients.sendFailed"));
         return;
       }
       setReplyOpen(false);
-      setMessage(`Réponse envoyée à ${data.to}`);
+      setMessage(t("inbox.replySent", { to: String(data.to ?? "") }));
       await load();
     } finally {
       setReplySending(false);
@@ -148,8 +151,8 @@ export function InboxPageClient() {
   return (
     <div>
       <PageHeader
-        title="Boîte courriel"
-        description="Recevez et envoyez des courriels au nom de votre entreprise."
+        title={t("inbox.title")}
+        description={t("inbox.description")}
         actions={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setComposeOpen((v) => !v)}>
@@ -189,7 +192,7 @@ export function InboxPageClient() {
       {composeOpen ? (
         <Card className="mb-4">
           <CardHeader>
-            <CardTitle className="text-sm">Nouveau courriel</CardTitle>
+            <CardTitle className="text-sm">{t("inbox.newEmail")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <select
@@ -197,7 +200,7 @@ export function InboxPageClient() {
               value={composeClientId}
               onChange={(e) => setComposeClientId(e.target.value)}
             >
-              <option value="">Choisir un client</option>
+              <option value="">{t("inbox.chooseClient")}</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} {c.email ? `(${c.email})` : ""}
@@ -205,13 +208,13 @@ export function InboxPageClient() {
               ))}
             </select>
             <Input
-              placeholder="Objet"
+              placeholder={t("inbox.subjectPlaceholder")}
               value={composeSubject}
               onChange={(e) => setComposeSubject(e.target.value)}
             />
             <textarea
               className="min-h-[100px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              placeholder="Votre message…"
+              placeholder={t("inbox.messagePlaceholder")}
               value={composeBody}
               onChange={(e) => setComposeBody(e.target.value)}
             />
@@ -227,7 +230,7 @@ export function InboxPageClient() {
 
       <div className="mb-4 rounded-lg border border-border bg-slate-50/70 px-4 py-3 text-sm dark:bg-slate-900/40">
         <p>
-          <strong>Boîte entreprise :</strong> {inboxAddress || "—"}
+          <strong>{t("inbox.companyBox")}</strong> {inboxAddress || "—"}
         </p>
         <p className="mt-1 text-muted-foreground">
           Courriels envoyés au nom de <strong>{senderName || "votre entreprise"}</strong>
@@ -244,11 +247,11 @@ export function InboxPageClient() {
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-sm">Messages</CardTitle>
+            <CardTitle className="text-sm">{t("inbox.messages")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {emails.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun courriel</p>
+              <p className="text-sm text-muted-foreground">{t("inbox.empty")}</p>
             ) : (
               emails.map((email) => (
                 <button
@@ -287,7 +290,7 @@ export function InboxPageClient() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-sm">
-                {selected ? selected.subject : "Sélectionnez un message"}
+                {selected ? selected.subject : t("inbox.selectMessage")}
               </CardTitle>
               {selected && selected.direction === "inbound" ? (
                 <Button
@@ -307,19 +310,19 @@ export function InboxPageClient() {
               <div className="space-y-3 text-sm">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <p className="text-xs text-muted-foreground">De</p>
+                    <p className="text-xs text-muted-foreground">{t("inbox.from")}</p>
                     <p>{selected.fromEmail}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">À</p>
+                    <p className="text-xs text-muted-foreground">{t("inbox.to")}</p>
                     <p>{selected.toEmail}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Direction</p>
-                    <p>{selected.direction === "inbound" ? "Reçu" : "Envoyé"}</p>
+                    <p className="text-xs text-muted-foreground">{t("inbox.direction")}</p>
+                    <p>{selected.direction === "inbound" ? t("inbox.inbound") : t("inbox.outbound")}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Date</p>
+                    <p className="text-xs text-muted-foreground">{t("inbox.date")}</p>
                     <p>{formatDate(selected.createdAt)}</p>
                   </div>
                 </div>
@@ -356,7 +359,7 @@ export function InboxPageClient() {
                         }`}
                       >
                         <span className="font-medium">
-                          {m.direction === "inbound" ? "Reçu" : "Envoyé"}
+                          {m.direction === "inbound" ? t("inbox.inbound") : t("inbox.outbound")}
                         </span>
                         {" · "}
                         {formatDate(m.createdAt)}
@@ -370,9 +373,9 @@ export function InboxPageClient() {
 
                 {replyOpen && selected.direction === "inbound" ? (
                   <div className="space-y-3 rounded-lg border border-brand-300 p-3" data-testid="inbox-reply-composer">
-                    <p className="text-sm font-medium">Répondre</p>
+                    <p className="text-sm font-medium">{t("inbox.reply")}</p>
                     {replyLoading ? (
-                      <p className="text-xs text-muted-foreground">Préparation de la réponse…</p>
+                      <p className="text-xs text-muted-foreground">{t("inbox.preparingReply")}</p>
                     ) : (
                       <>
                         <div>
@@ -408,7 +411,7 @@ export function InboxPageClient() {
                         onClick={() => void sendReply(selected)}
                       >
                         <Send className="h-4 w-4" />
-                        {replySending ? "Envoi…" : "Envoyer la réponse"}
+                        {replySending ? t("inbox.sending") : t("inbox.sendReply")}
                       </Button>
                       <Button className="w-full sm:w-auto" variant="outline" onClick={closeReply}>
                         Annuler
@@ -419,7 +422,7 @@ export function InboxPageClient() {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Les soumissions et factures envoyées apparaissent ici.
+                {t("inbox.emptyDetail")}
               </p>
             )}
           </CardContent>

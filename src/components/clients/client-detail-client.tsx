@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Send } from "lucide-react";
@@ -24,6 +26,7 @@ const PROJECT_STATUSES: { value: ProjectStatus; label: string }[] = [
 ];
 
 export function ClientDetailClient({ id }: { id: string }) {
+  const t = useTranslations();
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const [client, setClient] = useState<Client | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -107,12 +110,12 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Création échouée");
+        setError(typeof data.error === "string" ? data.error : t("clients.createFailedGeneric"));
         return;
       }
       setShowQuoteForm(false);
       setQuoteItems([emptyLineItem()]);
-      setMessage("Soumission créée.");
+      setMessage(t("clients.quoteCreated"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur réseau");
@@ -138,12 +141,12 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Création échouée");
+        setError(typeof data.error === "string" ? data.error : t("clients.createFailedGeneric"));
         return;
       }
       setShowInvoiceForm(false);
       setInvoiceItems([emptyLineItem()]);
-      setMessage("Facture créée.");
+      setMessage(t("clients.invoiceCreated"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur réseau");
@@ -165,12 +168,12 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Création échouée");
+        setError(typeof data.error === "string" ? data.error : t("clients.createFailedGeneric"));
         return;
       }
       setShowProjectForm(false);
       setProjectName("");
-      setMessage("Projet créé.");
+      setMessage(t("clients.projectCreated"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur réseau");
@@ -192,14 +195,14 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        setError(typeof data.error === "string" ? data.error : t("clients.sendFailed"));
         return;
       }
       if (data.simulated && typeof data.mailto === "string") {
         window.open(data.mailto, "_blank");
-        setMessage(`Courriel préparé pour ${data.to}`);
+        setMessage(t("clients.emailPrepared", { to: String(data.to ?? "") }));
       } else {
-        setMessage(`Soumission envoyée à ${data.to}`);
+        setMessage(t("clients.quoteSent", { to: String(data.to ?? "") }));
       }
       await load();
     } catch (err) {
@@ -222,14 +225,14 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        setError(typeof data.error === "string" ? data.error : t("clients.sendFailed"));
         return;
       }
       if (data.simulated && typeof data.mailto === "string") {
         window.open(data.mailto, "_blank");
-        setMessage(`Courriel préparé pour ${data.to}`);
+        setMessage(t("clients.emailPrepared", { to: String(data.to ?? "") }));
       } else {
-        setMessage(`Facture envoyée à ${data.to}`);
+        setMessage(t("clients.invoiceSent", { to: String(data.to ?? "") }));
       }
       await load();
     } catch (err) {
@@ -250,7 +253,7 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Mise à jour échouée");
+        setError(typeof data.error === "string" ? data.error : t("clients.updateFailed"));
         return;
       }
       await load();
@@ -276,7 +279,7 @@ export function ClientDetailClient({ id }: { id: string }) {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        setError(typeof data.error === "string" ? data.error : t("clients.sendFailed"));
         return;
       }
       setShowEmailForm(false);
@@ -284,9 +287,9 @@ export function ClientDetailClient({ id }: { id: string }) {
       setEmailBody("");
       if (data.simulated && typeof data.mailto === "string") {
         window.open(data.mailto, "_blank");
-        setMessage(`Courriel préparé pour ${data.to}`);
+        setMessage(t("clients.emailPrepared", { to: String(data.to ?? "") }));
       } else {
-        setMessage(`Courriel envoyé à ${data.to}`);
+        setMessage(t("clients.emailSent", { to: String(data.to ?? "") }));
       }
       await load();
     } catch (err) {
@@ -297,7 +300,7 @@ export function ClientDetailClient({ id }: { id: string }) {
   }
 
   if (!client) {
-    return <p className="p-8 text-sm text-muted-foreground">Client introuvable.</p>;
+    return <p className="p-8 text-sm text-muted-foreground">{t("clients.notFound")}</p>;
   }
 
   const noEmail = !client.email?.trim();
@@ -306,7 +309,7 @@ export function ClientDetailClient({ id }: { id: string }) {
     <div>
       <PageHeader
         title={client.name}
-        description={`${client.city} · ${client.industry} · Responsable ${client.owner}`}
+        description={`${client.city} · ${client.industry} · ${t("clients.ownerLabel", { owner: client.owner })}`}
         actions={<StatusBadge status={client.status} />}
       />
 
@@ -322,33 +325,33 @@ export function ClientDetailClient({ id }: { id: string }) {
       ) : null}
       {noEmail ? (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-          Ajoutez un courriel au profil client pour envoyer factures, soumissions et messages.
+          {t("clients.noEmailNotice")}
         </div>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Profil</CardTitle>
+            <CardTitle>{t("clients.profile")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div>
-              <p className="text-muted-foreground">Courriel</p>
+              <p className="text-muted-foreground">{t("clients.email")}</p>
               <p className="font-medium">{client.email || "—"}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Téléphone</p>
+              <p className="text-muted-foreground">{t("clients.phone")}</p>
               <p className="font-medium">{client.phone}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Valeur vie client</p>
+              <p className="text-muted-foreground">{t("clients.ltv")}</p>
               <p className="font-medium">{formatCurrency(client.lifetimeValue)}</p>
             </div>
             <Link
               href={`/inbox?clientId=${id}`}
               className="text-sm text-brand-600 hover:underline"
             >
-              Voir tous les courriels →
+              {t("clients.viewAllEmails")}
             </Link>
           </CardContent>
         </Card>
@@ -357,7 +360,7 @@ export function ClientDetailClient({ id }: { id: string }) {
           {/* Soumissions */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm">Soumissions</CardTitle>
+              <CardTitle className="text-sm">{t("clients.quotes")}</CardTitle>
               <Button
                 size="sm"
                 variant="ghost"
@@ -380,12 +383,12 @@ export function ClientDetailClient({ id }: { id: string }) {
                     disabled={loading === "create-quote"}
                     onClick={createQuote}
                   >
-                    Créer la soumission
+                    {t("clients.createQuote")}
                   </Button>
                 </div>
               ) : null}
               {quotes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucune soumission</p>
+                <p className="text-sm text-muted-foreground">{t("clients.noQuotes")}</p>
               ) : (
                 quotes.map((q) => (
                   <div
@@ -415,7 +418,7 @@ export function ClientDetailClient({ id }: { id: string }) {
           {/* Factures */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm">Factures</CardTitle>
+              <CardTitle className="text-sm">{t("clients.invoices")}</CardTitle>
               <Button
                 size="sm"
                 variant="ghost"
@@ -438,12 +441,12 @@ export function ClientDetailClient({ id }: { id: string }) {
                     disabled={loading === "create-invoice"}
                     onClick={createInvoice}
                   >
-                    Créer la facture
+                    {t("clients.createInvoice")}
                   </Button>
                 </div>
               ) : null}
               {invoices.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucune facture</p>
+                <p className="text-sm text-muted-foreground">{t("clients.noInvoices")}</p>
               ) : (
                 invoices.map((i) => (
                   <div
@@ -475,7 +478,7 @@ export function ClientDetailClient({ id }: { id: string }) {
           {/* Projets */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm">Projets</CardTitle>
+              <CardTitle className="text-sm">{t("clients.projects")}</CardTitle>
               <Button
                 size="sm"
                 variant="ghost"
@@ -488,7 +491,7 @@ export function ClientDetailClient({ id }: { id: string }) {
               {showProjectForm ? (
                 <div className="space-y-2 rounded-md border border-dashed border-border p-2">
                   <Input
-                    placeholder="Nom du projet"
+                    placeholder={t("clients.projectNamePlaceholder")}
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                   />
@@ -498,12 +501,12 @@ export function ClientDetailClient({ id }: { id: string }) {
                     disabled={loading === "create-project" || !projectName.trim()}
                     onClick={createProject}
                   >
-                    Créer le projet
+                    {t("clients.createProject")}
                   </Button>
                 </div>
               ) : null}
               {projects.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun projet</p>
+                <p className="text-sm text-muted-foreground">{t("clients.noProjects")}</p>
               ) : (
                 projects.map((p) => (
                   <div
@@ -535,7 +538,7 @@ export function ClientDetailClient({ id }: { id: string }) {
           {/* Courriels */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm">Courriels</CardTitle>
+              <CardTitle className="text-sm">{t("clients.emails")}</CardTitle>
               <Button
                 size="sm"
                 variant="ghost"
@@ -548,13 +551,13 @@ export function ClientDetailClient({ id }: { id: string }) {
               {showEmailForm ? (
                 <div className="space-y-2 rounded-md border border-dashed border-border p-2">
                   <Input
-                    placeholder="Objet"
+                    placeholder={t("clients.subjectPlaceholder")}
                     value={emailSubject}
                     onChange={(e) => setEmailSubject(e.target.value)}
                   />
                   <textarea
                     className="min-h-[80px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                    placeholder="Votre message…"
+                    placeholder={t("clients.messagePlaceholder")}
                     value={emailBody}
                     onChange={(e) => setEmailBody(e.target.value)}
                   />
@@ -574,7 +577,7 @@ export function ClientDetailClient({ id }: { id: string }) {
                 </div>
               ) : null}
               {emails.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun courriel</p>
+                <p className="text-sm text-muted-foreground">{t("clients.noEmails")}</p>
               ) : (
                 emails.slice(0, 5).map((e) => (
                   <p

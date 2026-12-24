@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,6 +44,7 @@ export function FreeJitsiRoomCard({
   /** Entre directement dans la salle (sans écran « Rejoindre »). */
   autoStart?: boolean;
 }) {
+  const t = useTranslations();
   const router = useRouter();
   const [phase, setPhase] = useState<"idle" | "in" | "left">(autoStart ? "in" : "idle");
   const config = useMemo(
@@ -52,7 +55,7 @@ export function FreeJitsiRoomCard({
   if (!config) {
     return (
       <div className="rounded-xl border border-border bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-        Salle indisponible : rechargez la page ou demandez un nouveau lien à l&apos;organisateur.
+        {t("live.roomUnavailableReload")}
       </div>
     );
   }
@@ -82,8 +85,8 @@ export function FreeJitsiRoomCard({
   if (phase === "left") {
     return (
       <div className={boxClass}>
-        <p className="text-base font-semibold">Vous avez quitté le live</p>
-        <p className="mt-1 opacity-80">Vous restez sur KlirBuild.</p>
+        <p className="text-base font-semibold">{t("live.leftTitle")}</p>
+        <p className="mt-1 opacity-80">{t("live.leftSubtitle")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={leaveHref} className={cn(buttonVariants({ size: "lg" }))}>
             {leaveLabel}

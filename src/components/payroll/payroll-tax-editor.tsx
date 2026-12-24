@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +36,7 @@ export function PayrollTaxEditor({
   description = "Taux par défaut appliqués aux bulletins (modifiable par ouvrier).",
   readOnly = false,
 }: Props) {
+  const t = useTranslations();
   const [extraCode, setExtraCode] = useState("");
   const [extraLabel, setExtraLabel] = useState("");
   const [extraRate, setExtraRate] = useState("0.01");
@@ -97,7 +100,7 @@ export function PayrollTaxEditor({
         {!readOnly ? (
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="sm" onClick={resetDefaults}>
-              Réinitialiser QC
+              {t("payroll.tax.resetQc")}
             </Button>
             {onSave ? (
               <Button type="button" size="sm" onClick={() => void onSave()} disabled={saving}>
@@ -133,15 +136,15 @@ export function PayrollTaxEditor({
 
         {!readOnly ? (
           <div className="rounded-lg border border-dashed border-border p-4">
-            <p className="mb-3 text-sm font-medium">Ajouter une taxe ou charge personnalisée</p>
+            <p className="mb-3 text-sm font-medium">{t("payroll.tax.addCustomTitle")}</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <Input
-                placeholder="Code (ex: RRQ-SUP)"
+                placeholder={t("payroll.tax.codePlaceholder")}
                 value={extraCode}
                 onChange={(e) => setExtraCode(e.target.value)}
               />
               <Input
-                placeholder="Libellé"
+                placeholder={t("payroll.tax.labelPlaceholder")}
                 value={extraLabel}
                 onChange={(e) => setExtraLabel(e.target.value)}
               />

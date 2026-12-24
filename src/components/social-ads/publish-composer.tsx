@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, Check, Clock, ImagePlus, Send, Sparkles, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ export function SocialPublishComposer({
   zernioEnabled,
   onPublished,
 }: Props) {
+  const t = useTranslations();
   const [headline, setHeadline] = useState("");
   const [primaryText, setPrimaryText] = useState("");
   const [callToAction, setCallToAction] = useState("En savoir plus");
@@ -156,7 +159,7 @@ export function SocialPublishComposer({
         onPublished?.(data.error);
         return;
       }
-      onPublished?.(data.message ?? "Publication envoyée.");
+      onPublished?.(data.message ?? t("mkt.composer.sent"));
       setHeadline("");
       setPrimaryText("");
       setMediaUrls([]);
@@ -177,7 +180,7 @@ export function SocialPublishComposer({
       <div className="border-b border-[#e8ecf0] px-5 py-4">
         <h2 className="flex items-center gap-2 text-base font-semibold text-[#2d3436]">
           <Sparkles className="h-4 w-4 text-brand-600" />
-          Planification — publication multi-réseaux
+          {t("mkt.composer.title")}
           {zernioEnabled ? (
             <span className="rounded-full bg-[#1e1e1e] px-2 py-0.5 text-[10px] font-medium text-white">
               Publication directe
@@ -185,7 +188,7 @@ export function SocialPublishComposer({
           ) : null}
         </h2>
         <p className="mt-1 text-xs text-[#6b7280]">
-          Rédigez une fois, préparez pour tous vos réseaux — inclus dans Business, sans intermédiaire.
+          {t("mkt.composer.subtitle")}
         </p>
       </div>
 
@@ -202,7 +205,7 @@ export function SocialPublishComposer({
                   className="text-xs font-medium text-brand-600 hover:underline"
                   onClick={selectAll}
                 >
-                  Tout sélectionner
+                  {t("mkt.composer.selectAll")}
                 </button>
               ) : null}
             </div>
@@ -252,7 +255,7 @@ export function SocialPublishComposer({
           </div>
 
           <Input
-            placeholder="Titre / accroche (optionnel)"
+            placeholder={t("mkt.composer.headlinePlaceholder")}
             value={headline}
             onChange={(e) => setHeadline(e.target.value)}
             disabled={!canManage}
@@ -260,13 +263,13 @@ export function SocialPublishComposer({
           />
           <textarea
             className="flex min-h-[140px] w-full rounded-md border border-[#d1d9e0] bg-white px-3 py-2 text-sm"
-            placeholder="Texte de la publication — visible sur tous les réseaux sélectionnés…"
+            placeholder={t("mkt.composer.bodyPlaceholder")}
             value={primaryText}
             onChange={(e) => setPrimaryText(e.target.value)}
             disabled={!canManage}
           />
           <Input
-            placeholder="Appel à l'action"
+            placeholder={t("mkt.composer.ctaPlaceholder")}
             value={callToAction}
             onChange={(e) => setCallToAction(e.target.value)}
             disabled={!canManage}
@@ -275,11 +278,11 @@ export function SocialPublishComposer({
 
           <div className="space-y-2 rounded-lg border border-dashed border-[#d1d9e0] p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
-              Médias (photos)
+              {t("mkt.composer.media")}
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
-                placeholder="https://… ou uploadez un fichier"
+                placeholder={t("mkt.composer.mediaPlaceholder")}
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 disabled={!canManage}
@@ -350,7 +353,7 @@ export function SocialPublishComposer({
               onClick={() => setMode("now")}
             >
               <Zap className="h-3.5 w-3.5" />
-              Instantané
+              {t("mkt.composer.instant")}
             </Button>
             <Button
               type="button"
@@ -360,7 +363,7 @@ export function SocialPublishComposer({
               onClick={() => setMode("queue")}
             >
               <Clock className="h-3.5 w-3.5" />
-              Créneau optimal
+              {t("mkt.composer.bestSlot")}
             </Button>
             <Button
               type="button"
@@ -370,7 +373,7 @@ export function SocialPublishComposer({
               onClick={() => setMode("schedule")}
             >
               <CalendarClock className="h-3.5 w-3.5" />
-              Date précise
+              {t("mkt.composer.exactDate")}
             </Button>
           </div>
 
@@ -408,7 +411,7 @@ export function SocialPublishComposer({
           <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {slots.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Créneaux recommandés par plateforme.
+                {t("mkt.composer.recommendedSlots")}
               </p>
             ) : (
               slots.map((slot) => (

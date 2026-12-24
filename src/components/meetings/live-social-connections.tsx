@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Link2, Megaphone, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [provider, setProvider] = useState<"zernio" | "free">("free");
   const [busy, setBusy] = useState(false);
+  const t = useTranslations();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -46,14 +49,14 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Chargement des comptes impossible.");
+        setError(data.error || t("live.social.loadFailed"));
         return;
       }
       setProvider("free");
       applyDestinations(data.destinations ?? []);
       setError("");
     } catch {
-      setError("Réseau indisponible.");
+      setError(t("live.networkUnavailable"));
     }
   }, [applyDestinations]);
 
@@ -68,11 +71,11 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
 
   async function announce() {
     if (!liveUrl) {
-      setError("Démarrez le live pour obtenir un lien à partager.");
+      setError(t("live.social.startFirst"));
       return;
     }
     if (!selected.length) {
-      setError("Sélectionnez au moins un réseau connecté.");
+      setError(t("live.social.selectOne"));
       return;
     }
     setBusy(true);
@@ -92,7 +95,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Publication impossible.");
+        setError(data.error || t("feed.publishFailed"));
         return;
       }
       setError("");
@@ -100,7 +103,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         setMessage(data.message);
         if (typeof data.content === "string") setAnnounceText(data.content);
       } else {
-        setMessage(`Annonce live publiée sur ${selected.length} réseau(x).`);
+        setMessage(t("live.social.announcedCount", { count: selected.length }));
       }
     } finally {
       setBusy(false);
@@ -121,7 +124,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         <Radio className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
         <div>
           <p className="text-sm font-semibold">
-            Diffuser aussi sur vos réseaux (gratuit)
+            {t("live.social.title")}
           </p>
           {!compact ? (
             <p className="text-xs text-muted-foreground">
@@ -159,12 +162,12 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                   <span className="font-medium">{label}</span>
                   {connected ? (
                     <span className="truncate text-xs text-emerald-700 dark:text-emerald-300">
-                      {d.accountName || d.handle || "Connecté"}
-                      {d.hasStreamKey ? " · clé enregistrée" : ""}
+                      {d.accountName || d.handle || t("live.social.connected")}
+                      {d.hasStreamKey ? t("live.social.keySaved") : ""}
                     </span>
                   ) : (
                     <span className="text-xs text-muted-foreground">
-                      Non connecté
+                      {t("live.social.notConnected")}
                     </span>
                   )}
                 </label>
@@ -189,7 +192,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                         setEditing(editing === d.platform ? null : d.platform)
                       }
                     >
-                      Clé Live
+                      {t("live.social.liveKey")}
                     </Button>
                   ) : null}
                 </div>
@@ -222,7 +225,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                     );
                     setEditing(null);
                     setError("");
-                    setMessage(`${label} connecté directement.`);
+                    setMessage(t("live.social.connectedDirect", { label }));
                   }}
                 />
               ) : null}
@@ -239,8 +242,8 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
       >
         <Megaphone className="mr-2 h-4 w-4" />
         {provider === "zernio"
-          ? "Annoncer le live sur les réseaux sélectionnés"
-          : "Préparer l'annonce du live (1 clic)"}
+          ? t("live.social.announceSelected")
+          : t("live.social.prepareOneClick")}
       </Button>
 
       {announceText ? (

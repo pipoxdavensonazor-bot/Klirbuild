@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Radio, X } from "lucide-react";
@@ -27,6 +29,7 @@ function readDismissed(): string[] {
  * Sondage doux (25 s, onglet visible uniquement).
  */
 export function ActiveLiveBanner() {
+  const t = useTranslations();
   const [lives, setLives] = useState<ActiveLiveSummary[]>([]);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const stoppedRef = useRef(false);
@@ -88,7 +91,7 @@ export function ActiveLiveBanner() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
             </span>
-            <span className="font-semibold">EN DIRECT</span>
+            <span className="font-semibold">{t("live.bannerLive")}</span>
             <span className="truncate">· {live.title}</span>
           </p>
           <div className="flex items-center gap-2">
@@ -101,7 +104,7 @@ export function ActiveLiveBanner() {
             </Link>
             <button
               type="button"
-              aria-label="Masquer"
+              aria-label={t("live.hideBanner")}
               className="rounded p-1 hover:bg-red-700"
               onClick={() => dismiss(live.id)}
             >

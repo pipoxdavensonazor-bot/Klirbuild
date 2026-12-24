@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +44,7 @@ export function ProjectGantt({
   tasks: GanttTask[];
   projectDueDate?: string;
 }) {
+  const t = useTranslations();
   const { rangeStart, rangeEnd, bars, weekLabels } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -86,7 +89,7 @@ export function ProjectGantt({
   if (tasks.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-slate-50/70 p-4 text-sm text-muted-foreground dark:bg-slate-900/30">
-        Aucune tâche — ajoutez des tâches avec dates pour afficher le Gantt.
+        {t("projects.ganttEmpty")}
       </div>
     );
   }
@@ -94,7 +97,7 @@ export function ProjectGantt({
   return (
     <div className="mb-6 rounded-xl border border-border bg-card p-4 shadow-soft">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Gantt</h2>
+        <h2 className="font-semibold">{t("projects.ganttTitle")}</h2>
         <p className="text-xs text-muted-foreground">
           {formatShort(rangeStart)} → {formatShort(rangeEnd)}
         </p>
@@ -103,7 +106,7 @@ export function ProjectGantt({
       <div className="mb-2 grid text-[10px] uppercase tracking-wide text-muted-foreground"
         style={{ gridTemplateColumns: `140px repeat(${weekLabels.length}, minmax(48px, 1fr))` }}
       >
-        <div>Tâche</div>
+        <div>{t("projects.ganttTaskCol")}</div>
         {weekLabels.map((label) => (
           <div key={label} className="text-center">
             {label}

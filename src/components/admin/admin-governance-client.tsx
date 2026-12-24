@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Download, HardDrive, ShieldAlert, X } from "lucide-react";
@@ -31,6 +33,7 @@ type Backup = {
 export function AdminGovernanceClient() {
   const [requests, setRequests] = useState<DeleteReq[]>([]);
   const [backups, setBackups] = useState<Backup[]>([]);
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -44,7 +47,7 @@ export function AdminGovernanceClient() {
     const rData = await rRes.json();
     const bData = await bRes.json();
     if (!rRes.ok) {
-      setError(rData.error || "Accès gouvernance refusé.");
+      setError(rData.error || t("gov.accessDenied"));
       return;
     }
     setRequests(rData.requests ?? []);
@@ -67,7 +70,7 @@ export function AdminGovernanceClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Action impossible.");
+        setError(data.error || t("gov.actionFailed"));
         return;
       }
       await load();
@@ -85,7 +88,7 @@ export function AdminGovernanceClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Backup échoué.");
+        setError(data.error || t("gov.backupFailed"));
         return;
       }
       await load();
@@ -107,7 +110,7 @@ export function AdminGovernanceClient() {
           actions={
             <Link href="/presence">
               <Button size="sm" variant="outline">
-                Présence bureau
+                {t("gov.officePresence")}
               </Button>
             </Link>
           }
@@ -198,7 +201,7 @@ export function AdminGovernanceClient() {
                   variant="outline"
                   onClick={() => download(b.id)}
                 >
-                  <Download className="h-4 w-4" /> Télécharger (PC)
+                  <Download className="h-4 w-4" /> {t("gov.downloadPc")}
                 </Button>
               </div>
             ))}

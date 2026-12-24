@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { LOCALE_COOKIE, normalizeLocale } from "@/lib/i18n/locales";
+import { createTranslator } from "@/lib/i18n/translate";
 import { Clock, PlayCircle } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,21 +45,23 @@ function TutorialCard({ tutorial }: { tutorial: Tutorial }) {
   );
 }
 
-export default function HelpPage() {
+export default async function HelpPage() {
+  const cookieStore = await cookies();
+  const t = createTranslator(normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value));
   const categories = Object.keys(tutorialCategories) as Tutorial["category"][];
 
   return (
     <div>
       <PageHeader
-        title="Centre d'aide"
-        description="Tutoriels vidéo et guides pas à pas pour maîtriser KlirBuild."
+        title={t("help.title")}
+        description={t("help.description")}
       />
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card>
             <CardContent className="p-5 text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">Tutoriels vidéo</p>
+              <p className="font-medium text-foreground">{t("help.videoHeading")}</p>
               <p className="mt-2">
                 Chaque guide comprend une courte vidéo commentée en français, avec sous-titres,
                 tournée sur une entreprise de démonstration, ainsi que les étapes détaillées pour

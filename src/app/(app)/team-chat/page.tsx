@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, ImageIcon, Lock, Paperclip, Plus, Send, Shield, Users, X } from "lucide-react";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -100,6 +102,7 @@ function TeamChatInner() {
   const [meEmail, setMeEmail] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);
   const [channelId, setChannelId] = useState("");
+  const t = useTranslations();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [users, setUsers] = useState<ChatUser[]>([]);
   const [draft, setDraft] = useState("");
@@ -144,7 +147,7 @@ function TeamChatInner() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setNotice(errorMessage(data, "Envoi échoué."));
+        setNotice(errorMessage(data, t("chat.sendFailed")));
         return;
       }
       setDraft("");
@@ -171,7 +174,7 @@ function TeamChatInner() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setNotice(errorMessage(data, "Upload échoué."));
+        setNotice(errorMessage(data, t("chat.uploadFailed")));
         return;
       }
       const attachment = readAttachment(data);
@@ -204,7 +207,7 @@ function TeamChatInner() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setNotice(errorMessage(data, "Création du groupe échouée."));
+        setNotice(errorMessage(data, t("chat.createGroupFailed")));
         return;
       }
       setGroupName("");
@@ -229,8 +232,8 @@ function TeamChatInner() {
   return (
     <div>
       <PageHeader
-        title="Canaux de discussion"
-        description="Créez des groupes par équipe, rôle ou employé, puis partagez messages, photos, PDF et documents."
+        title={t("chat.title")}
+        description={t("chat.description")}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-slate-50/80 px-4 py-3 text-sm dark:bg-slate-900/40">
@@ -250,7 +253,7 @@ function TeamChatInner() {
       <div className="grid gap-4 lg:grid-cols-4">
         <Card className="lg:col-span-1">
           <CardHeader className="space-y-3">
-            <CardTitle className="text-sm">Canaux</CardTitle>
+            <CardTitle className="text-sm">{t("chat.channels")}</CardTitle>
             <Button size="sm" variant="outline" onClick={() => setGroupOpen((v) => !v)}>
               <Plus className="h-4 w-4" />
               Nouveau groupe
@@ -260,17 +263,17 @@ function TeamChatInner() {
             {groupOpen ? (
               <div className="mb-4 space-y-3 rounded-lg border border-border bg-slate-50 p-3 dark:bg-slate-900/30">
                 <Input
-                  placeholder="Nom du groupe"
+                  placeholder={t("chat.groupNamePlaceholder")}
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                 />
                 <Input
-                  placeholder="Description optionnelle"
+                  placeholder={t("chat.groupDescPlaceholder")}
                   value={groupDescription}
                   onChange={(e) => setGroupDescription(e.target.value)}
                 />
                 <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Rôles autorisés</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("chat.allowedRoles")}</p>
                   <div className="space-y-1">
                     {ROLE_OPTIONS.map(([value, label]) => (
                       <label key={value} className="flex items-center gap-2 text-xs">
@@ -285,7 +288,7 @@ function TeamChatInner() {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Employés spécifiques</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("chat.specificEmployees")}</p>
                   <div className="max-h-36 space-y-1 overflow-y-auto">
                     {users.map((u) => (
                       <label key={u.email} className="flex items-center gap-2 text-xs">
@@ -300,10 +303,10 @@ function TeamChatInner() {
                   </div>
                 </div>
                 <Button size="sm" className="w-full" disabled={loading} onClick={() => void createGroup()}>
-                  Créer le groupe
+                  {t("chat.createGroup")}
                 </Button>
                 <p className="text-[11px] text-muted-foreground">
-                  Sans rôle ni employé sélectionné, le groupe est visible à toute l’entreprise.
+                  {t("chat.openGroupHint")}
                 </p>
               </div>
             ) : null}
@@ -324,7 +327,7 @@ function TeamChatInner() {
                   {ch.name}
                 </span>
                 <span className="text-[10px] opacity-80">
-                  {ch.type === "company" ? "Tous" : ch.allowedRoles.length ? "Rôles" : "Groupe"}
+                  {ch.type === "company" ? t("chat.type.all") : ch.allowedRoles.length ? t("chat.type.roles") : t("chat.type.group")}
                 </span>
               </button>
             ))}
@@ -336,7 +339,7 @@ function TeamChatInner() {
             <CardTitle className="flex items-center gap-2 text-base">
               <Lock className="h-4 w-4 text-accent-500" />
               {channel?.name ?? "Canal"}
-              <span className="text-xs font-normal text-muted-foreground">· chiffré</span>
+              <span className="text-xs font-normal text-muted-foreground">{t("chat.encryptedTag")}</span>
             </CardTitle>
             {channel?.description ? (
               <p className="text-sm text-muted-foreground">{channel.description}</p>
@@ -345,8 +348,8 @@ function TeamChatInner() {
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Users className="h-3.5 w-3.5" />
                 {channel.allowedRoles.length
-                  ? `Rôles : ${channel.allowedRoles.join(", ")}`
-                  : "Accès par membres ou groupe ouvert"}
+                  ? t("chat.rolesPrefix", { roles: channel.allowedRoles.join(", ") })
+                  : t("chat.membersOrOpen")}
               </p>
             ) : null}
           </CardHeader>
@@ -361,7 +364,7 @@ function TeamChatInner() {
                   >
                     <p className="mb-1 text-[11px] text-muted-foreground">
                       {msg.senderName} · {formatDate(msg.at)}
-                      {msg.encrypted ? " · chiffré" : ""}
+                      {msg.encrypted ? ` ${t("chat.encryptedTag")}` : ""}
                     </p>
                     <div
                       className={cn(
@@ -415,7 +418,7 @@ function TeamChatInner() {
                       onClick={() =>
                         setAttachments((prev) => prev.filter((a) => a.storageKey !== file.storageKey))
                       }
-                      aria-label="Retirer le fichier"
+                      aria-label={t("chat.removeFile")}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -443,7 +446,7 @@ function TeamChatInner() {
                 <Paperclip className="h-4 w-4" />
               </Button>
               <Input
-                placeholder="Message sécurisé au groupe…"
+                placeholder={t("chat.messagePlaceholder")}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {

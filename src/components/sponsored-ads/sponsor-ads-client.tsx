@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import { Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -20,6 +22,7 @@ type Campaign = {
 };
 
 export function SponsorAdsClient() {
+  const t = useTranslations();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -59,7 +62,7 @@ export function SponsorAdsClient() {
       setMsg(data.error || "Erreur");
       return;
     }
-    setMsg("Campagne envoyée pour validation — diffusion après approbation admin.");
+    setMsg(t("sponsor.submitted"));
     setForm((f) => ({ ...f, title: "", headline: "", body: "" }));
     await load();
   }
@@ -67,8 +70,8 @@ export function SponsorAdsClient() {
   return (
     <div>
       <PageHeader
-        title="Pubs sponsorisées"
-        description="Diffusez votre marque dans KlirBuild (dashboard des autres entreprises) et générez des leads construction."
+        title={t("sponsor.title")}
+        description={t("sponsor.description")}
       />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
@@ -96,7 +99,7 @@ export function SponsorAdsClient() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Revenu plateforme</CardTitle>
+            <CardTitle className="text-sm">{t("sponsor.platformRevenue")}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
             KlirBuild Ads est un inventaire propriétaire —{" "}
@@ -151,7 +154,7 @@ export function SponsorAdsClient() {
               ))}
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-sm">
-                  <span className="text-muted-foreground">Budget / jour (CAD)</span>
+                  <span className="text-muted-foreground">{t("sponsor.dailyBudget")}</span>
                   <input
                     type="number"
                     min={10}
@@ -166,7 +169,7 @@ export function SponsorAdsClient() {
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="text-muted-foreground">Budget total (CAD)</span>
+                  <span className="text-muted-foreground">{t("sponsor.totalBudget")}</span>
                   <input
                     type="number"
                     min={50}
@@ -182,14 +185,14 @@ export function SponsorAdsClient() {
                 </label>
               </div>
               {msg ? <p className="text-sm text-emerald-700">{msg}</p> : null}
-              <Button type="submit">Soumettre pour diffusion</Button>
+              <Button type="submit">{t("sponsor.submitBtn")}</Button>
             </form>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Mes campagnes</CardTitle>
+            <CardTitle className="text-base">{t("sponsor.myCampaigns")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {campaigns.map((c) => (

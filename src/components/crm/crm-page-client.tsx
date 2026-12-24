@@ -11,10 +11,12 @@ import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/utils";
 import type { Deal, Lead } from "@/types";
+import { useTranslations } from "@/lib/i18n/client";
 
 const stages = ["new", "qualified", "proposal", "negotiation", "won", "lost"] as const;
 
 export function CrmPageClient() {
+  const t = useTranslations();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [kpis, setKpis] = useState({ pipeline: 0, openLeads: 0, wonDeals: 0 });
@@ -47,39 +49,39 @@ export function CrmPageClient() {
     await load();
   }
 
-  if (loading) return <p className="p-8 text-muted-foreground">Chargement…</p>;
+  if (loading) return <p className="p-8 text-muted-foreground">{t("common.loading")}</p>;
 
   return (
     <div>
       <PageHeader
-        title="CRM"
-        description="Leads, pipeline et croissance — données entreprise."
+        title={t("crm.title")}
+        description={t("crm.description")}
         actions={
           <>
             <Link href="/clients">
-              <Button variant="outline">Clients</Button>
+              <Button variant="outline">{t("crm.clients")}</Button>
             </Link>
             <Link href="/crm/pipeline">
-              <Button>Pipeline</Button>
+              <Button>{t("crm.pipeline")}</Button>
             </Link>
           </>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Pipeline" value={formatCurrency(kpis.pipeline)} />
-        <StatCard label="Leads ouverts" value={String(kpis.openLeads)} />
-        <StatCard label="Deals gagnés" value={String(kpis.wonDeals)} />
+        <StatCard label={t("crm.pipeline")} value={formatCurrency(kpis.pipeline)} />
+        <StatCard label={t("crm.openLeads")} value={String(kpis.openLeads)} />
+        <StatCard label={t("crm.wonDeals")} value={String(kpis.wonDeals)} />
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Leads</CardTitle>
+            <CardTitle>{t("crm.leads")}</CardTitle>
             <div className="flex gap-2">
               <Input
                 className="h-8 w-40 text-sm"
-                placeholder="Nouveau lead…"
+                placeholder={t("crm.newLeadPlaceholder")}
                 value={newLead}
                 onChange={(e) => setNewLead(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void addLead()}
@@ -91,7 +93,7 @@ export function CrmPageClient() {
           </CardHeader>
           <CardContent className="space-y-3">
             {leads.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun lead — ajoutez-en un ci-dessus.</p>
+              <p className="text-sm text-muted-foreground">{t("crm.emptyLeads")}</p>
             ) : (
               leads.map((lead) => (
                 <div
@@ -101,7 +103,7 @@ export function CrmPageClient() {
                   <div>
                     <p className="text-sm font-medium">{lead.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {lead.source} · Score {lead.score}
+                      {lead.source} · {t("crm.score", { score: lead.score })}
                     </p>
                   </div>
                   <StatusBadge status={lead.status} />
@@ -113,7 +115,7 @@ export function CrmPageClient() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pipeline</CardTitle>
+            <CardTitle>{t("crm.pipeline")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
             {stages.map((stage) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import {
   Bar,
@@ -35,6 +37,7 @@ const emptyStats: AnalyticsStats = {
 };
 
 export function AnalyticsPageClient() {
+  const t = useTranslations();
   const [stats, setStats] = useState<AnalyticsStats>(emptyStats);
   const [loading, setLoading] = useState(true);
 
@@ -77,14 +80,14 @@ export function AnalyticsPageClient() {
   }
 
   if (loading) {
-    return <p className="p-8 text-muted-foreground">Chargement des analytics…</p>;
+    return <p className="p-8 text-muted-foreground">{t("analytics.loading")}</p>;
   }
 
   return (
     <div>
       <PageHeader
-        title="Analytics"
-        description="Tableau exécutif — données réelles de l'entreprise (factures, CRM, projets, tâches)."
+        title={t("analytics.title")}
+        description={t("analytics.description")}
         actions={
           <>
             <Button variant="outline" onClick={exportCsv}>
@@ -99,20 +102,20 @@ export function AnalyticsPageClient() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Revenus MTD" value={formatCurrency(stats.revenueMtd)} />
+        <StatCard label={t("analytics.revenueMtd")} value={formatCurrency(stats.revenueMtd)} />
         <StatCard
-          label="Revenu mensuel moy."
+          label={t("analytics.avgMonthlyRev")}
           value={formatCurrency(stats.mrr)}
           hint="Moyenne 3 derniers mois"
         />
-        <StatCard label="Pipeline" value={formatCurrency(stats.pipeline)} />
-        <StatCard label="Taux conversion" value={`${stats.winRate}%`} />
+        <StatCard label={t("analytics.pipeline")} value={formatCurrency(stats.pipeline)} />
+        <StatCard label={t("analytics.winRate")} value={`${stats.winRate}%`} />
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Tendance revenus</CardTitle>
+            <CardTitle>{t("analytics.revenueTrend")}</CardTitle>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -135,7 +138,7 @@ export function AnalyticsPageClient() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Volume par module</CardTitle>
+            <CardTitle>{t("analytics.volumeByModule")}</CardTitle>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -152,14 +155,14 @@ export function AnalyticsPageClient() {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Factures en retard" value={String(stats.overdueInvoices)} />
-        <StatCard label="Tâches ouvertes" value={String(stats.tasksOpen)} />
-        <StatCard label="Leads ouverts" value={String(stats.leadsOpen)} />
+        <StatCard label={t("analytics.overdueInvoices")} value={String(stats.overdueInvoices)} />
+        <StatCard label={t("analytics.openTasks")} value={String(stats.tasksOpen)} />
+        <StatCard label={t("analytics.openLeads")} value={String(stats.leadsOpen)} />
       </div>
 
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>Résumé exécutif</CardTitle>
+          <CardTitle>{t("analytics.execSummary")}</CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">{stats.summary}</CardContent>
       </Card>

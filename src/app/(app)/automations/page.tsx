@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RequirePlan } from "@/components/auth/require-plan";
@@ -29,6 +31,7 @@ export default function AutomationsPage() {
   const [name, setName] = useState("");
   const [trigger, setTrigger] = useState("manual");
   const [saving, setSaving] = useState(false);
+  const t = useTranslations();
   const [error, setError] = useState("");
 
   function load() {
@@ -44,7 +47,7 @@ export default function AutomationsPage() {
   async function createWorkflow() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Nom requis.");
+      setError(t("auto.nameRequired"));
       return;
     }
     setSaving(true);
@@ -58,7 +61,7 @@ export default function AutomationsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Création échouée.");
+        setError(data.error ?? t("auto.createFailed"));
         return;
       }
       setName("");
@@ -66,7 +69,7 @@ export default function AutomationsPage() {
       setShowForm(false);
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setSaving(false);
     }
@@ -75,42 +78,42 @@ export default function AutomationsPage() {
   const active = automations.filter((a) => a.active).length;
 
   return (
-    <RequirePlan feature="automations" title="Automatisations — plan Business+">
+    <RequirePlan feature="automations" title={t("auto.planTitle")}>
       <div>
         <PageHeader
-          title="Automations"
-          description="Workflows en base Postgres — exécution via cron ou manuel."
+          title={t("auto.title")}
+          description={t("auto.description")}
           actions={
             <>
               <Link href="/auto-pilot">
-                <Button variant="outline">Ouvrir Auto-Pilot</Button>
+                <Button variant="outline">{t("auto.openAutoPilot")}</Button>
               </Link>
-              <Button onClick={() => setShowForm((v) => !v)}>New workflow</Button>
+              <Button onClick={() => setShowForm((v) => !v)}>{t("auto.newWorkflowBtn")}</Button>
             </>
           }
         />
 
         <div className="mb-6 grid gap-4 sm:grid-cols-3">
-          <StatCard label="Active workflows" value={String(active)} />
+          <StatCard label={t("auto.activeWorkflows")} value={String(active)} />
           <StatCard
-            label="Total runs"
+            label={t("auto.totalRuns")}
             value={String(automations.reduce((s, a) => s + a.runs, 0))}
           />
           <StatCard
-            label="Recettes marché"
+            label={t("auto.marketRecipes")}
             value={String(recipes.length)}
-            hint="Adaptées au profil"
+            hint={t("auto.marketRecipesHint")}
           />
         </div>
 
         {showForm ? (
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle>Nouveau workflow</CardTitle>
+              <CardTitle>{t("auto.newWorkflowTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap items-end gap-3">
               <Input
-                placeholder="Nom du workflow"
+                placeholder={t("auto.namePlaceholder")}
                 className="max-w-xs"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -129,7 +132,7 @@ export default function AutomationsPage() {
                 ))}
               </select>
               <Button onClick={() => void createWorkflow()} disabled={saving}>
-                {saving ? "Création…" : "Créer"}
+                {saving ? t("auto.creating") : t("auto.create")}
               </Button>
               {error ? <p className="w-full text-sm text-red-600">{error}</p> : null}
             </CardContent>
@@ -139,7 +142,7 @@ export default function AutomationsPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>Workflows</CardTitle>
+              <CardTitle>{t("auto.workflowsTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {automations.length === 0 ? (
@@ -185,7 +188,7 @@ export default function AutomationsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Exécution</CardTitle>
+              <CardTitle>{t("auto.executionTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p className="text-muted-foreground">

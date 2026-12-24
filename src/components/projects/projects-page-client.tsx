@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus } from "lucide-react";
@@ -32,6 +34,7 @@ export function ProjectsPageClient() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm());
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -71,7 +74,7 @@ export function ProjectsPageClient() {
 
   async function saveProject() {
     if (!form.name.trim()) {
-      setError("Nom du projet requis.");
+      setError(t("projects.nameRequired"));
       return;
     }
     setLoading(true);
@@ -94,14 +97,14 @@ export function ProjectsPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Enregistrement échoué");
+        setError(typeof data.error === "string" ? data.error : t("docForm.saveFailed"));
         return;
       }
       setFormOpen(false);
-      setMessage(editingId ? "Projet mis à jour." : "Projet créé.");
+      setMessage(editingId ? t("projects.updated") : t("projects.created"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -110,12 +113,12 @@ export function ProjectsPageClient() {
   return (
     <div>
       <PageHeader
-        title="Projets"
-        description="Créez et gérez vos chantiers et livraisons."
+        title={t("projects.title")}
+        description={t("projects.description")}
         actions={
           <div className="flex gap-2">
             <Link href="/tasks">
-              <Button variant="outline">Tâches</Button>
+              <Button variant="outline">{t("projects.tasksBtn")}</Button>
             </Link>
             <Button onClick={openCreate}>
               <Plus className="h-4 w-4" />
@@ -145,7 +148,7 @@ export function ProjectsPageClient() {
               </div>
             ) : null}
             <Input
-              placeholder="Nom du projet"
+              placeholder={t("projects.namePlaceholder")}
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
@@ -154,7 +157,7 @@ export function ProjectsPageClient() {
               value={form.clientId}
               onChange={(e) => setForm((f) => ({ ...f, clientId: e.target.value }))}
             >
-              <option value="">Client (optionnel)</option>
+              <option value="">{t("projects.clientOptional")}</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -164,7 +167,7 @@ export function ProjectsPageClient() {
             <Input
               type="number"
               min={0}
-              placeholder="Budget"
+              placeholder={t("projects.budgetPlaceholder")}
               value={form.budget}
               onChange={(e) => setForm((f) => ({ ...f, budget: e.target.value }))}
             />
@@ -183,7 +186,7 @@ export function ProjectsPageClient() {
             </select>
             <div className="flex gap-2">
               <Button disabled={loading} onClick={() => void saveProject()}>
-                {loading ? "Enregistrement…" : editingId ? "Mettre à jour" : "Créer"}
+                {loading ? t("docForm.saving") : editingId ? t("docForm.update") : t("docForm.create")}
               </Button>
               <Button variant="outline" onClick={() => setFormOpen(false)}>
                 Annuler
@@ -213,7 +216,7 @@ export function ProjectsPageClient() {
               <CardContent className="space-y-4">
                 <div>
                   <div className="mb-1 flex justify-between text-xs text-muted-foreground">
-                    <span>Progression</span>
+                    <span>{t("projects.progress")}</span>
                     <span>{project.progress}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800">
@@ -225,7 +228,7 @@ export function ProjectsPageClient() {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">
-                    {project.dueDate ? `Échéance ${formatDate(project.dueDate)}` : "—"}
+                    {project.dueDate ? t("projects.duePrefix", { date: formatDate(project.dueDate) }) : "—"}
                   </span>
                   <span className="font-medium">{formatCurrency(project.budget)}</span>
                 </div>

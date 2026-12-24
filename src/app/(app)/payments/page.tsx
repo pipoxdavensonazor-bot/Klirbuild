@@ -10,6 +10,7 @@ import { apiUrl, parseApiResponse } from "@/lib/api-client";
 import { MANUAL_PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payments/payment-details";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Client } from "@/types";
+import { useTranslations } from "@/lib/i18n/client";
 
 type PaymentRow = {
   id: string;
@@ -23,6 +24,7 @@ type PaymentRow = {
 };
 
 export default function PaymentsPage() {
+  const t = useTranslations();
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [clientId, setClientId] = useState("");
@@ -69,21 +71,21 @@ export default function PaymentsPage() {
         receipt?: { delivered?: boolean; to?: string; error?: string };
       };
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Enregistrement échoué");
+        setError(typeof data.error === "string" ? data.error : t("docForm.saveFailed"));
         return;
       }
       setAmount("");
       setProjectName("");
       if (data.receipt?.delivered) {
-        setMessage(`Paiement enregistré — reçu envoyé à ${data.receipt.to}`);
+        setMessage(t("payments.savedWithReceipt", { to: data.receipt.to ?? "" }));
       } else if (data.receipt?.error) {
-        setMessage(`Paiement enregistré, mais reçu non envoyé : ${data.receipt.error}`);
+        setMessage(t("payments.savedNoReceipt", { error: data.receipt.error ?? "" }));
       } else {
-        setMessage("Paiement enregistré.");
+        setMessage(t("payments.saved"));
       }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -94,8 +96,8 @@ export default function PaymentsPage() {
   return (
     <div>
       <PageHeader
-        title="Paiements clients"
-        description="Enregistrez les paiements reçus pour vos projets et envoyez un reçu par courriel."
+        title={t("payments.title")}
+        description={t("payments.description")}
       />
 
       {message ? (
@@ -110,14 +112,14 @@ export default function PaymentsPage() {
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
-        <StatCard label="Paiements enregistrés" value={String(payments.length)} />
-        <StatCard label="Total reçu" value={formatCurrency(totalReceived)} />
+        <StatCard label={t("payments.recordedCount")} value={String(payments.length)} />
+        <StatCard label={t("payments.totalReceived")} value={formatCurrency(totalReceived)} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Nouveau paiement</CardTitle>
+            <CardTitle>{t("payments.newPayment")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <select
@@ -125,7 +127,7 @@ export default function PaymentsPage() {
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
             >
-              <option value="">Choisir un client</option>
+              <option value="">{t("payments.chooseClient")}</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -134,12 +136,12 @@ export default function PaymentsPage() {
             </select>
             <Input
               type="number"
-              placeholder="Montant reçu ($)"
+              placeholder={t("payments.amountPlaceholder")}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
             <Input
-              placeholder="Nom du projet (optionnel)"
+              placeholder={t("payments.projectPlaceholder")}
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
             />
@@ -159,18 +161,18 @@ export default function PaymentsPage() {
               disabled={loading || !clientId || !amount}
               onClick={() => void recordPayment()}
             >
-              Enregistrer et envoyer le reçu
+              {t("payments.recordAndSend")}
             </Button>
           </CardContent>
         </Card>
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Historique</CardTitle>
+            <CardTitle>{t("payments.history")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {payments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun paiement enregistré</p>
+              <p className="text-sm text-muted-foreground">{t("payments.empty")}</p>
             ) : (
               payments.map((p) => (
                 <div
@@ -182,7 +184,7 @@ export default function PaymentsPage() {
                       {p.clientName} · {formatCurrency(p.amount, p.currency)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {p.invoiceNumber ? `Facture ${p.invoiceNumber} · ` : ""}
+                      {p.invoiceNumber ? t("payments.invoicePrefix", { number: p.invoiceNumber }) : ""}
                       {paymentMethodLabel(p.method)} · {formatDate(p.createdAt)}
                     </p>
                   </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -63,6 +65,7 @@ export function PlatformConsole() {
   const [ads, setAds] = useState<AdCampaign[]>([]);
   const [tab, setTab] = useState<"companies" | "ads">("companies");
   const [busy, setBusy] = useState<string | null>(null);
+  const t = useTranslations();
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -72,7 +75,7 @@ export function PlatformConsole() {
       fetch(apiUrl("/api/platform/ads"), { credentials: "include" }),
     ]);
     if (!o.ok) {
-      setError("Accès refusé — compte admin plateforme requis.");
+      setError(t("platform.accessDenied"));
       return;
     }
     setOverview(await o.json());
@@ -101,7 +104,7 @@ export function PlatformConsole() {
       if (!res.ok) throw new Error("Échec mise à jour");
       await load();
     } catch {
-      setError("Impossible de mettre à jour l'entreprise.");
+      setError(t("platform.updateCompanyFailed"));
     } finally {
       setBusy(null);
     }
@@ -119,7 +122,7 @@ export function PlatformConsole() {
       if (!res.ok) throw new Error("impersonate failed");
       window.location.href = "/dashboard";
     } catch {
-      setError("Impossible d'entrer dans l'entreprise.");
+      setError(t("platform.enterCompanyFailed"));
       setBusy(null);
     }
   }
@@ -136,7 +139,7 @@ export function PlatformConsole() {
       if (!res.ok) throw new Error("review failed");
       await load();
     } catch {
-      setError("Impossible de modérer la pub.");
+      setError(t("platform.moderateAdFailed"));
     } finally {
       setBusy(null);
     }
@@ -151,14 +154,14 @@ export function PlatformConsole() {
   }
 
   if (!overview) {
-    return <p className="text-sm text-muted-foreground">Chargement console…</p>;
+    return <p className="text-sm text-muted-foreground">{t("platform.loading")}</p>;
   }
 
   return (
     <div>
       <PageHeader
-        title="Console plateforme"
-        description="Contrôle de toutes les entreprises KlirBuild + revenus pubs sponsorisées"
+        title={t("platform.title")}
+        description={t("platform.description")}
         actions={
           <>
             <Button variant="outline" onClick={() => void load()}>
@@ -168,7 +171,7 @@ export function PlatformConsole() {
             <Link href="/ads/sponsor">
               <Button variant="outline">
                 <Megaphone className="h-4 w-4" />
-                Créer une pub
+                {t("platform.createAd")}
               </Button>
             </Link>
           </>
@@ -181,24 +184,24 @@ export function PlatformConsole() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Entreprises"
+          label={t("platform.companies")}
           value={String(overview.companiesCount)}
           hint={`${overview.suspendedCount} suspendue(s)`}
           icon={<Building2 className="h-4 w-4" />}
         />
         <StatCard
-          label="Utilisateurs"
+          label={t("platform.users")}
           value={String(overview.usersTotal)}
           icon={<Users className="h-4 w-4" />}
         />
         <StatCard
-          label="MRR SaaS (est.)"
+          label={t("platform.mrrSaas")}
           value={formatMoney(overview.estimatedMrrCad, "CAD", "fr")}
           hint={`ARR ${formatMoney(overview.estimatedArrCad, "CAD", "fr")}`}
           icon={<DollarSign className="h-4 w-4" />}
         />
         <StatCard
-          label="Revenu pubs 30j"
+          label={t("platform.adRev30d")}
           value={formatMoney(overview.ads.last30DaysAdRevenueCad, "CAD", "fr")}
           hint={`${overview.ads.activeCampaigns} campagnes actives · lifetime ${formatMoney(overview.ads.lifetimeAdRevenueCad, "CAD", "fr")}`}
           icon={<Megaphone className="h-4 w-4" />}
@@ -209,7 +212,7 @@ export function PlatformConsole() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Shield className="h-4 w-4" />
-            Revenu mensuel projeté
+            {t("platform.projectedRev")}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
@@ -227,7 +230,7 @@ export function PlatformConsole() {
       {overview.stack ? (
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-base">État de la stack</CardTitle>
+            <CardTitle className="text-base">{t("platform.stackStatus")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -271,7 +274,7 @@ export function PlatformConsole() {
           variant={tab === "ads" ? "default" : "outline"}
           onClick={() => setTab("ads")}
         >
-          Pubs sponsorisées
+          {t("platform.sponsoredAds")}
         </Button>
       </div>
 
@@ -280,12 +283,12 @@ export function PlatformConsole() {
           <table className="min-w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-muted-foreground dark:bg-slate-900">
               <tr>
-                <th className="px-3 py-2">Entreprise</th>
-                <th className="px-3 py-2">Plan</th>
-                <th className="px-3 py-2">Statut</th>
-                <th className="px-3 py-2">Users</th>
-                <th className="px-3 py-2">MRR</th>
-                <th className="px-3 py-2">Actions</th>
+                <th className="px-3 py-2">{t("platform.col.company")}</th>
+                <th className="px-3 py-2">{t("platform.col.plan")}</th>
+                <th className="px-3 py-2">{t("platform.col.status")}</th>
+                <th className="px-3 py-2">{t("platform.col.users")}</th>
+                <th className="px-3 py-2">{t("platform.col.mrr")}</th>
+                <th className="px-3 py-2">{t("platform.col.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -347,7 +350,7 @@ export function PlatformConsole() {
                           })
                         }
                       >
-                        {c.suspended ? "Réactiver" : "Suspendre"}
+                        {c.suspended ? t("platform.reactivate") : t("platform.suspend")}
                       </Button>
                     </div>
                   </td>
@@ -361,11 +364,11 @@ export function PlatformConsole() {
           <table className="min-w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-muted-foreground dark:bg-slate-900">
               <tr>
-                <th className="px-3 py-2">Campagne</th>
-                <th className="px-3 py-2">Annonceur</th>
-                <th className="px-3 py-2">Statut</th>
-                <th className="px-3 py-2">Spend</th>
-                <th className="px-3 py-2">Perf.</th>
+                <th className="px-3 py-2">{t("platform.col.campaign")}</th>
+                <th className="px-3 py-2">{t("platform.col.advertiser")}</th>
+                <th className="px-3 py-2">{t("platform.col.status")}</th>
+                <th className="px-3 py-2">{t("platform.col.spend")}</th>
+                <th className="px-3 py-2">{t("platform.col.perf")}</th>
                 <th className="px-3 py-2">Modération</th>
               </tr>
             </thead>

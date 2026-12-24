@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useMemo, useState } from "react";
 import { Download, FileText, Printer } from "lucide-react";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -16,9 +18,10 @@ import { useSessionStore } from "@/lib/workforce/session";
 import { formatDate } from "@/lib/utils";
 
 export default function T4ReportsPage() {
+  const t = useTranslations();
   return (
     <RequirePermission permission={["payroll:manage", "accounting:manage", "payroll:read"]}>
-      <RequirePlan feature="t4" title="Rapports T4 — plan Growth+">
+      <RequirePlan feature="t4" title={t("t4.planTitle")}>
         <T4ReportsInner />
       </RequirePlan>
     </RequirePermission>
@@ -26,6 +29,7 @@ export default function T4ReportsPage() {
 }
 
 function T4ReportsInner() {
+  const t = useTranslations();
   const role = useSessionStore((s) => s.role);
   const employeeId = useSessionStore((s) => s.employeeId);
   const canManage =
@@ -50,7 +54,7 @@ function T4ReportsInner() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error ?? "Erreur chargement T4.");
+        setMessage(data.error ?? t("t4.loadError"));
         return;
       }
       setSlips(data.slips ?? []);
@@ -96,7 +100,7 @@ function T4ReportsInner() {
 
   function changeYear(year: number) {
     setTaxYear(year);
-    setMessage(`Période fiscale ${year}.`);
+    setMessage(t("t4.fiscalPeriod", { year }));
   }
 
   function printSlip() {
@@ -146,14 +150,14 @@ function T4ReportsInner() {
     a.download = `klirline-t4-${taxYear}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    setMessage(`Export CSV T4 ${taxYear} téléchargé.`);
+    setMessage(t("t4.csvDownloaded", { year: taxYear }));
   }
 
   return (
     <div>
       <PageHeader
-        title="Rapports T4"
-        description="Feuillets T4 par employé — données dérivées des bulletins de paie en base."
+        title={t("t4.title")}
+        description={t("t4.description")}
         actions={
           <>
             <select
@@ -163,7 +167,7 @@ function T4ReportsInner() {
             >
               {taxYears.map((y) => (
                 <option key={y} value={y}>
-                  Année {y}
+                  {t("t4.yearLabel", { year: y })}
                 </option>
               ))}
             </select>
@@ -188,22 +192,22 @@ function T4ReportsInner() {
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Feuillets" value={String(totals.count)} />
-        <StatCard label="Revenus d'emploi (case 14)" value={formatMoney(totals.income)} />
-        <StatCard label="Impôt retenu (case 22)" value={formatMoney(totals.tax)} />
+        <StatCard label={t("t4.slipsCount")} value={String(totals.count)} />
+        <StatCard label={t("t4.box14")} value={formatMoney(totals.income)} />
+        <StatCard label={t("t4.box22")} value={formatMoney(totals.tax)} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Employés — {taxYear}</CardTitle>
+            <CardTitle>{t("t4.employeesYear", { year: taxYear })}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {loading ? (
-              <p className="text-sm text-muted-foreground">Chargement…</p>
+              <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
             ) : visible.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Aucun employé ou bulletin approuvé pour cette année.
+                {t("t4.emptyEmployees")}
               </p>
             ) : (
               visible.map((slip) => (
@@ -256,19 +260,19 @@ function T4ReportsInner() {
                 </div>
                 <div className="grid gap-3 rounded-lg border border-border bg-slate-50/70 p-4 text-sm dark:bg-slate-900/40 sm:grid-cols-2">
                   <div>
-                    <p className="text-xs text-muted-foreground">Employeur</p>
+                    <p className="text-xs text-muted-foreground">{t("t4.employer")}</p>
                     <p className="font-medium">{selected.employerName}</p>
                     <p className="font-mono text-xs">{selected.employerBn}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Employé</p>
+                    <p className="text-xs text-muted-foreground">{t("t4.employee")}</p>
                     <p className="font-medium">{selected.employeeName}</p>
                     <p className="text-xs">NAS {selected.sinMasked}</p>
                     <p className="text-xs">Province : {selected.province}</p>
                   </div>
                   {selected.generatedAt ? (
                     <p className="text-xs text-muted-foreground sm:col-span-2">
-                      Généré le {formatDate(selected.generatedAt)}
+                      {t("t4.generatedOn", { date: formatDate(selected.generatedAt) })}
                     </p>
                   ) : null}
                 </div>
@@ -277,9 +281,9 @@ function T4ReportsInner() {
                 <table className="min-w-full text-sm">
                   <thead className="text-left text-xs uppercase text-muted-foreground">
                     <tr>
-                      <th className="py-2">Case</th>
-                      <th className="py-2">Description</th>
-                      <th className="py-2 text-right">Montant</th>
+                      <th className="py-2">{t("t4.col.box")}</th>
+                      <th className="py-2">{t("t4.col.description")}</th>
+                      <th className="py-2 text-right">{t("t4.col.amount")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -304,7 +308,7 @@ function T4ReportsInner() {
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Aucun feuillet</p>
+              <p className="text-sm text-muted-foreground">{t("t4.noSlip")}</p>
             )}
           </CardContent>
         </Card>

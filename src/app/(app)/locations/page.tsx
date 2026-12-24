@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { RequirePlan } from "@/components/auth/require-plan";
@@ -29,9 +31,10 @@ type LiveLocation = {
 };
 
 export default function LocationsPage() {
+  const t = useTranslations();
   return (
     <RequirePermission permission="location:view">
-      <RequirePlan feature="locations" title="Localisation live — plan Growth+">
+      <RequirePlan feature="locations" title={t("locations.planTitle")}>
         <LocationsInner />
       </RequirePlan>
     </RequirePermission>
@@ -39,6 +42,7 @@ export default function LocationsPage() {
 }
 
 function LocationsInner() {
+  const t = useTranslations();
   const [sites, setSites] = useState<JobSite[]>([]);
   const [liveLocations, setLiveLocations] = useState<LiveLocation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,15 +60,15 @@ function LocationsInner() {
   return (
     <div>
       <PageHeader
-        title="Localisation chantier"
-        description="Vue administrateur : employés pointés en temps réel (base de données)."
+        title={t("locations.title")}
+        description={t("locations.description")}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Employés sur site" value={String(liveLocations.length)} />
-        <StatCard label="Chantiers actifs" value={String(sites.length)} />
+        <StatCard label={t("locations.onSiteCount")} value={String(liveLocations.length)} />
+        <StatCard label={t("locations.activeSites")} value={String(sites.length)} />
         <StatCard
-          label="Pointages ouverts"
+          label={t("locations.openPunches")}
           value={loading ? "…" : String(liveLocations.length)}
         />
       </div>
@@ -72,7 +76,7 @@ function LocationsInner() {
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Carte (aperçu)</CardTitle>
+            <CardTitle>{t("locations.mapPreview")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="relative h-[420px] overflow-hidden rounded-xl border border-border bg-[linear-gradient(135deg,#e8f4f8_0%,#dce8f0_40%,#c5d9e4_100%)] dark:bg-[linear-gradient(135deg,#0f2740,#0b1c2e)]">
@@ -111,7 +115,7 @@ function LocationsInner() {
                 </div>
               ))}
               <div className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-3 py-2 text-xs shadow-soft dark:bg-slate-900/90">
-                Pins = employés pointés · Cercles = geofence chantier
+                {t("locations.mapLegend")}
               </div>
               {!loading && sites.length === 0 && liveLocations.length === 0 ? (
                 <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
@@ -125,11 +129,11 @@ function LocationsInner() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Positions live</CardTitle>
+            <CardTitle>{t("locations.livePositions")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {liveLocations.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun employé pointé.</p>
+              <p className="text-sm text-muted-foreground">{t("locations.noEmployee")}</p>
             ) : (
               liveLocations.map((loc) => (
                 <div key={loc.employeeId} className="rounded-lg border border-border p-3">

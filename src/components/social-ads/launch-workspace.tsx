@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useRef, useState } from "react";
 import { ImagePlus, MessageSquare, Plus, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,7 @@ export function SocialAdLaunchWorkspace({
   ) => void;
   onClose?: () => void;
 }) {
+  const t = useTranslations();
   const employeeId = useSessionStore((s) => s.employeeId);
   const userName = useSessionStore((s) => s.userName);
   const employee = { id: employeeId ?? "", name: userName || "Utilisateur" };
@@ -122,10 +125,10 @@ export function SocialAdLaunchWorkspace({
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Textes de la publicité
+              {t("mkt.workspace.adCopy")}
             </p>
             <Input
-              placeholder="Titre accrocheur"
+              placeholder={t("mkt.workspace.headlinePlaceholder")}
               value={workspace.headline}
               onChange={(e) =>
                 updateWorkspace(workspaceId, { headline: e.target.value })
@@ -133,14 +136,14 @@ export function SocialAdLaunchWorkspace({
             />
             <textarea
               className={textareaClass}
-              placeholder="Texte principal de la pub…"
+              placeholder={t("mkt.workspace.bodyPlaceholder")}
               value={workspace.primaryText}
               onChange={(e) =>
                 updateWorkspace(workspaceId, { primaryText: e.target.value })
               }
             />
             <Input
-              placeholder="Appel à l'action (ex. En savoir plus)"
+              placeholder={t("mkt.workspace.ctaPlaceholder")}
               value={workspace.callToAction}
               onChange={(e) =>
                 updateWorkspace(workspaceId, { callToAction: e.target.value })
@@ -148,7 +151,7 @@ export function SocialAdLaunchWorkspace({
             />
             <textarea
               className={textareaClass}
-              placeholder="Notes internes pour l'équipe marketing…"
+              placeholder={t("mkt.workspace.notesPlaceholder")}
               value={workspace.notes}
               onChange={(e) =>
                 updateWorkspace(workspaceId, { notes: e.target.value })
@@ -216,7 +219,7 @@ export function SocialAdLaunchWorkspace({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Paramètres (tableau)
+              {t("mkt.workspace.paramsTable")}
             </p>
             <Button
               type="button"
@@ -232,8 +235,8 @@ export function SocialAdLaunchWorkspace({
             <table className="min-w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">Champ</th>
-                  <th className="px-3 py-2">Valeur</th>
+                  <th className="px-3 py-2">{t("mkt.workspace.colField")}</th>
+                  <th className="px-3 py-2">{t("mkt.workspace.colValue")}</th>
                   <th className="px-3 py-2 w-10" />
                 </tr>
               </thead>
@@ -283,13 +286,13 @@ export function SocialAdLaunchWorkspace({
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-brand-600" />
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Commentaires synchronisés
+              {t("mkt.workspace.comments")}
             </p>
           </div>
           <div className="max-h-48 space-y-2 overflow-y-auto">
             {workspace.comments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Aucun commentaire — l&apos;équipe marketing peut collaborer ici.
+                {t("mkt.workspace.noComments")}
               </p>
             ) : (
               workspace.comments.map((c) => (
@@ -310,7 +313,7 @@ export function SocialAdLaunchWorkspace({
           </div>
           <div className="flex gap-2">
             <Input
-              placeholder="Ajouter un commentaire…"
+              placeholder={t("mkt.workspace.addCommentPlaceholder")}
               value={commentDraft}
               onChange={(e) => setCommentDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -331,7 +334,7 @@ export function SocialAdLaunchWorkspace({
             Fermer
           </Button>
           <Button type="button" onClick={handleLaunch}>
-            Publier la publicité
+            {t("mkt.workspace.publishAd")}
           </Button>
         </div>
       </CardContent>

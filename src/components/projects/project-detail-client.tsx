@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
@@ -25,6 +27,7 @@ const columns = ["todo", "in_progress", "review", "done"] as const;
 export function ProjectDetailClient({ id }: { id: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const t = useTranslations();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -32,13 +35,13 @@ export function ProjectDetailClient({ id }: { id: string }) {
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {
-          setError(data.error ?? "Projet introuvable.");
+          setError(data.error ?? t("projects.notFound"));
           return;
         }
         setProject(data.project ?? null);
         setTasks(data.tasks ?? []);
       })
-      .catch(() => setError("Impossible de charger le projet."));
+      .catch(() => setError(t("projects.loadFailed")));
   }, [id]);
 
   if (error) {
@@ -53,14 +56,14 @@ export function ProjectDetailClient({ id }: { id: string }) {
   }
 
   if (!project) {
-    return <p className="text-sm text-muted-foreground">Chargement…</p>;
+    return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
   }
 
   return (
     <div>
       <PageHeader
         title={project.name}
-        description={`${project.clientName} · Gantt & Kanban`}
+        description={t("projects.ganttKanban", { client: project.clientName })}
         actions={<StatusBadge status={project.status} />}
       />
 
@@ -92,7 +95,7 @@ export function ProjectDetailClient({ id }: { id: string }) {
                   </div>
                 ))}
               {tasks.filter((t) => t.status === status).length === 0 ? (
-                <p className="text-xs text-muted-foreground">Aucune tâche</p>
+                <p className="text-xs text-muted-foreground">{t("projects.noTask")}</p>
               ) : null}
             </CardContent>
           </Card>
