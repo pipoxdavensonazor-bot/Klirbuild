@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
+import { translateRole } from "@/lib/i18n/translate";
 import type { Role } from "@/types";
 import { INVITABLE_ROLES, roleLabelFr } from "@/lib/workforce/roles";
 
@@ -24,6 +26,7 @@ type ApiInvitation = {
 };
 
 export function SettingsUsersPanel() {
+  const { locale, t } = useI18n();
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [invitations, setInvitations] = useState<ApiInvitation[]>([]);
   const [requiresDatabase, setRequiresDatabase] = useState(false);
@@ -39,23 +42,19 @@ export function SettingsUsersPanel() {
       const res = await fetch(apiUrl("/api/users"), { credentials: "include" });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(
-          typeof data.error === "string"
-            ? data.error
-            : "Impossible de charger les utilisateurs"
-        );
+        setError(typeof data.error === "string" ? data.error : t("settingsUsers.loadError"));
         return;
       }
       setRequiresDatabase(Boolean(data.requiresDatabase));
       setUsers((data.users as ApiUser[] | undefined) ?? []);
       setInvitations((data.invitations as ApiInvitation[] | undefined) ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   async function sendInvite() {
@@ -64,7 +63,7 @@ export function SettingsUsersPanel() {
     setInviteUrl("");
     const email = inviteEmail.trim();
     if (!email) {
-      setError("Entrez un courriel");
+      setError(t("settingsUsers.enterEmail"));
       return;
     }
     setLoading(true);
@@ -77,9 +76,7 @@ export function SettingsUsersPanel() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(
-          typeof data.error === "string" ? data.error : "Invitation échouée"
-        );
+        setError(typeof data.error === "string" ? data.error : t("settingsUsers.inviteFailed"));
         return;
       }
       setInviteEmail("");
@@ -88,22 +85,23 @@ export function SettingsUsersPanel() {
         | { delivered?: boolean; error?: string; simulated?: boolean }
         | undefined;
       if (emailResult?.delivered && invitation) {
-        setMessage(`Courriel d'invitation envoyé à ${invitation.email}`);
+        setMessage(t("settingsUsers.inviteSent", { email: invitation.email }));
         setInviteUrl("");
       } else if (emailResult?.error && invitation) {
         setMessage(
-          `Invitation créée pour ${invitation.email}, mais l'envoi du courriel a échoué : ${emailResult.error}`
+          t("settingsUsers.inviteEmailFailed", {
+            email: invitation.email,
+            error: emailResult.error,
+          })
         );
         setInviteUrl(typeof data.inviteUrl === "string" ? data.inviteUrl : "");
       } else if (invitation) {
-        setMessage(
-          `Invitation créée pour ${invitation.email} (configurez RESEND_API_KEY pour l'envoi automatique).`
-        );
+        setMessage(t("settingsUsers.inviteCreatedManual", { email: invitation.email }));
         setInviteUrl(typeof data.inviteUrl === "string" ? data.inviteUrl : "");
       }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -112,17 +110,14 @@ export function SettingsUsersPanel() {
   function copyInviteUrl() {
     if (!inviteUrl) return;
     void navigator.clipboard.writeText(inviteUrl);
-    setMessage("Lien d'invitation copié dans le presse-papiers.");
+    setMessage(t("settingsUsers.linkCopied"));
   }
-
-  const displayUsers = users;
 
   return (
     <div className="space-y-4">
       {requiresDatabase ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-          Ajoutez <code className="font-mono text-xs">DATABASE_URL</code> sur Vercel
-          (Neon/Supabase) pour inviter des utilisateurs et créer des comptes.
+          {t("settingsUsers.dbRequired")}
         </div>
       ) : null}
 
@@ -141,7 +136,7 @@ export function SettingsUsersPanel() {
                 {inviteUrl}
               </code>
               <Button size="sm" variant="outline" onClick={copyInviteUrl}>
-                Copier le lien
+                {t("share.copyLink")}
               </Button>
             </div>
           ) : null}
@@ -149,10 +144,10 @@ export function SettingsUsersPanel() {
       ) : null}
 
       <div className="space-y-2">
-        {displayUsers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucun utilisateur pour le moment.</p>
+        {users.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("settingsUsers.empty")}</p>
         ) : null}
-        {displayUsers.map((user) => (
+        {users.map((user) => (
           <div
             key={user.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
@@ -168,7 +163,9 @@ export function SettingsUsersPanel() {
 
       {invitations.length > 0 ? (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-muted-foreground">Invitations en attente</p>
+          <p className="text-sm font-medium text-muted-foreground">
+            {t("settingsUsers.pendingInvites")}
+          </p>
           {invitations.map((inv) => (
             <div
               key={inv.id}
@@ -183,7 +180,7 @@ export function SettingsUsersPanel() {
 
       <div className="flex flex-wrap gap-2">
         <Input
-          placeholder="Courriel à inviter"
+          placeholder={t("settingsUsers.emailPlaceholder")}
           className="max-w-sm"
           value={inviteEmail}
           onChange={(e) => setInviteEmail(e.target.value)}
@@ -198,12 +195,12 @@ export function SettingsUsersPanel() {
         >
           {INVITABLE_ROLES.map((r) => (
             <option key={r} value={r}>
-              {roleLabelFr(r)}
+              {translateRole(locale, r, roleLabelFr(r))}
             </option>
           ))}
         </select>
         <Button onClick={sendInvite} disabled={requiresDatabase || loading}>
-          {loading ? "Envoi…" : "Send invite"}
+          {loading ? t("settingsUsers.sending") : t("settingsUsers.sendInvite")}
         </Button>
       </div>
     </div>

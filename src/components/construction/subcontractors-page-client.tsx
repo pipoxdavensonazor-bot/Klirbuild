@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { PageHeader, StatCard } from "@/components/shared/page-header";
@@ -218,6 +220,7 @@ function Field({
 }
 
 export function SubcontractorsPageClient() {
+  const { t } = useI18n();
   const [subcontractors, setSubcontractors] = useState<SubcontractorRecord[]>([]);
   const [summary, setSummary] = useState<ComplianceSummary | null>(null);
   const [bills, setBills] = useState<SubcontractorBillRecord[]>([]);
@@ -426,8 +429,8 @@ export function SubcontractorsPageClient() {
   return (
     <div>
       <PageHeader
-        title="Sous-traitants et conformité"
-        description="Répertoire RBQ, assurance responsabilité, CNESST, Revenu Québec et retenues contractuelles (10 % par défaut)."
+        title={t("cos.sub.title")}
+        description={t("cos.sub.desc")}
         actions={
           <Button onClick={() => setSubForm(emptySubcontractor())}>
             <Plus className="h-4 w-4" />
@@ -444,21 +447,21 @@ export function SubcontractorsPageClient() {
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Conformes" value={String(summary?.compliant ?? 0)} hint={`${summary?.total ?? 0} sous-traitants`} />
+        <StatCard label={t("cos.sub.compliant")} value={String(summary?.compliant ?? 0)} hint={`${summary?.total ?? 0} sous-traitants`} />
         <StatCard
-          label="Expirent bientôt"
+          label={t("cos.sub.expiringSoon")}
           value={String(summary?.expiringSoon ?? 0)}
           hint="Dans les 30 jours"
           icon={<AlertTriangle className="h-4 w-4" />}
         />
         <StatCard
-          label="Expirés ou manquants"
+          label={t("cos.sub.expiredMissing")}
           value={String(nonCompliant)}
-          hint="Ne pas payer sans vérification"
+          hint={t("cos.sub.doNotPayHint")}
           icon={<ShieldCheck className="h-4 w-4" />}
         />
         <StatCard
-          label="Retenues à libérer"
+          label={t("cos.sub.holdbacksToRelease")}
           value={formatMoney(holdbacks?.unreleasedAmount ?? 0)}
           hint={`${holdbacks?.unreleasedCount ?? 0} facture(s) approuvée(s) ou payée(s)`}
         />
@@ -466,12 +469,12 @@ export function SubcontractorsPageClient() {
 
       <Card className="mb-6" id="alertes">
         <CardHeader>
-          <CardTitle>Alertes de conformité</CardTitle>
+          <CardTitle>{t("cos.sub.alertsTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           {alerts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Aucun document expiré, manquant ou à renouveler dans les 30 jours.
+              {t("cos.sub.noAlerts")}
             </p>
           ) : (
             alerts.map((alert) => (
@@ -494,7 +497,7 @@ export function SubcontractorsPageClient() {
                   <span className="mt-0.5 block">{alert.message}</span>
                 </span>
                 <span className="text-xs font-semibold uppercase tracking-wide">
-                  {alert.severity === "block" ? "Blocage paiement" : "À renouveler"}
+                  {alert.severity === "block" ? t("cos.sub.payBlock") : t("cos.sub.toRenew")}
                 </span>
               </button>
             ))
@@ -514,22 +517,22 @@ export function SubcontractorsPageClient() {
           </CardHeader>
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Entreprise">
+              <Field label={t("cos.sub.company")}>
                 <Input value={subForm.companyName} onChange={(e) => setSubForm({ ...subForm, companyName: e.target.value })} />
               </Field>
-              <Field label="Corps de métier">
+              <Field label={t("cos.sub.trade")}>
                 <Input value={subForm.trade} placeholder="Électricien, plombier…" onChange={(e) => setSubForm({ ...subForm, trade: e.target.value })} />
               </Field>
-              <Field label="Personne-ressource">
+              <Field label={t("cos.sub.contact")}>
                 <Input value={subForm.contactName} onChange={(e) => setSubForm({ ...subForm, contactName: e.target.value })} />
               </Field>
-              <Field label="Courriel">
+              <Field label={t("cos.field.email")}>
                 <Input type="email" value={subForm.email} onChange={(e) => setSubForm({ ...subForm, email: e.target.value })} autoComplete="off" />
               </Field>
-              <Field label="Téléphone">
+              <Field label={t("cos.field.phone")}>
                 <Input value={subForm.phone} onChange={(e) => setSubForm({ ...subForm, phone: e.target.value })} autoComplete="off" />
               </Field>
-              <Field label="Retenue par défaut (%)">
+              <Field label={t("cos.sub.defaultHoldback")}>
                 <Input type="number" min={0} max={100} step="0.01" value={subForm.holdbackRate} onChange={(e) => setSubForm({ ...subForm, holdbackRate: e.target.value })} />
               </Field>
               <Field label="Licence RBQ">
@@ -553,14 +556,14 @@ export function SubcontractorsPageClient() {
               <Field label="Expiration attestation Revenu Québec">
                 <Input type="date" value={subForm.revenuQuebecExpiryDate} onChange={(e) => setSubForm({ ...subForm, revenuQuebecExpiryDate: e.target.value })} />
               </Field>
-              <Field label="Statut">
+              <Field label={t("cos.field.status")}>
                 <select className={SELECT_CLASS} value={subForm.status} onChange={(e) => setSubForm({ ...subForm, status: e.target.value as SubcontractorOperationalStatus })}>
                   <option value="active">Actif</option>
                   <option value="suspended">Suspendu</option>
                   <option value="inactive">Inactif</option>
                 </select>
               </Field>
-              <Field label="Notes" full>
+              <Field label={t("cos.field.notes")} full>
                 <Textarea value={subForm.notes} onChange={(e) => setSubForm({ ...subForm, notes: e.target.value })} />
               </Field>
             </div>
@@ -574,16 +577,16 @@ export function SubcontractorsPageClient() {
 
       <section className="mb-8" id="repertoire">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Répertoire</h2>
+          <h2 className="text-lg font-semibold">{t("cos.sub.directory")}</h2>
         </div>
         <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-soft">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground dark:bg-slate-900/50">
               <tr>
                 <th className="px-4 py-3">Entreprise</th>
-                <th className="px-4 py-3">Métier</th>
+                <th className="px-4 py-3">{t("cos.field.trade")}</th>
                 <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Conformité</th>
+                <th className="px-4 py-3">{t("cos.subnav.compliance")}</th>
                 <th className="px-4 py-3">Retenue</th>
                 <th className="px-4 py-3">Statut</th>
                 <th className="px-4 py-3 text-right">Actions</th>
@@ -658,7 +661,7 @@ export function SubcontractorsPageClient() {
         {billForm ? (
           <Card className="mb-4 border-brand-200">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-base">{billForm.id ? "Modifier la facture" : "Nouvelle facture"}</CardTitle>
+              <CardTitle className="text-base">{billForm.id ? t("cos.sub.editBill") : t("cos.sub.newBill")}</CardTitle>
               <Button variant="ghost" size="sm" onClick={() => setBillForm(null)} aria-label="Fermer le formulaire">
                 <X className="h-4 w-4" />
               </Button>
@@ -703,7 +706,7 @@ export function SubcontractorsPageClient() {
                     ))}
                   </select>
                 </Field>
-                <Field label="Chantier">
+                <Field label={t("cos.field.job")}>
                   <select className={SELECT_CLASS} value={billForm.jobId} onChange={(e) => setBillForm({ ...billForm, jobId: e.target.value })}>
                     <option value="">Choisir…</option>
                     {jobs.map((job) => (
@@ -768,7 +771,7 @@ export function SubcontractorsPageClient() {
                   <td className="px-4 py-3">
                     <p>{bill.subcontractorName}</p>
                     {bill.compliance.blocksPayment ? (
-                      <p className="mt-1 text-xs font-medium text-red-700">Conformité insuffisante</p>
+                      <p className="mt-1 text-xs font-medium text-red-700">{t("cos.sub.insufficient")}</p>
                     ) : null}
                   </td>
                   <td className="px-4 py-3">{bill.jobNumber} · {bill.jobName}</td>
@@ -779,7 +782,7 @@ export function SubcontractorsPageClient() {
                     {bill.holdbackReleasedAt ? (
                       <p className="text-xs text-emerald-700">Libérée le {formatStamp(bill.holdbackReleasedAt)}</p>
                     ) : (
-                      <p className="text-xs text-muted-foreground">Non libérée</p>
+                      <p className="text-xs text-muted-foreground">{t("cos.sub.unreleased")}</p>
                     )}
                   </td>
                   <td className="px-4 py-3 font-medium">{formatMoney(bill.netPayable)}</td>
@@ -817,7 +820,7 @@ export function SubcontractorsPageClient() {
                       ) : null}
                       {(bill.status === "approved" || bill.status === "paid") && !bill.holdbackReleasedAt ? (
                         <Button size="sm" variant="accent" disabled={busy} onClick={() => askBillAction(bill, "release_holdback")}>
-                          Libérer la retenue
+                          {t("cos.sub.releaseHoldback")}
                         </Button>
                       ) : null}
                     </div>
@@ -870,7 +873,7 @@ export function SubcontractorsPageClient() {
                 disabled={!acknowledged || busy}
                 onClick={() => void runBillAction(pendingPayment.billId, pendingPayment.action, true)}
               >
-                Confirmer quand même
+                {t("cos.sub.confirmAnyway")}
               </Button>
             </div>
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, CreditCard, ExternalLink, Loader2, Sparkles } from "lucide-react";
@@ -13,8 +13,10 @@ import {
   subscriptionPlans,
   type SubscriptionPlanId,
 } from "@/lib/billing/plans";
+import { localizedPricingCards } from "@/lib/marketing/pricing";
 import { apiUrl } from "@/lib/api-client";
 import { EnterpriseContactForm } from "@/components/billing/enterprise-contact-form";
+import { useI18n } from "@/lib/i18n/client";
 import { useSessionStore } from "@/lib/workforce/session";
 import { isCcqMarket } from "@/lib/markets/regions";
 import { cn } from "@/lib/utils";
@@ -30,13 +32,13 @@ type StripeStatus = {
 };
 
 export default function BillingPage() {
+  const { locale, t } = useI18n();
   const searchParams = useSearchParams();
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const planId = useSessionStore((s) => s.plan);
   const billingCycle = useSessionStore((s) => s.billingCycle);
   const subscriptionStatus = useSessionStore((s) => s.subscriptionStatus);
   const stripeCustomerId = useSessionStore((s) => s.stripeCustomerId);
-  const setPlan = useSessionStore((s) => s.setPlan);
   const setBillingCycle = useSessionStore((s) => s.setBillingCycle);
   const syncBilling = useSessionStore((s) => s.syncBilling);
   const [message, setMessage] = useState("");
@@ -46,6 +48,11 @@ export default function BillingPage() {
   const [stripeStatus, setStripeStatus] = useState<StripeStatus | null>(null);
   const [enterpriseFormOpen, setEnterpriseFormOpen] = useState(false);
   const current = getPlan(planId);
+
+  const localizedCards = useMemo(() => {
+    const cards = localizedPricingCards(locale);
+    return new Map(cards.map((c) => [c.id, c]));
+  }, [locale]);
 
   useEffect(() => {
     fetch(apiUrl("/api/billing/subscription"), { credentials: "include" })
@@ -76,14 +83,14 @@ export default function BillingPage() {
         setStripeStatus({
           configured: false,
           connected: false,
-          connectionError: "Impossible de joindre /api/stripe/status",
+          connectionError: t("billing.stripeUnreachable"),
           prices: {},
           pricesReady: 0,
           pricesTotal: 6,
           modeHint: "unknown",
         })
       );
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const checkout = searchParams.get("checkout");
@@ -91,9 +98,7 @@ export default function BillingPage() {
 
     if (checkout === "success" && sessionId) {
       fetch(
-        apiUrl(
-          `/api/stripe/checkout-session?session_id=${encodeURIComponent(sessionId)}`
-        ),
+        apiUrl(`/api/stripe/checkout-session?session_id=${encodeURIComponent(sessionId)}`),
         { credentials: "include" }
       )
         .then((r) => r.json())
@@ -105,20 +110,18 @@ export default function BillingPage() {
               subscriptionStatus: d.subscriptionStatus,
               stripeCustomerId: d.stripeCustomerId,
             });
-            setMessage(
-              `Abonnement ${getPlan(d.plan).name} activé — essai 14 jours ou paiement confirmé.`
-            );
+            setMessage(t("billing.activatedMsg", { plan: getPlan(d.plan).name }));
           } else {
-            setError(d.error || "Impossible de confirmer le paiement");
+            setError(d.error || t("billing.confirmError"));
           }
         })
-        .catch(() => setError("Erreur lors de la confirmation Stripe"));
+        .catch(() => setError(t("billing.stripeConfirmError")));
     } else if (checkout === "success") {
-      setMessage("Paiement réussi. Actualisez si le plan ne se met pas à jour.");
+      setMessage(t("billing.successRefresh"));
     } else if (checkout === "cancel") {
-      setError("Checkout annulé — aucun paiement effectué.");
+      setError(t("billing.checkoutCanceled"));
     }
-  }, [searchParams, syncBilling]);
+  }, [searchParams, syncBilling, t]);
 
   async function openPortal() {
     setError("");
@@ -136,12 +139,12 @@ export default function BillingPage() {
           window.location.href = `/login?next=${encodeURIComponent("/billing")}`;
           return;
         }
-        setError(data.error || "Portail indisponible");
+        setError(data.error || t("billing.portalUnavailable"));
         return;
       }
       if (data.url) window.location.href = data.url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur réseau");
+      setError(e instanceof Error ? e.message : t("common.networkError"));
     } finally {
       setPortalLoading(false);
     }
@@ -157,10 +160,8 @@ export default function BillingPage() {
     }
 
     if (stripeStatus?.configured !== false) {
-      // Allow checkout while status loads, or when connected.
-      // Only hard-block when we know Stripe is not configured.
       if (stripeStatus && !stripeStatus.connected && !stripeStatus.configured) {
-        setError("Paiement indisponible — Stripe n'est pas connecté. Contactez le support.");
+        setError(t("billing.paymentUnavailable"));
         return;
       }
       setLoadingPlan(id);
@@ -181,24 +182,27 @@ export default function BillingPage() {
             window.location.href = `/login?next=${encodeURIComponent("/billing")}`;
             return;
           }
-          setError(data.error || "Erreur Checkout");
+          setError(data.error || t("billing.checkoutError"));
           return;
         }
         if (data.url) {
           window.location.href = data.url;
           return;
         }
-        setError("URL Checkout manquante");
+        setError(t("billing.checkoutMissingUrl"));
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Erreur réseau");
+        setError(e instanceof Error ? e.message : t("common.networkError"));
       } finally {
         setLoadingPlan(null);
       }
       return;
     }
 
-    setError("Paiement indisponible — Stripe n'est pas connecté. Contactez le support.");
+    setError(t("billing.paymentUnavailable"));
   }
+
+  const quotaCount = (n: number) => (n === 9999 ? t("billing.unlimited") : String(n));
+  const currentCard = localizedCards.get(current.id);
 
   return (
     <div>
@@ -209,8 +213,8 @@ export default function BillingPage() {
         onError={setError}
       />
       <PageHeader
-        title="Abonnements KlirBuild"
-        description="Choisissez un plan. Paiement via Stripe Checkout (cartes + méthodes activées dans le Dashboard)."
+        title={t("billing.title")}
+        description={t("billing.description")}
         actions={
           <div className="flex rounded-lg border border-border p-1">
             <button
@@ -218,24 +222,20 @@ export default function BillingPage() {
               onClick={() => setBillingCycle("monthly")}
               className={cn(
                 "rounded-md px-3 py-1.5 text-sm",
-                billingCycle === "monthly"
-                  ? "bg-brand-500 text-white"
-                  : "text-muted-foreground"
+                billingCycle === "monthly" ? "bg-brand-500 text-white" : "text-muted-foreground"
               )}
             >
-              Mensuel
+              {t("billing.monthly")}
             </button>
             <button
               type="button"
               onClick={() => setBillingCycle("yearly")}
               className={cn(
                 "rounded-md px-3 py-1.5 text-sm",
-                billingCycle === "yearly"
-                  ? "bg-brand-500 text-white"
-                  : "text-muted-foreground"
+                billingCycle === "yearly" ? "bg-brand-500 text-white" : "text-muted-foreground"
               )}
             >
-              Annuel (−17%)
+              {t("billing.yearly")}
             </button>
           </div>
         }
@@ -250,12 +250,12 @@ export default function BillingPage() {
                 Stripe:{" "}
                 <strong>
                   {!stripeStatus
-                    ? "vérification…"
+                    ? t("billing.stripeChecking")
                     : stripeStatus.connected
-                      ? `connecté (${stripeStatus.modeHint})`
+                      ? t("billing.stripeConnected", { mode: stripeStatus.modeHint })
                       : stripeStatus.configured
-                        ? "clé présente — connexion refusée"
-                        : "non configuré"}
+                        ? t("billing.stripeRefused")
+                        : t("billing.stripeNotConfigured")}
                 </strong>
               </span>
             </div>
@@ -269,34 +269,6 @@ export default function BillingPage() {
             <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
               {stripeStatus.connectionError}
             </p>
-          ) : null}
-          {!stripeStatus?.configured ? (
-            <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-              <li>
-                Guide complet :{" "}
-                <code className="rounded bg-muted px-1">STRIPE_SETUP.md</code> à la racine
-              </li>
-              <li>
-                Clés test :{" "}
-                <a
-                  href="https://dashboard.stripe.com/test/apikeys"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-brand-600 hover:underline"
-                >
-                  dashboard.stripe.com/test/apikeys
-                </a>
-              </li>
-              <li>
-                Collez <code>sk_test_</code> + <code>pk_test_</code> dans{" "}
-                <code>.env.local</code>
-              </li>
-              <li>
-                Terminal : <code>npm run stripe:setup</code> puis{" "}
-                <code>npm run stripe:verify</code>
-              </li>
-              <li>Redémarrez <code>npm run dev</code></li>
-            </ol>
           ) : null}
         </CardContent>
       </Card>
@@ -315,50 +287,33 @@ export default function BillingPage() {
       <Card className="mb-6">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <p className="text-sm text-muted-foreground">Plan actuel</p>
+            <p className="text-sm text-muted-foreground">{t("billing.currentPlan")}</p>
             <p className="text-xl font-semibold">{current.name}</p>
-            <p className="text-sm text-muted-foreground">{current.tagline}</p>
+            <p className="text-sm text-muted-foreground">
+              {currentCard?.tagline ?? current.tagline}
+            </p>
             <p className="mt-1 text-xs capitalize text-muted-foreground">
-              Statut : {subscriptionStatus.replace("_", " ")}
-              {stripeCustomerId ? " · Client Stripe lié" : ""}
+              {t("billing.status", { status: subscriptionStatus.replace("_", " ") })}
+              {stripeCustomerId ? t("billing.stripeLinked") : ""}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2 text-right text-sm">
             <div>
-              <p>
-                {current.maxUsers === 9999 ? "Illimité" : current.maxUsers}{" "}
-                utilisateurs
-              </p>
-              <p>
-                {current.maxJobs === 9999 ? "Illimité" : current.maxJobs} chantiers
-              </p>
-              <p>
-                {current.maxClients === 9999 ? "Illimité" : current.maxClients}{" "}
-                clients
-              </p>
-              <p>
-                {current.maxProjects === 9999 ? "Illimité" : current.maxProjects}{" "}
-                projets
-              </p>
-              <p>
-                {current.maxInvoices === 9999 ? "Illimité" : current.maxInvoices}{" "}
-                factures
-              </p>
-              <p>{current.maxStorageGb} Go stockage</p>
+              <p>{t("billing.usersQuota", { count: quotaCount(current.maxUsers) })}</p>
+              <p>{t("billing.jobsQuota", { count: quotaCount(current.maxJobs) })}</p>
+              <p>{t("billing.clientsQuota", { count: quotaCount(current.maxClients) })}</p>
+              <p>{t("billing.projectsQuota", { count: quotaCount(current.maxProjects) })}</p>
+              <p>{t("billing.invoicesQuota", { count: quotaCount(current.maxInvoices) })}</p>
+              <p>{t("billing.storageQuota", { gb: current.maxStorageGb })}</p>
             </div>
             {stripeCustomerId && stripeStatus?.connected ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={portalLoading}
-                onClick={openPortal}
-              >
+              <Button variant="outline" size="sm" disabled={portalLoading} onClick={openPortal}>
                 {portalLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <ExternalLink className="h-4 w-4" />
                 )}
-                Gérer l&apos;abonnement
+                {t("billing.manageSub")}
               </Button>
             ) : null}
           </div>
@@ -369,6 +324,12 @@ export default function BillingPage() {
         {subscriptionPlans.map((plan) => {
           const active = plan.id === planId;
           const busy = loadingPlan === plan.id;
+          const card = localizedCards.get(plan.id);
+          const highlights = card?.features ?? plan.highlights;
+          const priceDisplay =
+            plan.id === "enterprise"
+              ? (card?.monthly ?? formatPlanPrice(plan, billingCycle))
+              : formatPlanPrice(plan, billingCycle);
           return (
             <Card
               key={plan.id}
@@ -380,24 +341,24 @@ export default function BillingPage() {
             >
               {plan.popular ? (
                 <span className="absolute -top-2.5 left-4 rounded-full bg-accent-500 px-2 py-0.5 text-[10px] font-bold text-brand-900">
-                  POPULAIRE
+                  {t("billing.popular")}
                 </span>
               ) : null}
               <CardHeader>
                 <CardTitle className="text-lg">{plan.name}</CardTitle>
-                <p className="text-sm text-muted-foreground">{plan.tagline}</p>
+                <p className="text-sm text-muted-foreground">{card?.tagline ?? plan.tagline}</p>
                 <p className="pt-2 text-3xl font-semibold tracking-tight">
-                  {formatPlanPrice(plan, billingCycle)}
+                  {priceDisplay}
                   {plan.id !== "enterprise" ? (
                     <span className="text-sm font-normal text-muted-foreground">
-                      /{billingCycle === "monthly" ? "mois" : "an"}
+                      {billingCycle === "monthly" ? t("billing.perMonth") : t("billing.perYear")}
                     </span>
                   ) : null}
                 </p>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">
                 <ul className="space-y-2 text-sm">
-                  {plan.highlights.map((h) => (
+                  {highlights.map((h) => (
                     <li key={h} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                       <span>{h}</span>
@@ -407,7 +368,7 @@ export default function BillingPage() {
                 <div className="mt-auto pt-2">
                   {active ? (
                     <Button className="w-full" variant="secondary" disabled>
-                      Plan actuel
+                      {t("billing.currentPlan")}
                     </Button>
                   ) : (
                     <Button
@@ -418,19 +379,19 @@ export default function BillingPage() {
                       {busy ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          Redirection Stripe…
+                          {t("billing.redirecting")}
                         </>
                       ) : plan.id === "enterprise" ? (
                         <>
                           <Sparkles className="h-4 w-4" />
-                          Nous contacter
+                          {t("billing.contactUs")}
                         </>
                       ) : stripeStatus?.connected ? (
-                        `Payer — ${plan.name}`
+                        t("billing.payPlan", { plan: plan.name })
                       ) : stripeStatus?.configured ? (
-                        `Configurer Stripe`
+                        t("billing.configureStripe")
                       ) : (
-                        `Choisir ${plan.name}`
+                        t("billing.choosePlan", { plan: plan.name })
                       )}
                     </Button>
                   )}
@@ -443,13 +404,13 @@ export default function BillingPage() {
 
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>Accès limités par plan</CardTitle>
+          <CardTitle>{t("billing.matrixTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="text-left text-xs uppercase text-muted-foreground">
               <tr>
-                <th className="py-2">Module</th>
+                <th className="py-2">{t("billing.colModule")}</th>
                 <th className="py-2">Starter</th>
                 <th className="py-2">Growth</th>
                 <th className="py-2">Business</th>
@@ -458,17 +419,25 @@ export default function BillingPage() {
             </thead>
             <tbody>
               {[
-                ["CRM / Clients", true, true, true, true],
-                ["Devis & factures", true, true, true, true],
-                ["Pointage GPS", true, true, true, true],
-                ["Localisation live", false, true, true, true],
-                ["Paie + T4", false, true, true, true],
-                ["Comptabilité", false, true, true, true],
-                [isCcqMarket(marketRegion) ? "Construction OS + CCQ" : "Construction OS + Conformité", false, true, true, true],
-                ["IA", false, true, true, true],
-                ["Pubs réseaux", false, false, true, true],
-                ["Automatisations", false, false, true, true],
-                ["API", false, false, false, true],
+                [t("billing.mod.crm"), true, true, true, true],
+                [t("billing.mod.quotesInvoices"), true, true, true, true],
+                [t("billing.mod.timeclock"), true, true, true, true],
+                [t("billing.mod.locations"), false, true, true, true],
+                [t("billing.mod.payroll"), false, true, true, true],
+                [t("billing.mod.accounting"), false, true, true, true],
+                [
+                  isCcqMarket(marketRegion)
+                    ? t("billing.mod.cosCcq")
+                    : t("billing.mod.cosCompliance"),
+                  false,
+                  true,
+                  true,
+                  true,
+                ],
+                [t("billing.mod.ai"), false, true, true, true],
+                [t("billing.mod.socialAds"), false, false, true, true],
+                [t("billing.mod.automations"), false, false, true, true],
+                [t("billing.mod.api"), false, false, false, true],
               ].map(([label, ...flags]) => (
                 <tr key={String(label)} className="border-t border-border">
                   <td className="py-2 font-medium">{label as string}</td>
@@ -485,15 +454,12 @@ export default function BillingPage() {
               ))}
             </tbody>
           </table>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Essai 14 jours via Stripe Checkout. Activez cartes / Interac / Apple Pay
-            dans Stripe Dashboard → Payment methods.
-          </p>
+          <p className="mt-4 text-xs text-muted-foreground">{t("billing.trialFooter")}</p>
           <Link
             href="mailto:Contact@klirline.ca"
             className="mt-2 inline-block text-sm text-brand-600 hover:underline"
           >
-            Questions? Contact@klirline.ca
+            {t("billing.questions")}
           </Link>
         </CardContent>
       </Card>

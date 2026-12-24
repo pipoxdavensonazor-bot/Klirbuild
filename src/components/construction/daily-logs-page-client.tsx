@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -88,6 +90,7 @@ async function apiError(res: Response, json: Record<string, unknown>, fallback: 
 }
 
 export function DailyLogsPageClient() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const requestedJobId = searchParams.get("jobId") ?? "";
   const { data, loading: jobsLoading } = useConstructionWorkspace();
@@ -232,7 +235,7 @@ export function DailyLogsPageClient() {
   }
 
   async function removeLog(id: string) {
-    if (!window.confirm("Supprimer ce journal et ses photos liées ?")) return;
+    if (!window.confirm(t("cos.daily.confirmDelete"))) return;
     setBusy(true);
     setError("");
     try {
@@ -317,7 +320,7 @@ export function DailyLogsPageClient() {
   }
 
   async function removePhoto(id: string) {
-    if (!window.confirm("Supprimer cette photo ?")) return;
+    if (!window.confirm(t("cos.daily.confirmDeletePhoto"))) return;
     setBusy(true);
     try {
       const res = await fetch(
@@ -384,8 +387,8 @@ export function DailyLogsPageClient() {
       `}</style>
       <div className="no-print">
         <PageHeader
-          title="Journal de chantier"
-          description="Quotidien du contremaître, météo, effectif, blocages et photos avant / après."
+          title={t("cos.daily.title")}
+          description={t("cos.daily.desc")}
           actions={
             <>
               <Link href="/construction/jobs">
@@ -402,7 +405,7 @@ export function DailyLogsPageClient() {
 
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>Filtres</CardTitle>
+            <CardTitle>{t("cos.daily.filters")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block text-sm">
@@ -485,7 +488,7 @@ export function DailyLogsPageClient() {
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1 block text-muted-foreground">Météo</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.weather")}</span>
                   <select
                     className={fieldClass}
                     value={form.weather}
@@ -504,7 +507,7 @@ export function DailyLogsPageClient() {
                   </select>
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1 block text-muted-foreground">Température (°C)</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.temp")}</span>
                   <Input
                     type="number"
                     inputMode="decimal"
@@ -532,10 +535,10 @@ export function DailyLogsPageClient() {
                   />
                 </label>
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block text-muted-foreground">Travailleurs présents</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.workers")}</span>
                   <Textarea
                     className="min-h-[88px]"
-                    placeholder="Un nom par ligne"
+                    placeholder={t("cos.daily.workersPlaceholder")}
                     value={form.workersText}
                     onChange={(event) =>
                       setForm((current) => ({ ...current, workersText: event.target.value }))
@@ -543,7 +546,7 @@ export function DailyLogsPageClient() {
                   />
                 </label>
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block text-muted-foreground">Travaux réalisés</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.workDone")}</span>
                   <Textarea
                     className="min-h-[96px]"
                     value={form.workCompleted}
@@ -553,7 +556,7 @@ export function DailyLogsPageClient() {
                   />
                 </label>
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block text-muted-foreground">Livraisons reçues</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.deliveries")}</span>
                   <Textarea
                     className="min-h-[72px]"
                     value={form.deliveries}
@@ -563,7 +566,7 @@ export function DailyLogsPageClient() {
                   />
                 </label>
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block text-muted-foreground">Retards, problèmes, blocages</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.delays")}</span>
                   <Textarea
                     className="min-h-[72px]"
                     value={form.delays}
@@ -573,7 +576,7 @@ export function DailyLogsPageClient() {
                   />
                 </label>
                 <label className="block text-sm sm:col-span-2">
-                  <span className="mb-1 block text-muted-foreground">Notes de sécurité</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.daily.safetyNotes")}</span>
                   <Textarea
                     className="min-h-[72px]"
                     value={form.safetyNotes}
@@ -603,7 +606,7 @@ export function DailyLogsPageClient() {
                 </label>
                 <div className="flex items-end">
                   <Button type="submit" className="w-full sm:w-auto" disabled={busy || jobsLoading}>
-                    {busy ? "Enregistrement…" : editingId ? "Mettre à jour" : "Enregistrer"}
+                    {busy ? t("settingsCompany.saving") : editingId ? t("cos.daily.update") : t("common.save")}
                   </Button>
                 </div>
               </form>
@@ -611,7 +614,7 @@ export function DailyLogsPageClient() {
                 <p className="mt-3 text-sm text-muted-foreground">
                   Aucun chantier.{" "}
                   <Link href="/construction/jobs" className="text-brand-600 underline">
-                    Créer un chantier
+                    {t("cos.daily.createJob")}
                   </Link>
                 </p>
               ) : null}
@@ -620,7 +623,7 @@ export function DailyLogsPageClient() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Journaux</CardTitle>
+              <CardTitle>{t("cos.daily.logs")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> : null}
@@ -648,7 +651,7 @@ export function DailyLogsPageClient() {
                       personnes · {log.authorName}
                     </p>
                     <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                      {log.workCompleted || "Aucun résumé"}
+                      {log.workCompleted || t("cos.daily.noSummary")}
                     </p>
                   </button>
                   <div className="mt-2">
@@ -672,7 +675,7 @@ export function DailyLogsPageClient() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Camera className="h-4 w-4" />
-              Photos avant / après
+              {t("cos.daily.photosTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -701,7 +704,7 @@ export function DailyLogsPageClient() {
                 </select>
               </label>
               <label className="block text-sm">
-                <span className="mb-1 block text-muted-foreground">Étiquette</span>
+                <span className="mb-1 block text-muted-foreground">{t("cos.daily.tag")}</span>
                 <select
                   className={fieldClass}
                   value={photoTagInput}
@@ -715,7 +718,7 @@ export function DailyLogsPageClient() {
                 </select>
               </label>
               <label className="block text-sm sm:col-span-2">
-                <span className="mb-1 block text-muted-foreground">Légende</span>
+                <span className="mb-1 block text-muted-foreground">{t("cos.daily.caption")}</span>
                 <Input value={photoCaption} onChange={(event) => setPhotoCaption(event.target.value)} />
               </label>
               <label className="block text-sm sm:col-span-2">
@@ -778,7 +781,7 @@ export function DailyLogsPageClient() {
                   <figcaption className="space-y-1 p-2">
                     <p className="text-xs font-medium">{PHOTO_TAG_LABELS[photo.tag]}</p>
                     <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {photo.caption || "Sans légende"}
+                      {photo.caption || t("cos.daily.noCaption")}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {photo.capturedAt ? photo.capturedAt.slice(0, 16).replace("T", " ") : photo.createdAt.slice(0, 10)}
@@ -808,7 +811,7 @@ export function DailyLogsPageClient() {
 
       <Card className="mt-6" id="daily-log-report">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle>Rapport journalier</CardTitle>
+          <CardTitle>{t("cos.daily.reportTitle")}</CardTitle>
           <div className="no-print flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={!selected} onClick={() => window.print()}>
               <Printer className="h-4 w-4" />
@@ -822,7 +825,7 @@ export function DailyLogsPageClient() {
         <CardContent>
           {!selected ? (
             <p className="text-sm text-muted-foreground">
-              Sélectionnez un journal pour afficher le résumé imprimable.
+              {t("cos.daily.selectPrompt")}
             </p>
           ) : (
             <div className="space-y-4 text-sm">
@@ -838,7 +841,7 @@ export function DailyLogsPageClient() {
               </header>
               <dl className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <dt className="text-muted-foreground">Météo</dt>
+                  <dt className="text-muted-foreground">{t("cos.daily.weather")}</dt>
                   <dd>
                     {WEATHER_LABELS[selected.weather]}
                     {selected.temperatureC == null ? "" : ` · ${selected.temperatureC} °C`}
@@ -849,15 +852,15 @@ export function DailyLogsPageClient() {
                   <dd>{selected.crewCount}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Travailleurs présents</dt>
+                  <dt className="text-muted-foreground">{t("cos.daily.workers")}</dt>
                   <dd>{selected.workersPresent.join(", ") || "—"}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Travaux réalisés</dt>
+                  <dt className="text-muted-foreground">{t("cos.daily.workDone")}</dt>
                   <dd className="whitespace-pre-wrap">{selected.workCompleted || "—"}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Livraisons reçues</dt>
+                  <dt className="text-muted-foreground">{t("cos.daily.deliveries")}</dt>
                   <dd className="whitespace-pre-wrap">{selected.deliveries || "—"}</dd>
                 </div>
                 <div className="sm:col-span-2">
@@ -865,7 +868,7 @@ export function DailyLogsPageClient() {
                   <dd className="whitespace-pre-wrap">{selected.delays || "—"}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Notes de sécurité</dt>
+                  <dt className="text-muted-foreground">{t("cos.daily.safetyNotes")}</dt>
                   <dd className="whitespace-pre-wrap">{selected.safetyNotes || "—"}</dd>
                 </div>
               </dl>

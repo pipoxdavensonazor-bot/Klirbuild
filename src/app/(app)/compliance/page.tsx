@@ -6,28 +6,27 @@ import { RequirePlan } from "@/components/auth/require-plan";
 import { PageHeader, StatCard } from "@/components/shared/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n/client";
 import {
   complianceDescriptionForRegion,
   complianceForRegion,
   compliancePackMeta,
   compliancePacksMetaForRegion,
 } from "@/lib/markets/compliance";
-import { getMarket } from "@/lib/markets/regions";
-import { t } from "@/lib/markets/i18n";
 import { useSessionStore } from "@/lib/workforce/session";
 
 export default function CompliancePage() {
+  const { t } = useI18n();
   return (
-    <RequirePlan feature="compliance_hub" title="Conformité régionale — Growth+">
+    <RequirePlan feature="compliance_hub" title={t("planGate.complianceTitle")}>
       <ComplianceInner />
     </RequirePlan>
   );
 }
 
 function ComplianceInner() {
+  const { t } = useI18n();
   const marketRegion = useSessionStore((s) => s.marketRegion);
-  const locale = useSessionStore((s) => s.locale);
-  const market = getMarket(marketRegion);
   const items = useMemo(() => complianceForRegion(marketRegion), [marketRegion]);
 
   const overdue = items.filter((i) => i.status === "overdue").length;
@@ -37,15 +36,19 @@ function ComplianceInner() {
   return (
     <div>
       <PageHeader
-        title={t(locale, "compliance")}
+        title={t("nav.compliance")}
         description={complianceDescriptionForRegion(marketRegion)}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Items suivis" value={String(items.length)} />
-        <StatCard label="En retard" value={String(overdue)} hint="Action urgente" />
-        <StatCard label="Bientôt dus" value={String(dueSoon)} />
-        <StatCard label="À traiter" value={String(action)} />
+        <StatCard label={t("compliance.trackedItems")} value={String(items.length)} />
+        <StatCard
+          label={t("compliance.overdue")}
+          value={String(overdue)}
+          hint={t("compliance.urgentAction")}
+        />
+        <StatCard label={t("compliance.dueSoon")} value={String(dueSoon)} />
+        <StatCard label={t("compliance.toHandle")} value={String(action)} />
       </div>
 
       <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -69,7 +72,7 @@ function ComplianceInner() {
 
       <Card>
         <CardHeader>
-          <CardTitle>File de conformité + actions auto</CardTitle>
+          <CardTitle>{t("compliance.queueTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {items.map((item) => (
@@ -88,12 +91,13 @@ function ComplianceInner() {
                 <div>
                   <p className="font-medium">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {compliancePackMeta(item.pack, marketRegion).name} · Owner: {item.owner}
-                    {item.dueDate ? ` · Due ${item.dueDate}` : ""}
+                    {compliancePackMeta(item.pack, marketRegion).name} ·{" "}
+                    {t("compliance.owner", { owner: item.owner })}
+                    {item.dueDate ? ` · ${t("compliance.due", { date: item.dueDate })}` : ""}
                   </p>
                   {item.autoAction ? (
                     <p className="mt-1 text-xs text-brand-600 dark:text-brand-300">
-                      Auto: {item.autoAction}
+                      {t("compliance.auto", { action: item.autoAction })}
                     </p>
                   ) : null}
                 </div>
@@ -110,9 +114,7 @@ function ComplianceInner() {
             </div>
           ))}
           {items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Aucun pack pour ce marché.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("compliance.empty")}</p>
           ) : null}
         </CardContent>
       </Card>

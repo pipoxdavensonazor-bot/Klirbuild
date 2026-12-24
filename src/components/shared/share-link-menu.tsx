@@ -10,6 +10,7 @@ import {
   Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/client";
 import {
   buildShareTargets,
   normalizeShareUrl,
@@ -43,13 +44,15 @@ export function ShareLinkMenu({
   url,
   title,
   text,
-  label = "Partager",
+  label,
   size = "default",
   variant = "outline",
   disabled,
   className,
   align = "left",
 }: Props) {
+  const { t } = useI18n();
+  const resolvedLabel = label ?? t("share.label");
   const [open, setOpen] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -96,7 +99,7 @@ export function ShareLinkMenu({
     try {
       await navigator.clipboard.writeText(safeUrl);
       setCopied(true);
-      setStatus("Lien copié.");
+      setStatus(t("share.linkCopiedStatus"));
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setStatus(shareMessage(safeUrl));
@@ -116,13 +119,13 @@ export function ShareLinkMenu({
         onClick={() => setOpen((v) => !v)}
       >
         <Share2 className="h-4 w-4" aria-hidden="true" />
-        {label}
+        {resolvedLabel}
       </Button>
       {open && safeUrl ? (
         <div
           id={menuId}
           role="menu"
-          aria-label="Partager le lien"
+          aria-label={t("share.menuLabel")}
           className={`absolute z-30 mt-1 min-w-[13rem] rounded-md border border-border bg-background p-1 shadow-lg ${
             align === "right" ? "right-0" : "left-0"
           } top-full`}
@@ -135,7 +138,7 @@ export function ShareLinkMenu({
               onClick={() => void nativeShare()}
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />
-              Partager via l&apos;appareil…
+              {t("share.native")}
             </button>
           ) : null}
           {targets.map((target) => {
@@ -165,7 +168,7 @@ export function ShareLinkMenu({
             ) : (
               <Copy className="h-4 w-4" aria-hidden="true" />
             )}
-            {copied ? "Lien copié" : "Copier le lien"}
+            {copied ? t("share.linkCopied") : t("share.copyLink")}
           </button>
           <p className="sr-only" role="status" aria-live="polite">
             {status}

@@ -248,3 +248,33 @@ describe("page /pricing dans les 4 langues", () => {
     expect(all).not.toMatch(/TCA/);
   });
 });
+
+describe("i18n — Vague 2 — options internes & Construction OS", () => {
+  it("toutes les 4 locales ont exactement le même ensemble de clés et aucune chaîne vide", () => {
+    const refKeys = Object.keys(dictionaries.fr).sort();
+    expect(refKeys.length).toBeGreaterThanOrEqual(750);
+    for (const locale of SUPPORTED_LOCALES) {
+      const table = dictionaries[locale] as Record<string, string>;
+      expect(Object.keys(table).sort(), locale).toEqual(refKeys);
+      for (const key of refKeys) {
+        expect(typeof table[key], `${locale}:${key}`).toBe("string");
+        expect(table[key].trim(), `${locale}:${key}`).not.toBe("");
+      }
+    }
+  });
+
+  it("les clés Wave 2 (settings, billing, compliance, Construction OS) sont traduites en es et ht sans TCA", () => {
+    expect(translate("es", "settingsCompany.save")).toBe("Guardar empresa");
+    expect(translate("ht", "settingsCompany.save")).toBe("Anrejistre antrepriz la");
+    expect(translate("es", "billing.title")).toBe("Suscripciones KlirBuild");
+    expect(translate("ht", "billing.title")).toBe("Abònman KlirBuild");
+    expect(translate("es", "cos.subnav.dailyLogs")).toBe("Diario de obra");
+    expect(translate("ht", "cos.subnav.dailyLogs")).toBe("Jounal chantye");
+    expect(translate("es", "cos.portal.sendEmail")).toBe("Enviar por correo");
+    expect(translate("ht", "cos.portal.sendEmail")).toBe("Voye pa imèl");
+    for (const locale of SUPPORTED_LOCALES) {
+      const billingEntries = Object.entries(dictionaries[locale]).filter(([k]) => k.startsWith("billing."));
+      expect(JSON.stringify(billingEntries), locale).not.toMatch(/TCA/);
+    }
+  });
+});

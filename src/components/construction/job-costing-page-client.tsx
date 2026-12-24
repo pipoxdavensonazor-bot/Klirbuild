@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Download, Plus, Trash2 } from "lucide-react";
@@ -63,7 +65,8 @@ function alertTone(alert: BudgetAlert) {
 }
 
 function ReceiptView({ receipt }: { receipt: ExpenseRecord["receipt"] }) {
-  if (!receipt) return <span className="text-xs text-muted-foreground">Aucun reçu</span>;
+  const { t } = useI18n();
+  if (!receipt) return <span className="text-xs text-muted-foreground">{t("cos.costing.noReceipt")}</span>;
   const href = sanitizeReceiptHref(receipt.href);
   return (
     <span className="block">
@@ -79,6 +82,7 @@ function ReceiptView({ receipt }: { receipt: ExpenseRecord["receipt"] }) {
 }
 
 export function JobCostingPageClient() {
+  const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("margin");
   const [data, setData] = useState<JobCostingSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -153,8 +157,8 @@ export function JobCostingPageClient() {
   return (
     <div>
       <PageHeader
-        title="Rentabilité & coûts chantier"
-        description="Fournisseurs, bons de commande, dépenses et marge réelle par chantier."
+        title={t("cos.costing.title")}
+        description={t("cos.costing.desc")}
         actions={
           <Button variant="outline" onClick={() => void exportCsv()} disabled={busy}>
             <Download className="h-4 w-4" />
@@ -167,10 +171,10 @@ export function JobCostingPageClient() {
       <div className="mb-4 flex gap-1 overflow-x-auto">
         {(
           [
-            ["margin", "Rentabilité"],
-            ["vendors", "Fournisseurs"],
-            ["orders", "Bons de commande"],
-            ["expenses", "Dépenses & reçus"],
+            ["margin", t("cos.costing.tabMargin")],
+            ["vendors", t("cos.costing.tabVendors")],
+            ["orders", t("cos.costing.tabPo")],
+            ["expenses", t("cos.costing.tabExpenses")],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -337,13 +341,14 @@ function MarginTab({
   onSelect: (id: string) => void;
   onLink: (timeEntryId: string, jobId: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [entryId, setEntryId] = useState("");
   return (
     <div>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard label="Coût réel" value={moneyLabel(totalActual)} hint="Main-d'œuvre + dépenses + PO engagés" />
-        <StatCard label="Marge brute" value={moneyLabel(totalMargin)} hint="Revenu contractuel − coût réel" />
-        <StatCard label="Chantiers en alerte" value={String(atRisk)} hint="À partir de 85 % du budget" />
+        <StatCard label={t("cos.costing.actualCost")} value={moneyLabel(totalActual)} hint={t("cos.costing.actualHint")} />
+        <StatCard label={t("cos.costing.grossMargin")} value={moneyLabel(totalMargin)} hint={t("cos.costing.marginHint")} />
+        <StatCard label={t("cos.costing.atRisk")} value={String(atRisk)} hint={t("cos.costing.atRiskHint")} />
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         Revenu = estimés acceptés, sinon valeur du contrat, plus les ordres de changement approuvés.
@@ -395,14 +400,14 @@ function MarginTab({
       )}
       {selected ? <JobDetail row={selected} /> : null}
       <Card className="mt-4">
-        <CardHeader><CardTitle>Attribuer des heures</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t("cos.costing.assignHours")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Les pointages ne comptent dans le coût de main-d{"'"}œuvre qu{"'"}une fois liés à un chantier.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[240px] flex-1 text-sm">
-              <span className="mb-1 block text-muted-foreground">Entrée non liée</span>
+              <span className="mb-1 block text-muted-foreground">{t("cos.costing.unlinkedEntry")}</span>
               <select className={fieldClass} value={entryId} onChange={(event) => setEntryId(event.target.value)}>
                 <option value="">Choisir</option>
                 {unlinked.map((entry) => (
@@ -438,7 +443,7 @@ function MarginTab({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Aucune heure liée à ce chantier.</p>
+            <p className="text-sm text-muted-foreground">{t("cos.costing.noHours")}</p>
           )}
         </CardContent>
       </Card>
@@ -497,6 +502,7 @@ function VendorsTab({
   onSave: (id: string | null, body: Record<string, unknown>) => void;
   onDelete: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const [id, setId] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
@@ -524,7 +530,7 @@ function VendorsTab({
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <Card>
-        <CardHeader><CardTitle>{id ? "Modifier le fournisseur" : "Nouveau fournisseur"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{id ? t("cos.costing.editVendor") : t("cos.costing.newVendor")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <Input placeholder="Nom" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
           <Input placeholder="Contact" value={form.contactName} onChange={(event) => setForm({ ...form, contactName: event.target.value })} />
@@ -554,7 +560,7 @@ function VendorsTab({
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Fournisseurs</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t("cos.costing.tabVendors")}</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {vendors.length === 0 ? <p className="text-sm text-muted-foreground">Aucun fournisseur.</p> : null}
           {vendors.map((vendor) => (
@@ -595,6 +601,7 @@ function OrdersTab({
   onSave: (id: string | null, body: Record<string, unknown>) => void;
   onDelete: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const [id, setId] = useState<string | null>(null);
   const [form, setForm] = useState({
     number: `BC-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
@@ -636,7 +643,7 @@ function OrdersTab({
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader><CardTitle>{id ? "Modifier le bon" : "Nouveau bon de commande"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{id ? t("cos.costing.editPo") : t("cos.costing.newPo")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {jobs.length === 0 || vendors.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -787,6 +794,7 @@ function ExpensesTab({
   onDelete: (id: string) => void;
   onClearReceipt: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const [id, setId] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [form, setForm] = useState({
@@ -817,7 +825,7 @@ function ExpensesTab({
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader><CardTitle>{id ? "Modifier la dépense" : "Nouvelle dépense"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{id ? t("cos.costing.editExpense") : t("cos.costing.newExpense")}</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <select className={fieldClass} value={form.jobId} onChange={(event) => setForm({ ...form, jobId: event.target.value, purchaseOrderId: "" })}>
             {jobs.map((job) => (
@@ -876,7 +884,7 @@ function ExpensesTab({
       </Card>
       <Card>
         <CardContent className="space-y-3 py-4">
-          {expenses.length === 0 ? <p className="text-sm text-muted-foreground">Aucune dépense.</p> : null}
+          {expenses.length === 0 ? <p className="text-sm text-muted-foreground">{t("cos.costing.noExpense")}</p> : null}
           {expenses.map((expense) => (
             <div key={expense.id} className="rounded-lg border border-border p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -892,7 +900,7 @@ function ExpensesTab({
                   <Button size="sm" variant="outline" onClick={() => edit(expense)}>Modifier</Button>
                   {expense.receipt ? (
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => onClearReceipt(expense.id)}>
-                      Retirer le reçu
+                      {t("cos.costing.removeReceipt")}
                     </Button>
                   ) : null}
                   <Button size="sm" variant="destructive" disabled={busy} onClick={() => onDelete(expense.id)}>

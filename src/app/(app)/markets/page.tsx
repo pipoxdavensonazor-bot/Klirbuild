@@ -20,8 +20,9 @@ import { useSessionStore } from "@/lib/workforce/session";
 import { cn } from "@/lib/utils";
 
 export default function MarketsPage() {
+  const { t } = useI18n();
   return (
-    <RequirePlan feature="markets" title="Marchés US · CA · Caraïbes">
+    <RequirePlan feature="markets" title={t("planGate.marketsTitle")}>
       <MarketsInner />
     </RequirePlan>
   );

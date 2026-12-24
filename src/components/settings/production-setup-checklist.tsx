@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 type HealthPayload = {
@@ -14,38 +15,37 @@ type HealthPayload = {
 };
 
 const CLOUDFLARE_VARS: { key: string; hint: string; tier: "billing" | "optional" }[] = [
-  { key: "STRIPE_SECRET_KEY", hint: "sk_test_ ou sk_live_", tier: "billing" },
-  { key: "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", hint: "pk_test_ ou pk_live_", tier: "billing" },
-  { key: "STRIPE_WEBHOOK_SECRET", hint: "whsec_ depuis Stripe Dashboard", tier: "billing" },
+  { key: "STRIPE_SECRET_KEY", hint: "sk_test_ / sk_live_", tier: "billing" },
+  { key: "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", hint: "pk_test_ / pk_live_", tier: "billing" },
+  { key: "STRIPE_WEBHOOK_SECRET", hint: "whsec_ (Stripe Dashboard)", tier: "billing" },
   { key: "STRIPE_PRICE_STARTER_MONTHLY", hint: "npm run stripe:setup", tier: "billing" },
   { key: "STRIPE_PRICE_GROWTH_MONTHLY", hint: "npm run stripe:setup", tier: "billing" },
   { key: "STRIPE_PRICE_BUSINESS_MONTHLY", hint: "npm run stripe:setup", tier: "billing" },
   { key: "STRIPE_PRICE_STARTER_YEARLY", hint: "npm run stripe:setup", tier: "billing" },
   { key: "STRIPE_PRICE_GROWTH_YEARLY", hint: "npm run stripe:setup", tier: "billing" },
   { key: "STRIPE_PRICE_BUSINESS_YEARLY", hint: "npm run stripe:setup", tier: "billing" },
-  { key: "BETTER_AUTH_SECRET", hint: "32+ caractères (sessions HMAC + 2FA)", tier: "billing" },
-  { key: "CRON_SECRET", hint: "Bearer pour /api/cron/automations + recurring-invoices", tier: "optional" },
+  { key: "BETTER_AUTH_SECRET", hint: "32+ chars (HMAC + 2FA)", tier: "billing" },
+  { key: "CRON_SECRET", hint: "Bearer /api/cron/automations + recurring-invoices", tier: "optional" },
   { key: "RESEND_WEBHOOK_SECRET", hint: "Webhook email.received", tier: "optional" },
-  { key: "INBOUND_EMAIL_DOMAIN", hint: "Défaut inbox.klirline.ca", tier: "optional" },
-  { key: "ZERNIO_API_KEY", hint: "Marketing multi-réseaux", tier: "optional" },
-  { key: "GOOGLE_CLIENT_ID", hint: "OAuth Google", tier: "optional" },
-  { key: "GOOGLE_CLIENT_SECRET", hint: "OAuth Google", tier: "optional" },
-  { key: "OPENAI_API_KEY", hint: "Klir AI en direct", tier: "optional" },
-  { key: "RESEND_API_KEY", hint: "Courriels transactionnels", tier: "optional" },
-  { key: "DAILY_API_KEY", hint: "Visio + live streaming", tier: "optional" },
-  { key: "NEXT_PUBLIC_DAILY_DOMAIN", hint: "ex. klirbuild.daily.co", tier: "optional" },
+  { key: "INBOUND_EMAIL_DOMAIN", hint: "inbox.klirline.ca", tier: "optional" },
+  { key: "ZERNIO_API_KEY", hint: "Multi-network marketing", tier: "optional" },
+  { key: "GOOGLE_CLIENT_ID", hint: "Google OAuth", tier: "optional" },
+  { key: "GOOGLE_CLIENT_SECRET", hint: "Google OAuth", tier: "optional" },
+  { key: "OPENAI_API_KEY", hint: "Klir AI", tier: "optional" },
+  { key: "RESEND_API_KEY", hint: "Resend email", tier: "optional" },
+  { key: "DAILY_API_KEY", hint: "Video + live streaming", tier: "optional" },
+  { key: "NEXT_PUBLIC_DAILY_DOMAIN", hint: "klirbuild.daily.co", tier: "optional" },
 ];
 
 export function ProductionSetupChecklist() {
+  const { t } = useI18n();
   const [health, setHealth] = useState<HealthPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch(apiUrl("/api/health?detail=1"), {
-        credentials: "include",
-      });
+      const res = await fetch(apiUrl("/api/health?detail=1"), { credentials: "include" });
       const data = (await res.json()) as HealthPayload;
       setHealth(data);
     } catch {
@@ -75,23 +75,25 @@ export function ProductionSetupChecklist() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium">État production</p>
+          <p className="text-sm font-medium">{t("settingsProd.title")}</p>
           <p className="text-xs text-muted-foreground">
             {health?.status === "ready"
-              ? "Prêt — core + facturation OK"
+              ? t("settingsProd.ready")
               : health?.status === "degraded"
-                ? "Dégradé — ajoutez Stripe sur Cloudflare"
+                ? t("settingsProd.degraded")
                 : health?.status === "unavailable"
-                  ? "Indisponible — base de données ou auth"
-                  : "Chargement…"}
+                  ? t("settingsProd.unavailable")
+                  : t("common.loading")}
           </p>
           {health?.appUrl ? (
-            <p className="mt-1 text-xs text-muted-foreground">URL : {health.appUrl}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("settingsProd.url", { url: health.appUrl })}
+            </p>
           ) : null}
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
           <RefreshCw className={cn("mr-2 h-4 w-4", loading && "animate-spin")} />
-          Actualiser
+          {t("settingsProd.refresh")}
         </Button>
       </div>
 
@@ -115,9 +117,7 @@ export function ProductionSetupChecklist() {
               )}
               <div>
                 <p className="font-medium capitalize">{item.label.replace(/([A-Z])/g, " $1")}</p>
-                {item.detail ? (
-                  <p className="text-xs text-muted-foreground">{item.detail}</p>
-                ) : null}
+                {item.detail ? <p className="text-xs text-muted-foreground">{item.detail}</p> : null}
               </div>
             </div>
           ))}
@@ -125,7 +125,7 @@ export function ProductionSetupChecklist() {
 
       {billingMissing.length > 0 ? (
         <div className="rounded-lg border border-dashed border-border p-4">
-          <p className="mb-2 text-sm font-medium">Variables Cloudflare — facturation (Phase 1)</p>
+          <p className="mb-2 text-sm font-medium">{t("settingsProd.billingVars")}</p>
           <ul className="space-y-1 text-xs text-muted-foreground">
             {CLOUDFLARE_VARS.filter((v) => v.tier === "billing").map((v) => (
               <li key={v.key}>
@@ -134,7 +134,7 @@ export function ProductionSetupChecklist() {
             ))}
           </ul>
           <p className="mt-3 text-xs">
-            Webhook Stripe :{" "}
+            {t("settingsProd.stripeWebhook")}{" "}
             <code className="rounded bg-muted px-1">
               {(health?.appUrl ?? "https://klirline.app") + "/api/stripe/webhook"}
             </code>
@@ -145,7 +145,7 @@ export function ProductionSetupChecklist() {
       {optionalMissing.length > 0 ? (
         <details className="rounded-lg border border-border p-4 text-sm">
           <summary className="cursor-pointer font-medium">
-            Intégrations optionnelles ({optionalMissing.length} manquante(s))
+            {t("settingsProd.optionalIntegrations", { count: optionalMissing.length })}
           </summary>
           <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
             {CLOUDFLARE_VARS.filter((v) => v.tier === "optional").map((v) => (

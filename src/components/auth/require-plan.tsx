@@ -5,17 +5,19 @@ import { Lock, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getPlan, type PlanFeatureKey, planHasFeature } from "@/lib/billing/plans";
+import { useI18n } from "@/lib/i18n/client";
 import { useSessionStore } from "@/lib/workforce/session";
 
 export function RequirePlan({
   feature,
   children,
-  title = "Fonctionnalité réservée",
+  title,
 }: {
   feature: PlanFeatureKey;
   children: React.ReactNode;
   title?: string;
 }) {
+  const { t } = useI18n();
   const planId = useSessionStore((s) => s.plan);
   const plan = getPlan(planId);
 
@@ -30,17 +32,15 @@ export function RequirePlan({
           <Lock className="h-6 w-6" />
         </div>
         <div>
-          <p className="text-lg font-semibold">{title}</p>
+          <p className="text-lg font-semibold">{title ?? t("planGate.defaultTitle")}</p>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Votre plan actuel <strong className="capitalize">{plan.name}</strong> ne
-            inclut pas cet accès. Passez à Growth, Business ou Enterprise pour
-            débloquer cette fonctionnalité.
+            {t("planGate.body", { plan: plan.name })}
           </p>
         </div>
         <Link href="/billing">
           <Button>
             <Sparkles className="h-4 w-4" />
-            Voir les abonnements
+            {t("planGate.cta")}
           </Button>
         </Link>
       </CardContent>
