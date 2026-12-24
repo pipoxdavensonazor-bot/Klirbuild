@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
 
 export function SettingsSecurityPanel() {
+  const { t } = useI18n();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -39,11 +41,11 @@ export function SettingsSecurityPanel() {
     setError("");
     setMessage("");
     if (newPassword !== confirmPassword) {
-      setError("Les mots de passe ne correspondent pas.");
+      setError(t("settingsSec.mismatch"));
       return;
     }
     if (newPassword.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères.");
+      setError(t("settingsSec.tooShort"));
       return;
     }
     setLoading(true);
@@ -56,15 +58,15 @@ export function SettingsSecurityPanel() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Échec du changement.");
+        setError(typeof data.error === "string" ? data.error : t("settingsSec.changeFailed"));
         return;
       }
-      setMessage("Mot de passe mis à jour.");
+      setMessage(t("settingsSec.passwordUpdated"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -83,14 +85,14 @@ export function SettingsSecurityPanel() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Échec setup 2FA");
+        setError(typeof data.error === "string" ? data.error : t("settingsSec.setupFailed"));
         return;
       }
       setTotpSecret(typeof data.secret === "string" ? data.secret : "");
       setTotpUri(typeof data.uri === "string" ? data.uri : "");
-      setMessage("Scannez ou copiez le secret, puis validez un code.");
+      setMessage(t("settingsSec.setupReady"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setTotpLoading(false);
     }
@@ -109,16 +111,16 @@ export function SettingsSecurityPanel() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Code invalide");
+        setError(typeof data.error === "string" ? data.error : t("settingsSec.invalidCode"));
         return;
       }
       setTotpEnabled(true);
       setTotpSecret("");
       setTotpUri("");
       setTotpCode("");
-      setMessage("Authentification à deux facteurs activée.");
+      setMessage(t("settingsSec.enabledMsg"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setTotpLoading(false);
     }
@@ -141,15 +143,15 @@ export function SettingsSecurityPanel() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Échec désactivation");
+        setError(typeof data.error === "string" ? data.error : t("settingsSec.disableFailed"));
         return;
       }
       setTotpEnabled(false);
       setDisablePassword("");
       setDisableCode("");
-      setMessage("2FA désactivée.");
+      setMessage(t("settingsSec.disabledMsg"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setTotpLoading(false);
     }
@@ -158,10 +160,8 @@ export function SettingsSecurityPanel() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-medium">Changer le mot de passe</p>
-        <p className="text-xs text-muted-foreground">
-          Requiert DATABASE_URL et un compte avec mot de passe enregistré.
-        </p>
+        <p className="text-sm font-medium">{t("settingsSec.changePassword")}</p>
+        <p className="text-xs text-muted-foreground">{t("settingsSec.passwordHint")}</p>
       </div>
 
       {error ? (
@@ -179,74 +179,64 @@ export function SettingsSecurityPanel() {
       <div className="grid max-w-md gap-3">
         <Input
           type="password"
-          placeholder="Mot de passe actuel"
+          placeholder={t("settingsSec.currentPlaceholder")}
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
           disabled={loading}
         />
         <Input
           type="password"
-          placeholder="Nouveau mot de passe (8+)"
+          placeholder={t("settingsSec.newPlaceholder")}
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           disabled={loading}
         />
         <Input
           type="password"
-          placeholder="Confirmer le nouveau mot de passe"
+          placeholder={t("settingsSec.confirmPlaceholder")}
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           disabled={loading}
         />
         <Button onClick={() => void changePassword()} disabled={loading}>
-          {loading ? "Enregistrement…" : "Mettre à jour le mot de passe"}
+          {loading ? t("settingsCompany.saving") : t("settingsSec.updatePassword")}
         </Button>
       </div>
 
       <div className="max-w-lg space-y-3 border-t border-border pt-4">
         <div>
-          <p className="text-sm font-medium">Authentification à deux facteurs (TOTP)</p>
+          <p className="text-sm font-medium">{t("settingsSec.totpTitle")}</p>
           <p className="text-xs text-muted-foreground">
-            Statut : {totpEnabled ? "activée" : "désactivée"}. Compatible Google
-            Authenticator, Authy, 1Password, etc.
+            {t("settingsSec.totpStatus", {
+              status: totpEnabled ? t("settingsSec.totpEnabled") : t("settingsSec.totpDisabled"),
+            })}
           </p>
         </div>
 
         {!totpEnabled && !totpSecret ? (
-          <Button
-            variant="outline"
-            onClick={() => void start2fa()}
-            disabled={totpLoading}
-          >
-            {totpLoading ? "Génération…" : "Configurer la 2FA"}
+          <Button variant="outline" onClick={() => void start2fa()} disabled={totpLoading}>
+            {totpLoading ? t("settingsSec.generating") : t("settingsSec.configure2fa")}
           </Button>
         ) : null}
 
         {totpSecret ? (
           <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
-            <p className="text-xs text-muted-foreground">
-              Secret (copiez dans votre appli si le QR n’est pas disponible) :
-            </p>
-            <code className="block break-all rounded bg-muted px-2 py-1 text-xs">
-              {totpSecret}
-            </code>
+            <p className="text-xs text-muted-foreground">{t("settingsSec.secretHint")}</p>
+            <code className="block break-all rounded bg-muted px-2 py-1 text-xs">{totpSecret}</code>
             {totpUri ? (
-              <a
-                href={totpUri}
-                className="text-xs text-primary underline"
-              >
-                Ouvrir le lien otpauth://
+              <a href={totpUri} className="text-xs text-primary underline">
+                {t("settingsSec.openOtpAuth")}
               </a>
             ) : null}
             <Input
               type="text"
               inputMode="numeric"
-              placeholder="Code à 6 chiffres pour activer"
+              placeholder={t("settingsSec.codePlaceholder")}
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value)}
             />
             <Button onClick={() => void enable2fa()} disabled={totpLoading}>
-              Activer la 2FA
+              {t("settingsSec.enable2fa")}
             </Button>
           </div>
         ) : null}
@@ -255,23 +245,19 @@ export function SettingsSecurityPanel() {
           <div className="grid max-w-md gap-2">
             <Input
               type="password"
-              placeholder="Mot de passe pour désactiver"
+              placeholder={t("settingsSec.disablePasswordPlaceholder")}
               value={disablePassword}
               onChange={(e) => setDisablePassword(e.target.value)}
             />
             <Input
               type="text"
               inputMode="numeric"
-              placeholder="Code 2FA actuel"
+              placeholder={t("settingsSec.disableCodePlaceholder")}
               value={disableCode}
               onChange={(e) => setDisableCode(e.target.value)}
             />
-            <Button
-              variant="destructive"
-              onClick={() => void disable2fa()}
-              disabled={totpLoading}
-            >
-              Désactiver la 2FA
+            <Button variant="destructive" onClick={() => void disable2fa()} disabled={totpLoading}>
+              {t("settingsSec.disable2fa")}
             </Button>
           </div>
         ) : null}

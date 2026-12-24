@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n/client";
 import type { ConstructionEntityKey } from "@/lib/construction/workspace-types";
 
 export type FieldDef = {
@@ -38,10 +39,12 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
   fields,
   columns,
   emptyItem,
-  addLabel = "Ajouter",
+  addLabel,
   onSave,
   onRemove,
 }: ConstructionCrudPanelProps<T>) {
+  const { t } = useI18n();
+  const resolvedAddLabel = addLabel ?? t("cos.crud.add");
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<T>(emptyItem());
@@ -68,7 +71,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
       if (!f.required) continue;
       const val = form[f.key as keyof T];
       if (val === "" || val === undefined || val === null) {
-        setError(`${f.label} requis.`);
+        setError(t("cos.crud.required", { label: f.label }));
         return;
       }
     }
@@ -84,24 +87,24 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
       }
       await onSave(entity, { id: editingId ?? undefined, data });
       setOpen(false);
-      setMessage(editingId ? "Mis à jour." : "Ajouté.");
+      setMessage(editingId ? t("cos.crud.updated") : t("cos.crud.added"));
       setTimeout(() => setMessage(""), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
+      setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
       setBusy(false);
     }
   }
 
   async function remove(id: string) {
-    if (!confirm("Supprimer cet élément ?")) return;
+    if (!confirm(t("cos.crud.confirmDelete"))) return;
     setBusy(true);
     try {
       await onRemove(entity, id);
-      setMessage("Supprimé.");
+      setMessage(t("cos.crud.deleted"));
       setTimeout(() => setMessage(""), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
+      setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
       setBusy(false);
     }
@@ -113,22 +116,18 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
         <h3 className="text-lg font-semibold">{title}</h3>
         <Button size="sm" onClick={openCreate}>
           <Plus className="h-4 w-4" />
-          {addLabel}
+          {resolvedAddLabel}
         </Button>
       </div>
 
-      {message ? (
-        <p className="mb-3 text-sm text-emerald-700">{message}</p>
-      ) : null}
-      {error && !open ? (
-        <p className="mb-3 text-sm text-red-700">{error}</p>
-      ) : null}
+      {message ? <p className="mb-3 text-sm text-emerald-700">{message}</p> : null}
+      {error && !open ? <p className="mb-3 text-sm text-red-700">{error}</p> : null}
 
       {open ? (
         <Card className="mb-4 border-brand-200">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-base">
-              {editingId ? "Modifier" : "Nouveau"}
+              {editingId ? t("common.edit") : t("cos.crud.new")}
             </CardTitle>
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
               <X className="h-4 w-4" />
@@ -146,9 +145,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
                     <select
                       className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                       value={String(form[f.key as keyof T] ?? "")}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, [f.key]: e.target.value }))
-                      }
+                      onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
                     >
                       {f.options?.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -160,9 +157,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
                     <textarea
                       className="min-h-[80px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                       value={String(form[f.key as keyof T] ?? "")}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, [f.key]: e.target.value }))
-                      }
+                      onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
                     />
                   ) : f.type === "checkbox" ? (
                     <input
@@ -181,9 +176,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
                         setForm((prev) => ({
                           ...prev,
                           [f.key]:
-                            f.type === "number"
-                              ? Number(e.target.value)
-                              : e.target.value,
+                            f.type === "number" ? Number(e.target.value) : e.target.value,
                         }))
                       }
                     />
@@ -194,10 +187,10 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
             {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
             <div className="mt-4 flex gap-2">
               <Button disabled={busy} onClick={() => void save()}>
-                Enregistrer
+                {t("common.save")}
               </Button>
               <Button variant="outline" onClick={() => setOpen(false)}>
-                Annuler
+                {t("common.cancel")}
               </Button>
             </div>
           </CardContent>
@@ -213,7 +206,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
                   {c.label}
                 </th>
               ))}
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="px-4 py-3 text-right">{t("cos.crud.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -221,9 +214,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
               <tr key={String(row.id)} className="border-t border-border">
                 {columns.map((c) => (
                   <td key={c.key} className="px-4 py-3">
-                    {c.format
-                      ? c.format(row)
-                      : String(row[c.key as keyof T] ?? "—")}
+                    {c.format ? c.format(row) : String(row[c.key as keyof T] ?? "—")}
                   </td>
                 ))}
                 <td className="px-4 py-3 text-right">
@@ -232,7 +223,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
                       variant="ghost"
                       size="sm"
                       onClick={() => openEdit(row)}
-                      title="Modifier"
+                      title={t("common.edit")}
                     >
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -241,7 +232,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
                       size="sm"
                       className="text-red-600 hover:text-red-700"
                       onClick={() => void remove(String(row.id))}
-                      title="Supprimer"
+                      title={t("common.delete")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -253,7 +244,7 @@ export function ConstructionCrudPanel<T extends Record<string, unknown>>({
         </table>
         {items.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
-            Aucun élément — cliquez sur {addLabel}.
+            {t("cos.crud.empty", { addLabel: resolvedAddLabel })}
           </p>
         ) : null}
       </div>

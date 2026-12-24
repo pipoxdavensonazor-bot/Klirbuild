@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n/client";
 import {
   EMPTY_PAYMENT_SETTINGS,
   PAYMENT_LIMITS,
   type PaymentSettingsDto,
 } from "@/lib/payments/payment-details";
 
-/** Champs texte du formulaire : tout est des chaînes ; vide = non renseigné. */
 type Form = {
   interacEmail: string;
   interacAutodeposit: boolean;
@@ -48,13 +48,8 @@ type ConnectStatus = {
   detailsSubmitted: boolean;
 };
 
-const CONNECT_LABELS: Record<ConnectStatus["status"], string> = {
-  not_connected: "Non connecté",
-  incomplete: "Inscription incomplète",
-  active: "Actif",
-};
-
 function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
+  const { t } = useI18n();
   const [connect, setConnect] = useState<ConnectStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,18 +60,17 @@ function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
     const params = new URLSearchParams(window.location.search);
     const flag = params.get("stripe_connect");
     if (flag === "refresh_failed") {
-      setError("Le lien Stripe a expiré et n'a pas pu être régénéré. Réessayez.");
+      setError(t("settingsPay.stripeExpired"));
     }
-    // Au retour de l'onboarding, relire le compte chez Stripe.
     const url = flag === "return" ? "/api/stripe/connect?refresh=1" : "/api/stripe/connect";
     fetch(apiUrl(url), { credentials: "include" })
       .then((r) => parseApiResponse(r))
       .then((d) => {
         if (d.connect) setConnect(d.connect as ConnectStatus);
-        if (flag === "return") setNotice("Retour de Stripe : statut mis à jour.");
+        if (flag === "return") setNotice(t("settingsPay.stripeReturned"));
       })
       .catch(() => setConnect(null));
-  }, [canEdit]);
+  }, [canEdit, t]);
 
   async function call(path: string, method: "POST" | "DELETE") {
     setBusy(true);
@@ -86,12 +80,12 @@ function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
       const res = await fetch(apiUrl(path), { method, credentials: "include" });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Action Stripe échouée");
+        setError(typeof data.error === "string" ? data.error : t("settingsPay.stripeActionFailed"));
         return null;
       }
       return data;
     } catch {
-      setError("Erreur réseau");
+      setError(t("common.networkError"));
       return null;
     } finally {
       setBusy(false);
@@ -109,24 +103,24 @@ function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
   }
 
   async function disconnect() {
-    if (
-      !window.confirm(
-        "Déconnecter votre compte Stripe de KlirBuild ? Le bouton « Payer en ligne » sera masqué. Votre compte Stripe et vos fonds ne sont pas supprimés."
-      )
-    ) {
-      return;
-    }
+    if (!window.confirm(t("settingsPay.stripeDisconnectConfirm"))) return;
     const data = await call("/api/stripe/connect", "DELETE");
     if (data?.connect) setConnect(data.connect as ConnectStatus);
   }
 
   if (!canEdit) return null;
   const status = connect?.status ?? "not_connected";
+  const statusLabel =
+    status === "active"
+      ? t("settingsPay.stripeStatus.active")
+      : status === "incomplete"
+        ? t("settingsPay.stripeStatus.incomplete")
+        : t("settingsPay.stripeStatus.not_connected");
 
   return (
     <div className="space-y-2 rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">Paiement par carte — Stripe</p>
+        <p className="text-sm font-medium">{t("settingsPay.stripeTitle")}</p>
         <span
           className={
             status === "active"
@@ -136,18 +130,17 @@ function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
                 : "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
           }
         >
-          {CONNECT_LABELS[status]}
+          {statusLabel}
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Reliez votre propre compte Stripe : les factures payées par carte sont versées
-        directement sur votre compte (en CAD). Le bouton « Payer en ligne » apparaît sur vos
-        factures dès que le compte est actif.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("settingsPay.stripeDesc")}</p>
       {connect?.connected ? (
         <p className="text-xs text-muted-foreground">
-          Compte {connect.accountHint} · paiements {connect.chargesEnabled ? "activés" : "en attente"} ·
-          virements {connect.payoutsEnabled ? "activés" : "en attente"}
+          {t("settingsPay.stripeAccount", {
+            hint: connect.accountHint ?? "",
+            charges: connect.chargesEnabled ? t("settingsPay.enabled") : t("settingsPay.pending"),
+            payouts: connect.payoutsEnabled ? t("settingsPay.enabled") : t("settingsPay.pending"),
+          })}
         </p>
       ) : null}
       {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
@@ -155,17 +148,19 @@ function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
       <div className="flex flex-wrap gap-2">
         {status !== "active" ? (
           <Button size="sm" onClick={() => void onboard()} disabled={busy}>
-            {status === "incomplete" ? "Terminer l'inscription Stripe" : "Connecter mon compte Stripe"}
+            {status === "incomplete"
+              ? t("settingsPay.stripeFinish")
+              : t("settingsPay.stripeConnect")}
           </Button>
         ) : null}
         {connect?.detailsSubmitted ? (
           <Button size="sm" variant="outline" onClick={() => void dashboard()} disabled={busy}>
-            Tableau de bord Stripe
+            {t("settingsPay.stripeDashboard")}
           </Button>
         ) : null}
         {connect?.connected ? (
           <Button size="sm" variant="ghost" onClick={() => void disconnect()} disabled={busy}>
-            Déconnecter
+            {t("settingsPay.stripeDisconnect")}
           </Button>
         ) : null}
       </div>
@@ -174,6 +169,7 @@ function StripeConnectSection({ canEdit }: { canEdit: boolean }) {
 }
 
 export function SettingsPaymentPanel() {
+  const { t } = useI18n();
   const [form, setForm] = useState<Form>(toForm(EMPTY_PAYMENT_SETTINGS));
   const [canEdit, setCanEdit] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -184,9 +180,7 @@ export function SettingsPaymentPanel() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(apiUrl("/api/company/payment-settings"), {
-        credentials: "include",
-      });
+      const res = await fetch(apiUrl("/api/company/payment-settings"), { credentials: "include" });
       const data = await parseApiResponse(res);
       if (res.ok && data.settings) {
         setForm(toForm(data.settings as PaymentSettingsDto));
@@ -219,16 +213,16 @@ export function SettingsPaymentPanel() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Enregistrement échoué");
+        setError(typeof data.error === "string" ? data.error : t("settingsPay.saveFailed"));
         if (data.errors && typeof data.errors === "object") {
           setFieldErrors(data.errors as Record<string, string>);
         }
         return;
       }
       setForm(toForm(data.settings as PaymentSettingsDto));
-      setMessage("Coordonnées de paiement enregistrées.");
+      setMessage(t("settingsPay.saved"));
     } catch {
-      setError("Erreur réseau");
+      setError(t("common.networkError"));
     } finally {
       setSaving(false);
     }
@@ -245,15 +239,11 @@ export function SettingsPaymentPanel() {
   return (
     <div className="space-y-4 rounded-lg border border-border p-4">
       <div>
-        <p className="text-sm font-medium">Comment vos clients vous paient</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Ces informations s&apos;affichent dans le bloc « Comment payer » de vos factures et
-          dans le courriel d&apos;envoi, avec le numéro de facture comme référence. Seuls les
-          modes renseignés sont affichés. Elles sont propres à votre entreprise.
-        </p>
+        <p className="text-sm font-medium">{t("settingsPay.title")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("settingsPay.intro")}</p>
         {!canEdit ? (
           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-            Lecture seule : seul un administrateur de l&apos;entreprise peut les modifier.
+            {t("settingsPay.readOnly")}
           </p>
         ) : null}
       </div>
@@ -261,10 +251,10 @@ export function SettingsPaymentPanel() {
       <StripeConnectSection canEdit={canEdit} />
 
       <div className="space-y-3">
-        <p className="text-sm font-medium">Virement Interac</p>
+        <p className="text-sm font-medium">{t("settingsPay.interacTitle")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <p className="mb-1 text-xs text-muted-foreground">Courriel Interac</p>
+            <p className="mb-1 text-xs text-muted-foreground">{t("settingsPay.interacEmail")}</p>
             <Input
               type="email"
               inputMode="email"
@@ -283,13 +273,13 @@ export function SettingsPaymentPanel() {
               disabled={disabled}
               onChange={(e) => set("interacAutodeposit", e.target.checked)}
             />
-            Dépôt automatique activé (aucune question de sécurité)
+            {t("settingsPay.interacAutodeposit")}
           </label>
           {!form.interacAutodeposit ? (
             <>
               <div>
                 <p className="mb-1 text-xs text-muted-foreground">
-                  Question de sécurité (optionnel)
+                  {t("settingsPay.interacQuestion")}
                 </p>
                 <Input
                   maxLength={PAYMENT_LIMITS.interacQuestion}
@@ -300,7 +290,9 @@ export function SettingsPaymentPanel() {
                 {err("interacQuestion")}
               </div>
               <div>
-                <p className="mb-1 text-xs text-muted-foreground">Réponse</p>
+                <p className="mb-1 text-xs text-muted-foreground">
+                  {t("settingsPay.interacAnswer")}
+                </p>
                 <Input
                   maxLength={PAYMENT_LIMITS.interacAnswer}
                   autoComplete="off"
@@ -316,10 +308,12 @@ export function SettingsPaymentPanel() {
       </div>
 
       <div className="space-y-3">
-        <p className="text-sm font-medium">Virement bancaire</p>
+        <p className="text-sm font-medium">{t("settingsPay.bankTitle")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Nom du bénéficiaire</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {t("settingsPay.bankBeneficiary")}
+            </p>
             <Input
               maxLength={PAYMENT_LIMITS.bankBeneficiary}
               value={form.bankBeneficiary}
@@ -329,7 +323,9 @@ export function SettingsPaymentPanel() {
             {err("bankBeneficiary")}
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Institution financière</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {t("settingsPay.bankInstitution")}
+            </p>
             <Input
               maxLength={PAYMENT_LIMITS.bankInstitutionName}
               value={form.bankInstitutionName}
@@ -339,7 +335,9 @@ export function SettingsPaymentPanel() {
             {err("bankInstitutionName")}
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">N° d&apos;institution (3 chiffres)</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {t("settingsPay.bankInstitutionNo")}
+            </p>
             <Input
               inputMode="numeric"
               maxLength={5}
@@ -351,7 +349,9 @@ export function SettingsPaymentPanel() {
             {err("bankInstitutionNumber")}
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">N° de transit (5 chiffres)</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {t("settingsPay.bankTransitNo")}
+            </p>
             <Input
               inputMode="numeric"
               maxLength={7}
@@ -363,7 +363,9 @@ export function SettingsPaymentPanel() {
             {err("bankTransitNumber")}
           </div>
           <div className="sm:col-span-2">
-            <p className="mb-1 text-xs text-muted-foreground">N° de compte (7 à 12 chiffres)</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {t("settingsPay.bankAccountNo")}
+            </p>
             <Input
               inputMode="numeric"
               maxLength={16}
@@ -378,10 +380,10 @@ export function SettingsPaymentPanel() {
       </div>
 
       <div>
-        <p className="mb-1 text-sm font-medium">Autres instructions</p>
+        <p className="mb-1 text-sm font-medium">{t("settingsPay.otherTitle")}</p>
         <textarea
           className="min-h-[88px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          placeholder="Ex. : chèque à l'ordre de « Mon Entreprise inc. », à poster à…"
+          placeholder={t("settingsPay.otherPlaceholder")}
           maxLength={PAYMENT_LIMITS.paymentInstructions}
           value={form.paymentInstructions}
           disabled={disabled}
@@ -400,7 +402,7 @@ export function SettingsPaymentPanel() {
       ) : null}
       {canEdit ? (
         <Button onClick={() => void save()} disabled={saving}>
-          {saving ? "Enregistrement…" : "Enregistrer les coordonnées de paiement"}
+          {saving ? t("settingsCompany.saving") : t("settingsPay.save")}
         </Button>
       ) : null}
     </div>

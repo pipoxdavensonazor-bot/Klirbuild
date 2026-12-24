@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PortalPhotoImage } from "@/components/construction/portal-photo";
 import { apiUrl, networkErrorMessage, parseApiResponse } from "@/lib/api-client";
@@ -166,6 +168,7 @@ function isPayload(value: unknown): value is PortalPayload {
 }
 
 export function ClientPortalPublicPage({ token }: { token: string }) {
+  const { t } = useI18n();
   const [portal, setPortal] = useState<PortalPayload | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -180,7 +183,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
   const load = useCallback(async () => {
     const path = portalApiPath(token);
     if (!path) {
-      setError("Ce lien de portail est invalide, expiré ou révoqué.");
+      setError(t("cos.portal.invalidLink"));
       setPortal(null);
       setLoading(false);
       return;
@@ -194,7 +197,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
         setError(
           typeof body.error === "string"
             ? body.error
-            : "Ce lien de portail est invalide, expiré ou révoqué."
+            : t("cos.portal.invalidLink")
         );
         return;
       }
@@ -345,7 +348,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
           <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-base font-semibold">Photos du chantier</h2>
             {portal.photos.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-600">Aucune photo partagée pour le moment.</p>
+              <p className="mt-2 text-sm text-slate-600">{t("cos.portal.noPhotos")}</p>
             ) : (
               <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {portal.photos.map((photo) => (
@@ -365,9 +368,9 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
         ) : null}
 
         <section className="space-y-3">
-          <h2 className="text-base font-semibold">Estimés</h2>
+          <h2 className="text-base font-semibold">{t("cos.subnav.estimates")}</h2>
           {portal.estimates.length === 0 ? (
-            <p className="text-sm text-slate-600">Aucun estimé à consulter.</p>
+            <p className="text-sm text-slate-600">{t("cos.portal.noEstimates")}</p>
           ) : (
             portal.estimates.map((estimate) => (
               <article key={estimate.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -421,7 +424,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Ordres de changement</h2>
           {portal.changeOrders.length === 0 ? (
-            <p className="text-sm text-slate-600">Aucun ordre de changement à consulter.</p>
+            <p className="text-sm text-slate-600">{t("cos.portal.noCo")}</p>
           ) : (
             portal.changeOrders.map((order) => (
               <article key={order.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -458,7 +461,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
           <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-base font-semibold">Factures de progression</h2>
             {portal.invoices.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-600">Aucune facture publiée.</p>
+              <p className="mt-2 text-sm text-slate-600">{t("cos.portal.noInvoices")}</p>
             ) : (
               <ul className="mt-3 space-y-3">
                 {portal.invoices.map((invoice) => (
@@ -506,7 +509,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
                   </div>
                 ))}
                 <p className="mt-3 font-medium">
-                  Indiquez le numéro de la facture concernée comme référence de votre paiement.
+                  {t("cos.portal.payRef")}
                 </p>
               </div>
             ) : null}
@@ -514,7 +517,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
         ) : null}
 
         {!portal.signingAllowed ? (
-          <p className="text-sm text-slate-600">La signature en ligne n&apos;est pas activée pour ce lien.</p>
+          <p className="text-sm text-slate-600">{t("cos.portal.sigDisabled")}</p>
         ) : null}
       </main>
 
@@ -555,7 +558,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
                 />
               </label>
               <p className="text-sm text-slate-600">
-                Votre signature électronique est votre nom complet, horodaté avec votre consentement.
+                {t("cos.portal.sigExplain")}
               </p>
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -564,7 +567,7 @@ export function ClientPortalPublicPage({ token }: { token: string }) {
                   onChange={(event) => setConsent(event.target.checked)}
                   className="mt-1"
                 />
-                <span>J&apos;ai lu ce document et j&apos;accepte de le signer électroniquement.</span>
+                <span>{t("cos.portal.sigConsent")}</span>
               </label>
               {signError ? <p className="text-sm text-red-700">{signError}</p> : null}
               <div className="flex flex-wrap gap-2">
@@ -603,10 +606,11 @@ function SignatureBlock({
   canSign: boolean;
   onSign: () => void;
 }) {
+  const { t } = useI18n();
   if (signature && "documentSnapshotHash" in signature && signature.documentSnapshotHash) {
     return (
       <div className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-        <p className="font-medium">Signature enregistrée</p>
+        <p className="font-medium">{t("cos.portal.sigRecorded")}</p>
         <p>
           {signature.signerName} · {signature.signerEmail}
         </p>

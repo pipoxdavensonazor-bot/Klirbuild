@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
 import { useSessionStore } from "@/lib/workforce/session";
 
 type Props = {
@@ -16,21 +17,23 @@ type Props = {
 };
 
 export function EnterpriseContactForm({ open, onClose, onSent, onError }: Props) {
+  const { t } = useI18n();
   const userEmail = useSessionStore((s) => s.userEmail);
   const [companyName, setCompanyName] = useState("");
-  const [subject, setSubject] = useState("Demande plan Enterprise");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setSubject((prev) => prev || t("enterprise.defaultSubject"));
     void fetch(apiUrl("/api/company"), { credentials: "include" })
       .then((r) => r.json())
       .then((d) => {
         if (d.company?.name) setCompanyName(d.company.name);
       })
       .catch(() => undefined);
-  }, [open]);
+  }, [open, t]);
 
   if (!open) return null;
 
@@ -47,16 +50,14 @@ export function EnterpriseContactForm({ open, onClose, onSent, onError }: Props)
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        onError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        onError(typeof data.error === "string" ? data.error : t("enterprise.sendFailed"));
         return;
       }
-      onSent(
-        `Demande envoyée à Contact@klirline.ca — nous vous répondrons sous 1 à 2 jours ouvrables.`
-      );
+      onSent(t("enterprise.sent"));
       setMessage("");
       onClose();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Erreur réseau");
+      onError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -67,12 +68,16 @@ export function EnterpriseContactForm({ open, onClose, onSent, onError }: Props)
       <Card className="w-full max-w-lg">
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div>
-            <CardTitle>Plan Enterprise — nous contacter</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Décrivez votre besoin. Le message sera envoyé à notre équipe commerciale.
-            </p>
+            <CardTitle>{t("enterprise.title")}</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">{t("enterprise.subtitle")}</p>
           </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Fermer">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label={t("common.close")}
+          >
             <X className="h-4 w-4" />
           </Button>
         </CardHeader>
@@ -80,55 +85,55 @@ export function EnterpriseContactForm({ open, onClose, onSent, onError }: Props)
           <form onSubmit={(e) => void submit(e)} className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Nom de l&apos;entreprise
+                {t("enterprise.companyLabel")}
               </label>
               <Input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Ex. Construction ABC inc."
+                placeholder={t("enterprise.companyPlaceholder")}
                 required
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Objet de la demande
+                {t("enterprise.subjectLabel")}
               </label>
               <Input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Ex. Devis Enterprise — 50 utilisateurs"
+                placeholder={t("enterprise.subjectPlaceholder")}
                 required
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Message
+                {t("enterprise.messageLabel")}
               </label>
               <Textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Nombre d'utilisateurs, chantiers, modules souhaités, délai…"
+                placeholder={t("enterprise.messagePlaceholder")}
                 required
                 rows={5}
               />
             </div>
             {userEmail ? (
               <p className="text-xs text-muted-foreground">
-                Réponse envoyée à : <strong>{userEmail}</strong>
+                {t("enterprise.replyTo")} <strong>{userEmail}</strong>
               </p>
             ) : null}
             <div className="flex gap-2 pt-1">
               <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-                Annuler
+                {t("common.cancel")}
               </Button>
               <Button type="submit" className="flex-1" disabled={busy}>
                 {busy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Envoi…
+                    {t("enterprise.sending")}
                   </>
                 ) : (
-                  "Envoyer la demande"
+                  t("enterprise.send")
                 )}
               </Button>
             </div>

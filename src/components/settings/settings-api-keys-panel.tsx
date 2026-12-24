@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
 
 type ApiKeyRow = {
   id: string;
@@ -16,6 +17,7 @@ type ApiKeyRow = {
 };
 
 export function SettingsApiKeysPanel() {
+  const { locale, t } = useI18n();
   const [keys, setKeys] = useState<ApiKeyRow[]>([]);
   const [name, setName] = useState("");
   const [plainKey, setPlainKey] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function SettingsApiKeysPanel() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error ?? "Création échouée.");
+        setMessage(data.error ?? t("settingsApi.createFailed"));
         return;
       }
       setPlainKey(data.plain as string);
@@ -70,7 +72,7 @@ export function SettingsApiKeysPanel() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error ?? "Révocation échouée.");
+        setMessage(data.error ?? t("settingsApi.revokeFailed"));
         return;
       }
       await load();
@@ -79,34 +81,33 @@ export function SettingsApiKeysPanel() {
     }
   }
 
+  const dateLocale = locale === "en" ? "en-CA" : locale === "es" ? "es-419" : "fr-CA";
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Générez des clés pour l&apos;API publique Klirline (hashées en base — affichées une seule
-        fois à la création).
-      </p>
+      <p className="text-sm text-muted-foreground">{t("settingsApi.intro")}</p>
 
       {plainKey ? (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
           <p className="font-medium text-amber-700 dark:text-amber-400">
-            Copiez cette clé maintenant — elle ne sera plus affichée.
+            {t("settingsApi.copyNow")}
           </p>
           <code className="mt-2 block break-all rounded bg-muted px-2 py-1 text-xs">{plainKey}</code>
           <Button className="mt-2" variant="outline" size="sm" onClick={() => setPlainKey(null)}>
-            J&apos;ai copié la clé
+            {t("settingsApi.copiedBtn")}
           </Button>
         </div>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
         <Input
-          placeholder="Nom (ex. Intégration ERP)"
+          placeholder={t("settingsApi.namePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="max-w-xs"
         />
         <Button disabled={loading} onClick={() => void createKey()}>
-          Créer une clé API
+          {t("settingsApi.create")}
         </Button>
       </div>
 
@@ -114,7 +115,7 @@ export function SettingsApiKeysPanel() {
 
       <div className="space-y-2">
         {keys.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucune clé API.</p>
+          <p className="text-sm text-muted-foreground">{t("settingsApi.empty")}</p>
         ) : (
           keys.map((key) => (
             <div
@@ -124,8 +125,10 @@ export function SettingsApiKeysPanel() {
               <div>
                 <p className="font-medium">{key.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  Préfixe {key.prefix}… · créée{" "}
-                  {new Date(key.createdAt).toLocaleDateString("fr-CA")}
+                  {t("settingsApi.prefixMeta", {
+                    prefix: key.prefix,
+                    date: new Date(key.createdAt).toLocaleDateString(dateLocale),
+                  })}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -137,7 +140,7 @@ export function SettingsApiKeysPanel() {
                     disabled={loading}
                     onClick={() => void revoke(key.id)}
                   >
-                    Révoquer
+                    {t("settingsApi.revoke")}
                   </Button>
                 ) : null}
               </div>

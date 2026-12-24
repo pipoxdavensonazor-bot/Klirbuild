@@ -1,7 +1,13 @@
 import type { LocaleCode } from "@/lib/i18n/locales";
+import { settingsEn, settingsEs, settingsFr, settingsHt } from "@/lib/i18n/messages-settings";
+import { businessEn, businessEs, businessFr, businessHt } from "@/lib/i18n/messages-business";
+import { constructionEn, constructionEs, constructionFr, constructionHt } from "@/lib/i18n/messages-construction";
 
 /** Dictionnaire de référence (français). Toute clé manquante ailleurs retombe ici. */
 export const fr = {
+  ...settingsFr,
+  ...businessFr,
+  ...constructionFr,
   "common.save": "Enregistrer",
   "common.cancel": "Annuler",
   "common.copy": "Copier",
@@ -280,6 +286,9 @@ export type MessageKey = keyof typeof fr;
 type Dictionary = Record<MessageKey, string>;
 
 const en: Dictionary = {
+  ...settingsEn,
+  ...businessEn,
+  ...constructionEn,
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.copy": "Copy",
@@ -554,6 +563,9 @@ const en: Dictionary = {
 };
 
 const es: Dictionary = {
+  ...settingsEs,
+  ...businessEs,
+  ...constructionEs,
   "common.save": "Guardar",
   "common.cancel": "Cancelar",
   "common.copy": "Copiar",
@@ -828,6 +840,9 @@ const es: Dictionary = {
 };
 
 const ht: Dictionary = {
+  ...settingsHt,
+  ...businessHt,
+  ...constructionHt,
   "common.save": "Anrejistre",
   "common.cancel": "Anile",
   "common.copy": "Kopye",

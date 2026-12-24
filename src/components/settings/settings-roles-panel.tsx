@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
+import { translateRole } from "@/lib/i18n/translate";
 import {
   ALL_ROLES,
   ROLE_DEFINITIONS,
@@ -12,29 +14,26 @@ import type { Role } from "@/types";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
-  { id: "direction", label: "Direction" },
-  { id: "chantier", label: "Chantier" },
-  { id: "bureau", label: "Bureau" },
-  { id: "support", label: "Support" },
+  { id: "direction", key: "settingsRoles.cat.direction" },
+  { id: "chantier", key: "settingsRoles.cat.chantier" },
+  { id: "bureau", key: "settingsRoles.cat.bureau" },
+  { id: "support", key: "settingsRoles.cat.support" },
 ] as const;
 
 export function SettingsRolesPanel() {
+  const { locale, t } = useI18n();
   const [expanded, setExpanded] = useState<Role | null>("FIELD_WORKER");
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Rôles construction avec accès chronomètre et chat sécurisé pour{" "}
-        <strong>tous les employés</strong>. Les permissions sont appliquées au menu,
-        aux tableaux de bord et aux API.
-      </p>
+      <p className="text-sm text-muted-foreground">{t("settingsRoles.intro")}</p>
       {CATEGORIES.map((cat) => {
         const roles = ALL_ROLES.filter((r) => ROLE_DEFINITIONS[r].category === cat.id);
         if (roles.length === 0) return null;
         return (
           <div key={cat.id}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {cat.label}
+              {t(cat.key)}
             </h3>
             <div className="space-y-2">
               {roles.map((role) => {
@@ -48,7 +47,7 @@ export function SettingsRolesPanel() {
                       onClick={() => setExpanded(open ? null : role)}
                     >
                       <div>
-                        <p className="font-medium">{roleLabelFr(role)}</p>
+                        <p className="font-medium">{translateRole(locale, role, roleLabelFr(role))}</p>
                         <p className="text-xs text-muted-foreground">{role}</p>
                       </div>
                       <span className="text-xs text-brand-600">{open ? "−" : "+"}</span>
@@ -56,7 +55,9 @@ export function SettingsRolesPanel() {
                     {open ? (
                       <div className="border-t border-border px-3 pb-3 pt-2 text-sm">
                         <p className="text-muted-foreground">{roleDescriptionFr(role)}</p>
-                        <p className="mt-2 text-xs font-medium text-foreground">Accès :</p>
+                        <p className="mt-2 text-xs font-medium text-foreground">
+                          {t("settingsRoles.access")}
+                        </p>
                         <ul className="mt-1 flex flex-wrap gap-1">
                           {perms.map((p) => (
                             <li

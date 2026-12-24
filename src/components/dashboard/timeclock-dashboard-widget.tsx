@@ -6,6 +6,7 @@ import { Clock, Coffee, MapPin, Navigation, Play, Square, Timer } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
 import type { TimeEntryDto } from "@/lib/timeclock/timeclock-service";
 import { formatElapsed, formatPauseMinutes, useLiveElapsed } from "@/lib/timeclock/use-live-elapsed";
 import { formatDate } from "@/lib/utils";
@@ -15,12 +16,12 @@ type Site = { id: string; name: string; lat?: number; lng?: number };
 async function getPosition(): Promise<{ lat: number; lng: number }> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
-      reject(new Error("GPS non disponible"));
+      reject(new Error("GPS unavailable"));
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => reject(new Error("GPS refusé")),
+      () => reject(new Error("GPS denied")),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   });
@@ -28,6 +29,7 @@ async function getPosition(): Promise<{ lat: number; lng: number }> {
 
 /** Chronomètre tableau de bord — démarrer et terminer le temps de travail. */
 export function TimeclockDashboardWidget() {
+  const { t } = useI18n();
   const [openEntry, setOpenEntry] = useState<TimeEntryDto | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState("");
@@ -45,7 +47,7 @@ export function TimeclockDashboardWidget() {
       const res = await fetch(apiUrl("/api/timeclock"), { credentials: "include" });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Impossible de charger le pointage");
+        setError(typeof data.error === "string" ? data.error : t("dashClock.loadError"));
         return;
       }
       setError("");
@@ -54,9 +56,9 @@ export function TimeclockDashboardWidget() {
       setSites(nextSites);
       setSelectedSiteId((prev) => prev || nextSites[0]?.id || "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -81,13 +83,13 @@ export function TimeclockDashboardWidget() {
 
   async function clockIn() {
     if (!selectedSiteId) {
-      setError("Choisissez un chantier.");
+      setError(t("dashClock.chooseSite"));
       return;
     }
     const site = sites.find((s) => s.id === selectedSiteId);
     setBusy(true);
     setError("");
-    setStatus("Démarrage…");
+    setStatus(t("dashClock.starting"));
     try {
       const { lat, lng } = await resolveCoords(site);
       const res = await fetch(apiUrl("/api/timeclock"), {
@@ -98,16 +100,16 @@ export function TimeclockDashboardWidget() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Pointage échoué");
+        setError(typeof data.error === "string" ? data.error : t("dashClock.clockInFailed"));
         setStatus("");
         return;
       }
       const entry = data.entry as TimeEntryDto | undefined;
       if (entry?.clockInAt) setOpenEntry(entry);
-      setStatus("Chronomètre démarré ✓");
+      setStatus(t("dashClock.started"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -127,15 +129,15 @@ export function TimeclockDashboardWidget() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Pause échouée");
+        setError(typeof data.error === "string" ? data.error : t("dashClock.pauseFailed"));
         return;
       }
       const entry = data.entry as TimeEntryDto | undefined;
       if (entry) setOpenEntry(entry);
-      setStatus(openEntry.onBreak ? "Reprise du travail ✓" : "Pause enregistrée ✓");
+      setStatus(openEntry.onBreak ? t("dashClock.resumed") : t("dashClock.paused"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -145,7 +147,7 @@ export function TimeclockDashboardWidget() {
     if (!openEntry) return;
     setBusy(true);
     setError("");
-    setStatus("Calcul des heures…");
+    setStatus(t("dashClock.calculating"));
     try {
       const site = sites.find((s) => s.id === openEntry.jobSiteId);
       const { lat, lng } = await resolveCoords(site);
@@ -157,20 +159,22 @@ export function TimeclockDashboardWidget() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Fin de pointage échouée");
+        setError(typeof data.error === "string" ? data.error : t("dashClock.clockOutFailed"));
         setStatus("");
         return;
       }
       const pay = data.payroll as { hours?: number; grossPay?: number } | undefined;
       setStatus(
         pay?.hours
-          ? `Terminé — ${pay.hours}h enregistrées${pay.grossPay ? ` (${pay.grossPay.toFixed(2)} $ brut)` : ""}`
-          : "Temps de travail terminé ✓"
+          ? pay.grossPay
+            ? t("dashClock.finishedWithGross", { hours: pay.hours, gross: pay.grossPay.toFixed(2) })
+            : t("dashClock.finishedWithHours", { hours: pay.hours })
+          : t("dashClock.finished")
       );
       setOpenEntry(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur réseau");
+      setError(err instanceof Error ? err.message : t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -182,7 +186,7 @@ export function TimeclockDashboardWidget() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Timer className="h-6 w-6 text-brand-600 animate-pulse" />
-            Mon temps de travail
+            {t("dashClock.title")}
           </CardTitle>
           {openEntry ? (
             <span
@@ -193,10 +197,10 @@ export function TimeclockDashboardWidget() {
               }`}
             >
               {openEntry.onBreak
-                ? "En pause"
+                ? t("dashClock.onBreak")
                 : openEntry.status === "pending_review"
-                  ? "En cours (hors zone)"
-                  : "En cours"}
+                  ? t("dashClock.inProgressOffsite")
+                  : t("dashClock.inProgress")}
             </span>
           ) : null}
         </div>
@@ -217,11 +221,11 @@ export function TimeclockDashboardWidget() {
               <MapPin className="mr-1 inline h-3.5 w-3.5" />
               <strong>{openEntry.jobSiteName}</strong>
               <br />
-              Depuis {formatDate(openEntry.clockInAt)}
+              {t("dashClock.since", { date: formatDate(openEntry.clockInAt) })}
               {formatPauseMinutes(openEntry) > 0 ? (
                 <>
                   <br />
-                  Pauses : {formatPauseMinutes(openEntry)} min (déduites du temps payé)
+                  {t("dashClock.pauses", { minutes: formatPauseMinutes(openEntry) })}
                 </>
               ) : null}
             </p>
@@ -236,12 +240,12 @@ export function TimeclockDashboardWidget() {
                 {openEntry.onBreak ? (
                   <>
                     <Play className="h-5 w-5" />
-                    Reprendre
+                    {t("dashClock.resume")}
                   </>
                 ) : (
                   <>
                     <Coffee className="h-5 w-5" />
-                    Pause
+                    {t("dashClock.pause")}
                   </>
                 )}
               </Button>
@@ -252,16 +256,14 @@ export function TimeclockDashboardWidget() {
                 onClick={() => void clockOut()}
               >
                 <Square className="h-5 w-5 fill-current" />
-                Terminer
+                {t("dashClock.finish")}
               </Button>
             </div>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Chaque employé peut démarrer et terminer son shift depuis le tableau de bord.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("dashClock.intro")}</p>
               {sites.length > 0 ? (
                 <select
                   className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -275,7 +277,7 @@ export function TimeclockDashboardWidget() {
                   ))}
                 </select>
               ) : (
-                <p className="text-xs text-amber-700">Aucun chantier — contactez l&apos;admin.</p>
+                <p className="text-xs text-amber-700">{t("dashClock.noSite")}</p>
               )}
               <Button
                 size="lg"
@@ -284,13 +286,13 @@ export function TimeclockDashboardWidget() {
                 onClick={() => void clockIn()}
               >
                 <Navigation className="h-5 w-5" />
-                Démarrer le chronomètre
+                {t("dashClock.start")}
               </Button>
             </div>
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
               <Timer className="mb-2 h-12 w-12 text-muted-foreground/40" />
               <p className="text-3xl font-mono font-bold text-muted-foreground/50">00:00:00</p>
-              <p className="mt-1 text-xs text-muted-foreground">Prêt à pointer</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("dashClock.ready")}</p>
             </div>
           </div>
         )}
@@ -305,7 +307,7 @@ export function TimeclockDashboardWidget() {
           <Link href="/timeclock">
             <Button variant="outline" size="sm">
               <Clock className="h-3.5 w-3.5" />
-              Pointage GPS détaillé
+              {t("dashClock.detailed")}
             </Button>
           </Link>
         </div>

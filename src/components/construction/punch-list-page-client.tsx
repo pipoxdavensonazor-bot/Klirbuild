@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -130,6 +132,7 @@ async function apiError(res: Response, json: Record<string, unknown>, fallback: 
 }
 
 export function PunchListPageClient() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const requestedJobId = searchParams.get("jobId") ?? "";
   const { data } = useConstructionWorkspace();
@@ -531,8 +534,8 @@ export function PunchListPageClient() {
       `}</style>
       <div className="no-print">
         <PageHeader
-          title="Liste de déficiences et sécurité SST"
-          description="Punch list de réception et registres SST / CNESST : inspections, incidents et causeries."
+          title={t("cos.punch.title")}
+          description={t("cos.punch.desc")}
           actions={
             <Link href="/construction/jobs">
               <Button variant="outline" type="button">
@@ -551,7 +554,7 @@ export function PunchListPageClient() {
             onClick={() => setTab("punch")}
           >
             <ClipboardList className="h-4 w-4" />
-            Liste de déficiences (Punch List)
+            {t("cos.punch.tabPunch")}
           </Button>
           <Button
             type="button"
@@ -561,7 +564,7 @@ export function PunchListPageClient() {
             onClick={() => setTab("safety")}
           >
             <ShieldCheck className="h-4 w-4" />
-            Sécurité SST / CNESST
+            {t("cos.punch.tabSafety")}
           </Button>
         </div>
 
@@ -571,13 +574,13 @@ export function PunchListPageClient() {
         {tab === "punch" ? (
           <>
             <div className="mb-6 grid gap-4 sm:grid-cols-3">
-              <StatCard label="Déficiences ouvertes" value={String(punchSummary.openCount)} />
-              <StatCard label="Critiques" value={String(punchSummary.criticalCount)} />
-              <StatCard label="Prêtes à vérifier" value={String(punchSummary.readyToVerifyCount)} />
+              <StatCard label={t("cos.punch.open")} value={String(punchSummary.openCount)} />
+              <StatCard label={t("cos.punch.critical")} value={String(punchSummary.criticalCount)} />
+              <StatCard label={t("cos.punch.readyVerify")} value={String(punchSummary.readyToVerifyCount)} />
             </div>
             <Card className="mb-6">
               <CardHeader>
-                <CardTitle>Filtres</CardTitle>
+                <CardTitle>{t("cos.daily.filters")}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="block text-sm">
@@ -603,7 +606,7 @@ export function PunchListPageClient() {
                   </select>
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1 block text-muted-foreground">Priorité</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.punch.priority")}</span>
                   <select className={fieldClass} value={filterPriority} onChange={(event) => setFilterPriority(event.target.value)}>
                     <option value="">Toutes</option>
                     {PUNCH_PRIORITIES.map((priority) => (
@@ -630,7 +633,7 @@ export function PunchListPageClient() {
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between gap-3">
-                  <CardTitle>Déficiences</CardTitle>
+                  <CardTitle>{t("cos.punch.items")}</CardTitle>
                   <Button type="button" variant="outline" onClick={startPunch}>
                     Nouvelle
                   </Button>
@@ -638,7 +641,7 @@ export function PunchListPageClient() {
                 <CardContent className="space-y-3">
                   {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> : null}
                   {!loading && items.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Aucune déficience pour ces filtres.</p>
+                    <p className="text-sm text-muted-foreground">{t("cos.punch.empty")}</p>
                   ) : null}
                   {items.map((item) => {
                     const advance = PUNCH_ADVANCE_LABELS[item.status];
@@ -694,7 +697,7 @@ export function PunchListPageClient() {
               <div className="space-y-4">
                 <Card>
                   <CardHeader>
-                    <CardTitle>{editingPunchId ? "Modifier la déficience" : "Nouvelle déficience"}</CardTitle>
+                    <CardTitle>{editingPunchId ? t("cos.punch.edit") : t("cos.punch.new")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <form className="space-y-3" onSubmit={(event) => void savePunch(event)}>
@@ -724,7 +727,7 @@ export function PunchListPageClient() {
                         />
                       </label>
                       <label className="block text-sm">
-                        <span className="mb-1 block text-muted-foreground">Zone / pièce</span>
+                        <span className="mb-1 block text-muted-foreground">{t("cos.punch.zone")}</span>
                         <Input
                           value={punchForm.location}
                           maxLength={160}
@@ -732,7 +735,7 @@ export function PunchListPageClient() {
                         />
                       </label>
                       <label className="block text-sm">
-                        <span className="mb-1 block text-muted-foreground">Priorité</span>
+                        <span className="mb-1 block text-muted-foreground">{t("cos.punch.priority")}</span>
                         <select
                           className={fieldClass}
                           value={punchForm.priority}
@@ -748,7 +751,7 @@ export function PunchListPageClient() {
                         </select>
                       </label>
                       <label className="block text-sm">
-                        <span className="mb-1 block text-muted-foreground">Échéance</span>
+                        <span className="mb-1 block text-muted-foreground">{t("cos.field.dueDate")}</span>
                         <Input
                           type="date"
                           value={punchForm.dueDate}
@@ -824,12 +827,12 @@ export function PunchListPageClient() {
         ) : (
           <>
             <div className="mb-6 grid gap-4 sm:grid-cols-2">
-              <StatCard label="Incidents ouverts" value={String(safetySummary.openIncidents)} />
-              <StatCard label="Inspections du mois" value={String(safetySummary.inspectionsThisMonth)} />
+              <StatCard label={t("cos.punch.openIncidents")} value={String(safetySummary.openIncidents)} />
+              <StatCard label={t("cos.punch.inspectionsMonth")} value={String(safetySummary.inspectionsThisMonth)} />
             </div>
             <Card className="mb-6">
               <CardHeader>
-                <CardTitle>Filtres SST</CardTitle>
+                <CardTitle>{t("cos.punch.safetyFilters")}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-3">
                 <label className="block text-sm">
@@ -874,7 +877,7 @@ export function PunchListPageClient() {
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between gap-3">
-                  <CardTitle>Registres</CardTitle>
+                  <CardTitle>{t("cos.punch.records")}</CardTitle>
                   <Button type="button" variant="outline" onClick={startSafety}>
                     Nouveau
                   </Button>
@@ -917,7 +920,7 @@ export function PunchListPageClient() {
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>{editingSafetyId ? "Modifier le registre" : "Nouveau registre SST"}</CardTitle>
+                  <CardTitle>{editingSafetyId ? t("cos.punch.editSafety") : t("cos.punch.newSafety")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form className="space-y-3" onSubmit={(event) => void saveSafety(event)}>
@@ -970,7 +973,7 @@ export function PunchListPageClient() {
                       />
                     </label>
                     <label className="block text-sm">
-                      <span className="mb-1 block text-muted-foreground">Résumé</span>
+                      <span className="mb-1 block text-muted-foreground">{t("cos.punch.summary")}</span>
                       <Textarea
                         rows={3}
                         value={safetyForm.summary}
@@ -978,7 +981,7 @@ export function PunchListPageClient() {
                       />
                     </label>
                     <label className="block text-sm">
-                      <span className="mb-1 block text-muted-foreground">Gravité</span>
+                      <span className="mb-1 block text-muted-foreground">{t("cos.punch.severity")}</span>
                       <select
                         className={fieldClass}
                         value={safetyForm.severity}
@@ -1022,7 +1025,7 @@ export function PunchListPageClient() {
                       </select>
                     </label>
                     <div className="text-sm">
-                      <span className="mb-1 block text-muted-foreground">Liste de vérification</span>
+                      <span className="mb-1 block text-muted-foreground">{t("cos.punch.checklist")}</span>
                       <ul className="mb-2 space-y-1">
                         {safetyForm.checklist.map((item, index) => (
                           <li key={`${item.label}-${index}`} className="flex items-center gap-2">
@@ -1077,7 +1080,7 @@ export function PunchListPageClient() {
       <Card className="mt-6" id="punch-safety-report">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle>
-            {tab === "punch" ? "Rapport de réception" : "Rapport SST / CNESST"}
+            {tab === "punch" ? t("cos.punch.reportPunch") : t("cos.punch.reportSafety")}
           </CardTitle>
           <div className="no-print flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => window.print()}>

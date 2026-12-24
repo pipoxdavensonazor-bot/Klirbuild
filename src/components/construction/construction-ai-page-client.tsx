@@ -8,19 +8,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiUrl } from "@/lib/api-client";
 import { useConstructionWorkspace } from "@/components/construction/use-construction-workspace";
+import { useI18n } from "@/lib/i18n/client";
 import { useSessionStore } from "@/lib/workforce/session";
 
 type ChatTurn = { role: "user" | "assistant"; content: string };
 
 export function ConstructionAiPageClient() {
+  const { t } = useI18n();
   const { data, loading, reload } = useConstructionWorkspace();
-  const [messages, setMessages] = useState<ChatTurn[]>([
-    {
-      role: "assistant",
-      content:
-        "Je suis l'IA Chantier Klir AI, connectée à OpenAI et à vos données Construction OS (chantiers, OC, leads, CCQ).",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
@@ -55,26 +51,16 @@ export function ConstructionAiPageClient() {
           }),
         });
         const data = await res.json();
-        const reply =
-          typeof data.reply === "string"
-            ? data.reply
-            : "Je n'ai pas pu générer de réponse.";
+        const reply = typeof data.reply === "string" ? data.reply : t("cos.ai.noReply");
         setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
         setProvider(data.provider ?? null);
       } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content:
-              "Erreur réseau. Vérifiez la connexion ou configurez OPENAI_API_KEY sur le serveur.",
-          },
-        ]);
+        setMessages((prev) => [...prev, { role: "assistant", content: t("cos.ai.netError") }]);
       } finally {
         setBusy(false);
       }
     },
-    [busy, messages]
+    [busy, messages, t]
   );
 
   async function saveSuggestions(next: string[]) {
@@ -93,28 +79,28 @@ export function ConstructionAiPageClient() {
     }
   }
 
-  if (loading) return <p className="p-8 text-muted-foreground">Chargement…</p>;
+  if (loading) return <p className="p-8 text-muted-foreground">{t("common.loading")}</p>;
+
+  const renderedMessages: ChatTurn[] =
+    messages.length > 0 ? messages : [{ role: "assistant", content: t("cos.ai.welcome") }];
 
   return (
     <div>
-      <PageHeader
-        title="IA Chantier"
-        description="Copilote construction Klir AI (OpenAI) — chantiers, OC, sécurité, leads."
-      />
+      <PageHeader title={t("cos.subnav.ai")} description={t("cos.ai.desc")} />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Assistant</CardTitle>
+            <CardTitle>{t("cos.ai.assistant")}</CardTitle>
             {provider && (
               <span className="text-xs text-muted-foreground">
-                {provider === "openai" ? "OpenAI actif" : "Réponses locales"}
+                {provider === "openai" ? t("cos.ai.openaiActive") : t("cos.ai.localReplies")}
               </span>
             )}
           </CardHeader>
           <CardContent className="flex h-[480px] flex-col">
             <div className="flex-1 space-y-3 overflow-y-auto rounded-lg border border-border bg-slate-50/50 p-4 dark:bg-slate-900/30">
-              {messages.map((m, i) => (
+              {renderedMessages.map((m, i) => (
                 <div
                   key={i}
                   className={
@@ -126,14 +112,12 @@ export function ConstructionAiPageClient() {
                   {m.content}
                 </div>
               ))}
-              {busy && (
-                <p className="text-sm text-muted-foreground">Klir AI réfléchit…</p>
-              )}
+              {busy && <p className="text-sm text-muted-foreground">{t("cos.ai.thinking")}</p>}
             </div>
             <div className="mt-3 flex gap-2">
               <Input
                 value={input}
-                placeholder="Posez une question chantier…"
+                placeholder={t("cos.ai.placeholder")}
                 disabled={busy}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -151,7 +135,7 @@ export function ConstructionAiPageClient() {
                   setInput("");
                 }}
               >
-                Envoyer
+                {t("cos.ai.send")}
               </Button>
             </div>
           </CardContent>
@@ -159,16 +143,17 @@ export function ConstructionAiPageClient() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Suggestions</CardTitle>
+            <CardTitle>{t("cos.ai.suggestions")}</CardTitle>
             <Button
               size="sm"
               variant="outline"
               disabled={busy}
               onClick={() => {
-                const next = [...suggestions, "Nouvelle suggestion…"];
+                const label = t("cos.ai.newSuggestion");
+                const next = [...suggestions, label];
                 void saveSuggestions(next);
                 setEditingIdx(next.length - 1);
-                setEditText("Nouvelle suggestion…");
+                setEditText(label);
               }}
             >
               <Plus className="h-4 w-4" />

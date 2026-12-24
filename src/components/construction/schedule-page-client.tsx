@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CalendarDays } from "lucide-react";
@@ -235,6 +237,7 @@ function StatusPill({ status }: { status: ScheduleStatus }) {
 }
 
 export function SchedulePageClient() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const requestedJob = searchParams.get("jobId") ?? "";
   const requestedJobId = isScheduleId(requestedJob) ? requestedJob : "";
@@ -517,8 +520,8 @@ export function SchedulePageClient() {
   return (
     <div>
       <PageHeader
-        title="Planification des équipes"
-        description="Affectez les équipes et les sous-traitants aux chantiers. Les chevauchements actifs sont signalés avant l'enregistrement."
+        title={t("cos.sched.title")}
+        description={t("cos.sched.desc")}
         actions={
           <Button onClick={openCreate}>
             <CalendarDays className="h-4 w-4" />
@@ -528,9 +531,9 @@ export function SchedulePageClient() {
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Affectations" value={String(assignments.length)} hint={formatWeekLabel(weekStart)} />
-        <StatCard label="Conflits" value={String(conflicts.length)} hint="Équipes et sous-traitants" />
-        <StatCard label="En cours" value={String(activeCount)} />
+        <StatCard label={t("cos.sched.assignments")} value={String(assignments.length)} hint={formatWeekLabel(weekStart)} />
+        <StatCard label={t("cos.sched.conflicts")} value={String(conflicts.length)} hint={t("cos.sched.conflictsHint")} />
+        <StatCard label={t("cos.status.in_progress")} value={String(activeCount)} />
       </div>
 
       <Card className="mb-4">
@@ -545,9 +548,9 @@ export function SchedulePageClient() {
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-muted-foreground">Employé</span>
+            <span className="mb-1 block text-muted-foreground">{t("cos.sched.employee")}</span>
             <select className={fieldClass} value={filterEmployee} onChange={(event) => setFilterEmployee(event.target.value)}>
-              <option value="">Toute l&apos;équipe</option>
+              <option value="">{t("cos.sched.allTeam")}</option>
               {directory.employees.map((employee) => (
                 <option key={employee.id} value={employee.id}>{employee.name}</option>
               ))}
@@ -577,13 +580,13 @@ export function SchedulePageClient() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setWeekStart(addIsoDays(weekStart, -7))}>
-            Semaine précédente
+            {t("cos.sched.prevWeek")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setWeekStart(startOfIsoWeek(isoToday()))}>
             Aujourd&apos;hui
           </Button>
           <Button variant="outline" size="sm" onClick={() => setWeekStart(addIsoDays(weekStart, 7))}>
-            Semaine suivante
+            {t("cos.sched.nextWeek")}
           </Button>
           <p className="text-sm font-medium">{formatWeekLabel(weekStart)}</p>
         </div>
@@ -785,7 +788,7 @@ export function SchedulePageClient() {
             </h2>
             {editor.conflicts.length > 0 ? (
               <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-                <p className="font-medium">Chevauchement détecté</p>
+                <p className="font-medium">{t("cos.sched.overlap")}</p>
                 <ul className="mt-1 space-y-1">
                   {editor.conflicts.slice(0, 4).map((conflict) => (
                     <li key={`${conflict.leftId}-${conflict.rightId}-${conflict.resourceType}`}>
@@ -807,7 +810,7 @@ export function SchedulePageClient() {
                 <Input value={editor.form.title} onChange={(event) => updateForm({ title: event.target.value })} required maxLength={140} />
               </label>
               <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">Métier ou rôle</span>
+                <span className="mb-1 block text-muted-foreground">{t("cos.sched.roleOrTrade")}</span>
                 <Input value={editor.form.roleOrTrade} onChange={(event) => updateForm({ roleOrTrade: event.target.value })} maxLength={80} />
               </label>
               <label className="text-sm">
@@ -820,9 +823,9 @@ export function SchedulePageClient() {
                 </select>
               </label>
               <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">Employé</span>
+                <span className="mb-1 block text-muted-foreground">{t("cos.sched.employee")}</span>
                 <select className={fieldClass} value={editor.form.employeeId} onChange={(event) => updateForm({ employeeId: event.target.value })}>
-                  <option value="">Aucun employé</option>
+                  <option value="">{t("cos.sched.noEmployee")}</option>
                   {directory.employees.map((employee) => (
                     <option key={employee.id} value={employee.id}>
                       {employee.name}{employee.jobTitle ? ` · ${employee.jobTitle}` : ""}
@@ -843,7 +846,7 @@ export function SchedulePageClient() {
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-sm">
-                  <span className="mb-1 block text-muted-foreground">Début</span>
+                  <span className="mb-1 block text-muted-foreground">{t("cos.sched.start")}</span>
                   <Input type="date" value={editor.form.startDate} onChange={(event) => updateForm({ startDate: event.target.value })} required />
                 </label>
                 <label className="text-sm">
@@ -857,12 +860,12 @@ export function SchedulePageClient() {
                   checked={editor.form.allDay}
                   onChange={(event) => updateForm({ allDay: event.target.checked })}
                 />
-                Journée entière
+                {t("cos.sched.allDay")}
               </label>
               {editor.form.allDay ? null : (
                 <div className="grid grid-cols-2 gap-3">
                   <label className="text-sm">
-                    <span className="mb-1 block text-muted-foreground">Heure de début</span>
+                    <span className="mb-1 block text-muted-foreground">{t("cos.sched.startTime")}</span>
                     <Input type="time" value={editor.form.startTime} onChange={(event) => updateForm({ startTime: event.target.value })} required />
                   </label>
                   <label className="text-sm">
@@ -907,7 +910,7 @@ export function SchedulePageClient() {
                   </Button>
                   {editor.conflicts.length > 0 ? (
                     <Button type="button" variant="accent" disabled={busy} onClick={() => void save(true)}>
-                      Enregistrer malgré le conflit
+                      {t("cos.sched.saveAnyway")}
                     </Button>
                   ) : null}
                 </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiUrl, parseApiResponse } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/client";
 import { formatDate } from "@/lib/utils";
 
 type ChatPreview = {
@@ -18,10 +19,11 @@ type ChatPreview = {
 
 /** Aperçu chat sécurisé — tous les employés peuvent communiquer. */
 export function TeamChatDashboardWidget() {
+  const { t } = useI18n();
   const [messages, setMessages] = useState<ChatPreview[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [channelName, setChannelName] = useState("Équipe entreprise");
+  const [channelName, setChannelName] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -39,7 +41,6 @@ export function TeamChatDashboardWidget() {
 
   useEffect(() => {
     void load();
-    // Polling léger : 15s brûlait le CPU Worker (Error 1102)
     const id = window.setInterval(() => void load(), 60000);
     return () => window.clearInterval(id);
   }, [load]);
@@ -70,15 +71,17 @@ export function TeamChatDashboardWidget() {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <MessageSquareLock className="h-5 w-5 text-accent-500" />
-          Chat sécurisé
+          {t("dashChat.title")}
           <Lock className="h-3.5 w-3.5 text-muted-foreground" />
         </CardTitle>
-        <p className="text-xs text-muted-foreground">{channelName} · chiffré TLS</p>
+        <p className="text-xs text-muted-foreground">
+          {channelName || t("dashChat.defaultChannel")} · {t("dashChat.encrypted")}
+        </p>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="max-h-36 space-y-2 overflow-y-auto rounded-lg border border-border bg-muted/20 p-2 text-sm">
           {messages.length === 0 ? (
-            <p className="text-muted-foreground">Aucun message — écrivez à l&apos;équipe.</p>
+            <p className="text-muted-foreground">{t("dashChat.empty")}</p>
           ) : (
             messages.map((m) => (
               <div key={m.id}>
@@ -92,7 +95,7 @@ export function TeamChatDashboardWidget() {
         </div>
         <div className="flex gap-2">
           <Input
-            placeholder="Message à l'équipe…"
+            placeholder={t("dashChat.placeholder")}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -105,7 +108,7 @@ export function TeamChatDashboardWidget() {
         </div>
         <Link href="/team-chat">
           <Button variant="outline" size="sm" className="w-full">
-            Ouvrir le chat complet
+            {t("dashChat.openFull")}
           </Button>
         </Link>
       </CardContent>

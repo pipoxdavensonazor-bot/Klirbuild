@@ -6,6 +6,7 @@ import { apiUrl } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsPaymentPanel } from "@/components/settings/settings-payment-panel";
+import { useI18n } from "@/lib/i18n/client";
 
 const DEFAULT_INBOX_DOMAIN = "inbox.klirline.ca";
 
@@ -56,6 +57,7 @@ function toProfile(raw: Record<string, unknown>): CompanyProfile {
 }
 
 export function SettingsCompanyPanel() {
+  const { t } = useI18n();
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [inboxDomain, setInboxDomain] = useState(DEFAULT_INBOX_DOMAIN);
   const [inboxPrefix, setInboxPrefix] = useState("");
@@ -84,7 +86,7 @@ export function SettingsCompanyPanel() {
   }, [applyResponse]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const fullInbox = inboxPrefix.trim()
@@ -98,7 +100,7 @@ export function SettingsCompanyPanel() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Impossible de copier l'adresse.");
+      setError(t("settingsCompany.copyFailed"));
     }
   }
 
@@ -139,19 +141,15 @@ export function SettingsCompanyPanel() {
     const data = await res.json().catch(() => ({}));
     setSaving(false);
     if (!res.ok) {
-      setError(
-        typeof data.error === "string" ? data.error : "Erreur lors de la sauvegarde."
-      );
+      setError(typeof data.error === "string" ? data.error : t("settingsCompany.saveError"));
       return;
     }
-    setMessage(
-      "Profil entreprise synchronisé — les courriels partiront au nom de votre entreprise."
-    );
+    setMessage(t("settingsCompany.saved"));
     applyResponse(data);
   }
 
   if (!company) {
-    return <p className="text-sm text-muted-foreground">Chargement…</p>;
+    return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
   }
 
   const inboxChanged =
@@ -159,35 +157,30 @@ export function SettingsCompanyPanel() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Chaque entreprise a son propre profil courriel. Les soumissions, factures et
-        invitations sont envoyées au nom de votre organisation, pas de Klirline.
-      </p>
+      <p className="text-sm text-muted-foreground">{t("settingsCompany.intro")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Input
-          placeholder="Nom de l'entreprise"
+          placeholder={t("settingsCompany.namePlaceholder")}
           value={company.name}
           onChange={(e) => setCompany({ ...company, name: e.target.value })}
         />
         <Input
-          placeholder="Courriel principal"
+          placeholder={t("settingsCompany.emailPlaceholder")}
           value={company.email}
           onChange={(e) => setCompany({ ...company, email: e.target.value })}
         />
         <Input
-          placeholder="Téléphone"
+          placeholder={t("settingsCompany.phonePlaceholder")}
           value={company.phone}
           onChange={(e) => setCompany({ ...company, phone: e.target.value })}
         />
         <Input
-          placeholder="Site web"
+          placeholder={t("settingsCompany.websitePlaceholder")}
           value={company.website}
           onChange={(e) => setCompany({ ...company, website: e.target.value })}
         />
         <div className="sm:col-span-2">
-          <p className="mb-1 text-xs text-muted-foreground">
-            N° d&apos;entreprise ARC (BN) pour T4 — ex. 123456789RP0001
-          </p>
+          <p className="mb-1 text-xs text-muted-foreground">{t("settingsCompany.bnLabel")}</p>
           <Input
             placeholder="000000000RP0001"
             value={company.employerBn}
@@ -195,42 +188,42 @@ export function SettingsCompanyPanel() {
           />
         </div>
       </div>
-      <div className="rounded-lg border border-border p-4 space-y-3">
-        <p className="text-sm font-medium">Identité courriel</p>
+      <div className="space-y-3 rounded-lg border border-border p-4">
+        <p className="text-sm font-medium">{t("settingsCompany.emailIdentity")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">Nom affiché aux clients</p>
+              <p className="text-xs text-muted-foreground">
+                {t("settingsCompany.senderNameLabel")}
+              </p>
               <button
                 type="button"
                 className="text-xs text-primary underline-offset-2 hover:underline"
                 onClick={syncSenderName}
               >
-                Utiliser le nom de l&apos;entreprise
+                {t("settingsCompany.useCompanyName")}
               </button>
             </div>
             <Input
               value={company.emailSenderName}
-              onChange={(e) =>
-                setCompany({ ...company, emailSenderName: e.target.value })
-              }
+              onChange={(e) => setCompany({ ...company, emailSenderName: e.target.value })}
             />
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Courriel d&apos;envoi</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {t("settingsCompany.emailFromLabel")}
+            </p>
             <Input
               value={company.emailFrom}
               onChange={(e) => setCompany({ ...company, emailFrom: e.target.value })}
             />
           </div>
           <div className="sm:col-span-2">
-            <p className="mb-1 text-xs text-muted-foreground">
-              Boîte de réception KlirBuild (dédiée)
-            </p>
+            <p className="mb-1 text-xs text-muted-foreground">{t("settingsCompany.inboxLabel")}</p>
             <div className="flex flex-wrap gap-2">
               <div className="flex min-w-[240px] flex-1 items-stretch overflow-hidden rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
                 <Input
-                  aria-label="Préfixe de la boîte de réception"
+                  aria-label={t("settingsCompany.inboxPrefixAria")}
                   value={inboxPrefix}
                   onChange={(e) => {
                     let v = e.target.value.toLowerCase();
@@ -252,7 +245,7 @@ export function SettingsCompanyPanel() {
                 variant="outline"
                 className="shrink-0"
                 onClick={copyInbox}
-                title="Copier l'adresse"
+                title={t("settingsCompany.copyAddress")}
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
@@ -261,33 +254,29 @@ export function SettingsCompanyPanel() {
                 variant="outline"
                 className="shrink-0"
                 onClick={syncWithName}
-                title="Remplir le préfixe à partir du nom de l'entreprise"
+                title={t("settingsCompany.syncTooltip")}
               >
                 <RefreshCw className="mr-2 h-4 w-4" />
-                Synchroniser avec le nom
+                {t("settingsCompany.syncWithName")}
               </Button>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Adresse actuelle : <span className="font-mono">{company.inboxEmail}</span>
+              {t("settingsCompany.currentAddress")}{" "}
+              <span className="font-mono">{company.inboxEmail}</span>
               {inboxChanged ? (
                 <>
                   {" "}
-                  → nouvelle adresse : <span className="font-mono">{fullInbox}</span>
+                  {t("settingsCompany.newAddress")}{" "}
+                  <span className="font-mono">{fullInbox}</span>
                 </>
               ) : null}
             </p>
             <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-              Si vous modifiez cette adresse, vos clients devront écrire à la nouvelle
-              adresse : les courriels envoyés à l&apos;ancienne adresse n&apos;arriveront
-              plus. Prévenez vos clients après le changement.
+              {t("settingsCompany.inboxWarning")}
             </p>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Publiez cette adresse auprès de vos clients, ou transférez votre courriel
-          professionnel vers elle pour recevoir les messages dans KlirBuild. Le nom
-          affiché à l&apos;envoi reste celui de votre entreprise.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("settingsCompany.inboxHelp")}</p>
       </div>
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -298,7 +287,7 @@ export function SettingsCompanyPanel() {
         <p className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>
       ) : null}
       <Button onClick={save} disabled={saving}>
-        {saving ? "Enregistrement…" : "Enregistrer l'entreprise"}
+        {saving ? t("settingsCompany.saving") : t("settingsCompany.save")}
       </Button>
       <SettingsPaymentPanel />
     </div>

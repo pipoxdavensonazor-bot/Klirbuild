@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Link2, Mail, RefreshCw, ShieldOff } from "lucide-react";
@@ -100,6 +102,7 @@ async function requestJson(path: string, init?: RequestInit) {
 }
 
 export function ClientPortalAdminPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data, loading: jobsLoading, error: jobsError } = useConstructionWorkspace();
@@ -431,15 +434,15 @@ export function ClientPortalAdminPage() {
   return (
     <div>
       <PageHeader
-        title="Portail client"
-        description="Partagez l'avancement, les photos choisies et les documents à signer. Le jeton n'est affiché qu'une fois."
+        title={t("cos.portal.title")}
+        description={t("cos.portal.desc")}
       />
       {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
       {notice ? <p className="mb-4 text-sm text-emerald-800">{notice}</p> : null}
 
       <Card className="mb-4">
         <CardHeader>
-          <CardTitle>Chantier</CardTitle>
+          <CardTitle>{t("cos.field.job")}</CardTitle>
         </CardHeader>
         <CardContent>
           <label className="block text-sm">
@@ -462,7 +465,7 @@ export function ClientPortalAdminPage() {
 
       <Card className="mb-4">
         <CardHeader>
-          <CardTitle>Nouveau lien</CardTitle>
+          <CardTitle>{t("cos.portal.newLink")}</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void createLink(event)}>
@@ -483,7 +486,7 @@ export function ClientPortalAdminPage() {
             <div className="sm:col-span-2">
               <Button type="submit" disabled={!jobId || loading}>
                 <Link2 className="h-4 w-4" />
-                Générer le lien
+                {t("cos.portal.generateLink")}
               </Button>
             </div>
           </form>
@@ -524,17 +527,17 @@ export function ClientPortalAdminPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Lien sélectionné</CardTitle>
+              <CardTitle>{t("cos.portal.selectedLink")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {freshPath ? (
                 <label className="block text-sm">
-                  Adresse à copier
+                  {t("cos.portal.addressToCopy")}
                   <Input readOnly value={origin ? `${origin}${freshPath}` : freshPath} />
                 </label>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  L&apos;adresse complète n&apos;est plus disponible. Régénérez le lien pour la copier.
+                  {t("cos.portal.tokenGone")}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -560,7 +563,7 @@ export function ClientPortalAdminPage() {
                 ) : null}
                 <Button type="button" variant="outline" onClick={() => void regenerateLink()}>
                   <RefreshCw className="h-4 w-4" />
-                  Régénérer
+                  {t("cos.portal.regenerate")}
                 </Button>
                 <Button
                   type="button"
@@ -569,14 +572,14 @@ export function ClientPortalAdminPage() {
                   disabled={selected.status === "revoked"}
                 >
                   <ShieldOff className="h-4 w-4" />
-                  Révoquer
+                  {t("cos.portal.revoke")}
                 </Button>
               </div>
               {emailOpen ? (
                 <form
                   className="space-y-3 rounded-lg border border-border bg-muted/30 p-4"
                   onSubmit={(event) => void sendByEmail(event)}
-                  aria-label="Envoyer le lien du portail par courriel"
+                  aria-label={t("cos.portal.sendEmailAria")}
                 >
                   <label className="block text-sm">
                     Destinataire
@@ -587,7 +590,7 @@ export function ClientPortalAdminPage() {
                       autoComplete="email"
                       value={sendTo}
                       onChange={(event) => setSendTo(event.target.value)}
-                      placeholder="client@exemple.com"
+                      placeholder={t("cos.portal.emailPlaceholder")}
                     />
                   </label>
                   <label className="block text-sm">
@@ -597,7 +600,7 @@ export function ClientPortalAdminPage() {
                       maxLength={2000}
                       value={sendMessage}
                       onChange={(event) => setSendMessage(event.target.value)}
-                      placeholder="Bonjour, voici le lien de votre portail client…"
+                      placeholder={t("cos.portal.msgPlaceholder")}
                     />
                   </label>
                   {!fresh ? (
@@ -613,14 +616,14 @@ export function ClientPortalAdminPage() {
                           checked={sendRegenerate}
                           onChange={(event) => setSendRegenerate(event.target.checked)}
                         />
-                        Je confirme : générer un nouveau lien et l&apos;envoyer
+                        {t("cos.portal.confirmRegenSend")}
                       </label>
                     </div>
                   ) : null}
                   <div className="flex flex-wrap gap-2">
                     <Button type="submit" disabled={sending || (!fresh && !sendRegenerate)}>
                       <Mail className="h-4 w-4" aria-hidden="true" />
-                      {sending ? "Envoi…" : fresh ? "Envoyer" : "Régénérer et envoyer"}
+                      {sending ? t("settingsUsers.sending") : fresh ? t("cos.ai.send") : t("cos.portal.regenAndSend")}
                     </Button>
                     <Button type="button" variant="ghost" onClick={() => setEmailOpen(false)}>
                       Annuler
@@ -654,12 +657,12 @@ export function ClientPortalAdminPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Photos visibles par le client</CardTitle>
+              <CardTitle>{t("cos.portal.visiblePhotos")}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="mb-3 text-sm text-muted-foreground">
-                Seules les photos cochées sont partagées. Le journal interne n&apos;est pas modifié.
-                {showPhotos ? "" : " L'affichage des photos est désactivé sur ce lien."}
+                {t("cos.portal.photosHelp")}
+                {showPhotos ? "" : t("cos.portal.photosDisabled")}
               </p>
               {photos.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Aucune photo de journal pour ce chantier.</p>
@@ -689,7 +692,7 @@ export function ClientPortalAdminPage() {
                 </ul>
               )}
               <Button type="button" className="mt-3" variant="secondary" onClick={() => void savePhotos()}>
-                Enregistrer la sélection
+                {t("cos.portal.saveSelection")}
               </Button>
             </CardContent>
           </Card>
@@ -698,7 +701,7 @@ export function ClientPortalAdminPage() {
 
       <Card className="mt-4">
         <CardHeader>
-          <CardTitle>Journal des signatures</CardTitle>
+          <CardTitle>{t("cos.portal.sigLog")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {signatures.length === 0 ? (
@@ -715,7 +718,7 @@ export function ClientPortalAdminPage() {
                 <p className="text-muted-foreground">
                   {formatWhen(signature.signedAt)} · {signature.ipAddress} · {signature.linkLabel}
                 </p>
-                <p className="text-muted-foreground">Signature tapée : {signature.signatureText}</p>
+                <p className="text-muted-foreground">{t("cos.portal.typedSig", { sig: signature.signatureText })}</p>
                 {signature.attestation ? (
                   <p className="text-muted-foreground">Attestation : {signature.attestation}</p>
                 ) : null}
