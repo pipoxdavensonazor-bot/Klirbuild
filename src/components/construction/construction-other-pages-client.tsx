@@ -41,10 +41,22 @@ import {
   TRADE_LABELS,
 } from "@/modules/construction-os/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { useSessionStore } from "@/lib/workforce/session";
+import { getMarket, isCcqMarket } from "@/lib/markets/regions";
+import {
+  complianceForRegion,
+  compliancePacksMetaForRegion,
+} from "@/lib/markets/compliance";
 
 // ——— Hub ———
 export function ConstructionHubPageClient() {
   const { data, kpis, loading, error } = useConstructionWorkspace();
+  const marketRegion = useSessionStore((s) => s.marketRegion);
+  const isQuebec = isCcqMarket(marketRegion);
+  const market = getMarket(marketRegion);
+  const localPacks = compliancePacksMetaForRegion(marketRegion);
+  const localItems = complianceForRegion(marketRegion);
+  const localOpen = localItems.filter((i) => i.status !== "ok").length;
   const jobs = data?.jobs ?? [];
   if (loading) return <p className="p-8 text-muted-foreground">Chargement…</p>;
   if (error) return <p className="p-8 text-red-700">{error}</p>;
@@ -69,7 +81,14 @@ export function ConstructionHubPageClient() {
     { href: "/construction/estimates", title: "Estimés", desc: "Soumissions + taxes", icon: FileSpreadsheet },
     { href: "/construction/change-orders", title: "Ordres de changement", desc: "Approbations & extras", icon: FileDiff },
     { href: "/construction/crm", title: "CRM Construction", desc: "Leads & pipeline", icon: Users },
-    { href: "/construction/ccq", title: "CCQ", desc: "Métiers, cartes, heures", icon: BadgeCheck },
+    isQuebec
+      ? { href: "/construction/ccq", title: "CCQ", desc: "Métiers, cartes, heures", icon: BadgeCheck }
+      : {
+          href: "/compliance",
+          title: "Conformité locale (" + market.label + ")",
+          desc: localPacks.map((p) => p.name).join(" · "),
+          icon: BadgeCheck,
+        },
     { href: "/construction/subcontractors", title: "Sous-traitants", desc: "RBQ, CNESST, retenues", icon: ShieldCheck },
     { href: "/construction/payments", title: "Paiements", desc: "Facturation progressive", icon: CreditCard },
     { href: "/construction/marketing", title: "Marketing", desc: "Campagnes & ROI", icon: Megaphone },
@@ -80,7 +99,7 @@ export function ConstructionHubPageClient() {
     <div>
       <PageHeader
         title="Construction OS"
-        description="ERP + CRM + IA + CCQ + Sous-traitants + Planification + Déficiences & SST + Paiements + Marketing — tout modifiable."
+        description={"ERP + CRM + IA + " + (isQuebec ? "CCQ" : "Conformité") + " + Sous-traitants + Planification + Déficiences & SST + Paiements + Marketing — tout modifiable."}
         actions={
           <>
             <Link href="/timeclock"><Button variant="outline">Pointage GPS</Button></Link>
@@ -91,7 +110,18 @@ export function ConstructionHubPageClient() {
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Chantiers actifs" value={String(kpi.activeJobs)} hint={formatCurrency(kpi.contractBacklog) + " backlog"} />
         <StatCard label="Pipeline CRM" value={formatCurrency(kpi.pipeline)} hint={`${kpi.openChangeOrders} OC ouverts`} />
-        <StatCard label="Alertes CCQ" value={String(kpi.ccqAlerts)} icon={<AlertTriangle className="h-4 w-4" />} />
+        {isQuebec ? (
+          <StatCard label="Alertes CCQ" value={String(kpi.ccqAlerts)} icon={<AlertTriangle className="h-4 w-4" />} />
+        ) : (
+          <Link href="/compliance" className="block">
+            <StatCard
+              label={"Conformité locale (" + market.label + ")"}
+              value={String(localOpen)}
+              hint={localPacks.length + " obligations suivies · voir la conformité"}
+              icon={<AlertTriangle className="h-4 w-4" />}
+            />
+          </Link>
+        )}
         <StatCard label="Retenues ouvertes" value={formatCurrency(kpi.holdbackOpen)} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -276,6 +306,37 @@ const declFields: FieldDef[] = [
 ];
 
 export function ConstructionCcqPageClient() {
+  const marketRegion = useSessionStore((s) => s.marketRegion);
+  if (!isCcqMarket(marketRegion)) {
+    return <CcqReservedForQuebec marketLabel={getMarket(marketRegion).label} />;
+  }
+  return <ConstructionCcqPageInner />;
+}
+
+function CcqReservedForQuebec({ marketLabel }: { marketLabel: string }) {
+  return (
+    <div className="mx-auto max-w-2xl p-8">
+      <Card>
+        <CardHeader>
+          <CardTitle>Conformité CCQ réservée au marché Québec</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm text-muted-foreground">
+          <p>
+            Le module CCQ (Commission de la construction du Québec) s&apos;applique
+            uniquement au marché Canada — Québec. Votre marché actif est{" "}
+            <strong className="text-foreground">{marketLabel}</strong> : consultez la
+            conformité locale de ce marché.
+          </p>
+          <Link href="/compliance">
+            <Button>Voir la conformité locale ({marketLabel})</Button>
+          </Link>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ConstructionCcqPageInner() {
   const { data, loading, error, saveEntity, removeEntity } = useConstructionWorkspace();
   const workers = data?.ccqWorkers ?? [];
   const decls = data?.ccqDeclarations ?? [];
@@ -418,7 +479,7 @@ export function ConstructionMarketingPageClient() {
   const revenue = items.reduce((s, c) => s + c.revenue, 0);
   return (
     <div>
-      <PageHeader title="Marketing PME" description="Campagnes modifiables." actions={
+      <PageHeader title="Marketing PME" description="Campagnes modifiables. Les pubs réseaux sociaux (connexion directe de vos comptes, sans intermédiaire) sont incluses dans le forfait Business." actions={
         <Link href="/social-ads"><Button variant="outline">Pubs réseaux</Button></Link>
       } />
       <div className="mb-6 grid gap-4 sm:grid-cols-2">

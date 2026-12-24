@@ -237,6 +237,8 @@ export async function createSocialCampaign(
     platform: SocialPlatform;
     objective?: SocialAdCampaign["objective"];
     dailyBudget?: number;
+    /** Texte de l'annonce (enregistré pour publication en 1 clic). */
+    content?: string;
   }
 ) {
   const name = input.name.trim();
@@ -252,6 +254,7 @@ export async function createSocialCampaign(
       objective: input.objective ?? "leads",
       status: "active",
       dailyBudget: input.dailyBudget ?? 50,
+      content: input.content?.trim() || undefined,
       startDate: new Date(),
     },
   });

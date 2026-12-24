@@ -270,10 +270,11 @@ export async function createFeedPost(input: {
 
   if (liveSessionId && post.liveSession) {
     // Le post existe déjà : seule la notification est créée (idempotent, non bloquant).
-    await announceLiveStarted(post.liveSession, {
+    const announcement = await announceLiveStarted(post.liveSession, {
       id: input.authorId,
       name: input.authorName,
     });
+    return { post: mapPost(post), simulated, announcement };
   }
 
   return { post: mapPost(post), simulated };
@@ -328,9 +329,9 @@ export async function startLiveSession(input: {
   });
 
   // Annonce automatique : post de feed + notification (best effort, jamais bloquant).
-  await announceLiveStarted(live, { id: input.authorId, name: input.authorName });
+  const announcement = await announceLiveStarted(live, { id: input.authorId, name: input.authorName });
 
-  return { live: mapLive(live), simulated: room.simulated };
+  return { live: mapLive(live), simulated: room.simulated, announcement };
 }
 
 export async function stopLiveSession(

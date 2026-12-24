@@ -9,7 +9,12 @@ import type {
   LocaleCode,
   MarketRegionId,
 } from "@/lib/markets/regions";
-import { getMarket } from "@/lib/markets/regions";
+import {
+  getMarket,
+  isMarketRegionId,
+  normalizeMarketRegion,
+} from "@/lib/markets/regions";
+import { persistCompanyMarketRegion } from "@/lib/markets/market-region-client";
 
 type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "incomplete";
 
@@ -99,7 +104,13 @@ export const useSessionStore = create<SessionState>()(
           userEmail: data.email ?? s.userEmail,
           plan: data.plan ?? s.plan,
           subscriptionStatus: data.subscriptionStatus ?? s.subscriptionStatus,
-          marketRegion: data.marketRegion ?? s.marketRegion,
+          // La valeur serveur (Company.marketRegion) fait foi à l'ouverture de session.
+          marketRegion: isMarketRegionId(data.marketRegion)
+            ? data.marketRegion
+            : s.marketRegion,
+          currency: isMarketRegionId(data.marketRegion)
+            ? getMarket(data.marketRegion).currency
+            : s.currency,
           enabledModules: data.enabledModules?.length ? data.enabledModules : s.enabledModules,
           isPlatformAdmin:
             data.isPlatformAdmin !== undefined
@@ -107,9 +118,11 @@ export const useSessionStore = create<SessionState>()(
               : s.isPlatformAdmin,
           companyName: data.companyName ?? s.companyName,
         })),
-      setMarketRegion: (marketRegion) => {
+      setMarketRegion: (requested) => {
+        const marketRegion = normalizeMarketRegion(requested);
         const m = getMarket(marketRegion);
         // La langue d'interface est un choix libre de l'utilisateur : changer de marché ne la modifie pas.
+        void persistCompanyMarketRegion(marketRegion);
         set({
           marketRegion,
           currency: m.currency,

@@ -49,7 +49,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         setError(data.error || "Chargement des comptes impossible.");
         return;
       }
-      setProvider(data.provider === "zernio" ? "zernio" : "free");
+      setProvider("free");
       applyDestinations(data.destinations ?? []);
       setError("");
     } catch {
@@ -62,38 +62,8 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
   }, [load]);
 
   async function connect(platform: string) {
-    // Mode gratuit : formulaire dans KlirBuild, aucune redirection externe.
-    if (provider !== "zernio") {
-      setEditing(editing === platform ? null : platform);
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    try {
-      const res = await fetch(apiUrl("/api/live/social"), {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "oauth_url", platform }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Connexion impossible.");
-        return;
-      }
-      if (data.freeConnect) {
-        setEditing(platform);
-        return;
-      }
-      const target = safeHttpsUrl(data.oauthUrl);
-      if (target) {
-        window.location.assign(target);
-        return;
-      }
-      setError("Lien de connexion invalide.");
-    } finally {
-      setBusy(false);
-    }
+    // Connexion directe : formulaire dans KlirBuild, aucune redirection externe.
+    setEditing(editing === platform ? null : platform);
   }
 
   async function announce() {
@@ -207,7 +177,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                     onClick={() => void connect(d.platform)}
                   >
                     <Link2 className="mr-1 h-3.5 w-3.5" />
-                    {connected ? "Modifier" : "Connecter (gratuit)"}
+                    {connected ? "Modifier" : "Connecter directement"}
                   </Button>
                   {provider === "zernio" ? (
                     <Button
@@ -252,7 +222,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
                     );
                     setEditing(null);
                     setError("");
-                    setMessage(`${label} connecté — gratuit.`);
+                    setMessage(`${label} connecté directement.`);
                   }}
                 />
               ) : null}
@@ -270,7 +240,7 @@ export function LiveSocialConnections({ liveUrl, title, compact }: Props) {
         <Megaphone className="mr-2 h-4 w-4" />
         {provider === "zernio"
           ? "Annoncer le live sur les réseaux sélectionnés"
-          : "Préparer l'annonce du live"}
+          : "Préparer l'annonce du live (1 clic)"}
       </Button>
 
       {announceText ? (

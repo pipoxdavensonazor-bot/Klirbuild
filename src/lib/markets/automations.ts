@@ -171,5 +171,8 @@ export function recipesForRegion(regionId: MarketRegionId) {
   const zone = getMarket(regionId).zone;
   return autoRecipes.filter(
     (r) => r.zones.includes("all") || r.zones.includes(zone)
+  ).filter(
+    // La CCQ ne concerne que le Québec (pas l'Ontario).
+    (r) => r.id !== "auto_ccq_expiry" || regionId === "CA-QC"
   );
 }

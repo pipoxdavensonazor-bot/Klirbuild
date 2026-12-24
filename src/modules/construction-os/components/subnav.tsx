@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HardHat } from "lucide-react";
-import { constructionNav } from "@/modules/construction-os/mock-data";
+import {
+  constructionNavForMarket,
+  constructionSubnavSubtitle,
+} from "@/modules/construction-os/mock-data";
+import { useSessionStore } from "@/lib/workforce/session";
 import { cn } from "@/lib/utils";
 
 export function ConstructionSubnav() {
   const pathname = usePathname();
+  const marketRegion = useSessionStore((s) => s.marketRegion);
+  const nav = constructionNavForMarket(marketRegion);
 
   return (
     <div className="mb-6 overflow-hidden rounded-xl border border-border bg-card shadow-soft">
@@ -16,12 +22,12 @@ export function ConstructionSubnav() {
         <div>
           <p className="text-sm font-semibold">Construction OS</p>
           <p className="text-[11px] text-white/70">
-            ERP · CRM · IA · CCQ · Paiements · Marketing — PME Canada
+            {constructionSubnavSubtitle(marketRegion)}
           </p>
         </div>
       </div>
       <div className="flex gap-1 overflow-x-auto p-2">
-        {constructionNav.map((item) => {
+        {nav.map((item) => {
           const active = item.exact
             ? pathname === item.href
             : pathname === item.href || pathname.startsWith(`${item.href}/`);
