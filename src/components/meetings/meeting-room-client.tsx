@@ -15,6 +15,7 @@ import { RequirePermission } from "@/components/auth/require-permission";
 import { RequirePlan } from "@/components/auth/require-plan";
 import { DailyRoomEmbed } from "@/components/meetings/daily-room-embed";
 import { LiveSocialConnections } from "@/components/meetings/live-social-connections";
+import { ShareLinkMenu } from "@/components/shared/share-link-menu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiUrl } from "@/lib/api-client";
@@ -265,6 +266,17 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                           Copier le lien public
                         </Button>
                       ) : null}
+                      {meeting?.audience === "public" ? (
+                        <ShareLinkMenu
+                          url={meeting.publicPath}
+                          title={meeting.title}
+                          text={`${meeting.title} — rejoignez le live :`}
+                          label="Partager le lien public"
+                          size="sm"
+                          variant="secondary"
+                          className="w-full [&>button]:w-full [&>button]:justify-start"
+                        />
+                      ) : null}
                       {meeting &&
                       (meeting.audience === "clients" ||
                         meeting.audience === "public") ? (
@@ -281,6 +293,18 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                           )}
                           Copier le lien client
                         </Button>
+                      ) : null}
+                      {meeting &&
+                      (meeting.audience === "clients" ||
+                        meeting.audience === "public") ? (
+                        <ShareLinkMenu
+                          url={meeting.clientPath}
+                          title={meeting.title}
+                          text={`${meeting.title} — rejoignez le live :`}
+                          label="Partager le lien client"
+                          size="sm"
+                          className="w-full [&>button]:w-full [&>button]:justify-start"
+                        />
                       ) : null}
                       <Link
                         href="/feed"

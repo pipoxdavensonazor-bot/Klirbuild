@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Radio, Square, Video } from "lucide-react";
+import { ShareLinkMenu } from "@/components/shared/share-link-menu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -187,6 +188,14 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                   Copier le lien public
                 </Button>
               ) : null}
+              {live.audience === "public" ? (
+                <ShareLinkMenu
+                  url={live.publicPath}
+                  title={live.title}
+                  text={`${live.title} — suivez le live en direct :`}
+                  label="Partager le lien public"
+                />
+              ) : null}
               {live.audience === "public" || live.audience === "clients" ? (
                 <Button
                   variant="outline"
@@ -199,6 +208,14 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                   )}
                   Copier le lien client
                 </Button>
+              ) : null}
+              {live.audience === "public" || live.audience === "clients" ? (
+                <ShareLinkMenu
+                  url={live.clientPath}
+                  title={live.title}
+                  text={`${live.title} — suivez le live en direct :`}
+                  label="Partager le lien client"
+                />
               ) : null}
               <Button variant="outline" disabled={busy} onClick={() => void stop()}>
                 <Square className="h-4 w-4" />
