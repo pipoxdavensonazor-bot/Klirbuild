@@ -479,7 +479,7 @@ export function ConstructionMarketingPageClient() {
   const revenue = items.reduce((s, c) => s + c.revenue, 0);
   return (
     <div>
-      <PageHeader title="Marketing PME" description="Campagnes modifiables." actions={
+      <PageHeader title="Marketing PME" description="Campagnes modifiables. Les pubs réseaux sociaux (connexion directe de vos comptes, sans intermédiaire) sont incluses dans le forfait Business." actions={
         <Link href="/social-ads"><Button variant="outline">Pubs réseaux</Button></Link>
       } />
       <div className="mb-6 grid gap-4 sm:grid-cols-2">

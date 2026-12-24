@@ -115,7 +115,7 @@ export function MarketingCalendar({ campaigns }: Props) {
       </div>
 
       <p className="mt-3 text-[10px] text-muted-foreground">
-        Calendrier style Metricool — publications planifiées et campagnes.
+        Calendrier — publications planifiées et campagnes.
       </p>
     </div>
   );

@@ -80,7 +80,7 @@ export function MarketingMetricoolShell({
         })}
         <div className="ml-auto hidden items-center gap-2 sm:flex">
           <span className="rounded-md bg-amber-400 px-2 py-1 text-[10px] font-semibold text-[#1a1a1a]">
-            Zernio
+            Inclus Business
           </span>
         </div>
       </div>

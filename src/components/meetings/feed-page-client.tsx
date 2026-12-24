@@ -55,6 +55,7 @@ export function FeedPageClient() {
   const [audience, setAudience] = useState<MeetingAudience>("company");
   const [clientIds, setClientIds] = useState<string[]>([]);
   const [startLive, setStartLive] = useState(false);
+  const [liveAnnounceSummary, setLiveAnnounceSummary] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -162,6 +163,11 @@ export function FeedPageClient() {
       }
       setBody("");
       setStartLive(false);
+      setLiveAnnounceSummary(
+        typeof data.announcement?.marketing?.summary === "string"
+          ? data.announcement.marketing.summary
+          : ""
+      );
       setClientIds([]);
       await load();
       if (data.post?.live?.id && data.post.live.status === "live") {
@@ -369,6 +375,15 @@ export function FeedPageClient() {
           ) : null}
 
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {liveAnnounceSummary ? (
+            <p
+              className="flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100"
+              data-testid="live-marketing-announce-status"
+            >
+              <Megaphone className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{liveAnnounceSummary}</span>
+            </p>
+          ) : null}
 
           {loading ? (
             <p className="text-sm text-muted-foreground">Chargement…</p>

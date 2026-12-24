@@ -64,13 +64,13 @@ export function MarketingSetupChecklist({ error, provider, onRetry }: Props) {
     },
     {
       id: "zernio",
-      label: "Zernio API (optionnel)",
+      label: "Publication directe (optionnelle)",
       ok: true,
       detail:
         provider === "zernio"
           ? "Actif"
-          : "Optionnel — sans clé : mode gratuit KlirBuild (connexion en 1 étape + Live à 0 $)",
-      fix: "wrangler secret put ZERNIO_API_KEY",
+          : "Connexion directe incluse dans Business, sans intermédiaire (connexion en 1 étape + Live à 0 $)",
+      fix: "Aucune action requise — la connexion directe fonctionne sans clé",
       optional: true,
     },
     {
