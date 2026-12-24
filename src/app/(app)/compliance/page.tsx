@@ -7,8 +7,10 @@ import { PageHeader, StatCard } from "@/components/shared/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import {
-  complianceCatalog,
+  complianceDescriptionForRegion,
   complianceForRegion,
+  compliancePackMeta,
+  compliancePacksMetaForRegion,
 } from "@/lib/markets/compliance";
 import { getMarket } from "@/lib/markets/regions";
 import { t } from "@/lib/markets/i18n";
@@ -36,7 +38,7 @@ function ComplianceInner() {
     <div>
       <PageHeader
         title={t(locale, "compliance")}
-        description={`Packs actifs pour ${market.label} — CCQ, OSHA, liens, TVA caraïbe, permis, ouragans.`}
+        description={complianceDescriptionForRegion(marketRegion)}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -47,8 +49,8 @@ function ComplianceInner() {
       </div>
 
       <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {market.compliance.map((pack) => {
-          const meta = complianceCatalog[pack];
+        {compliancePacksMetaForRegion(marketRegion).map((meta) => {
+          const pack = meta.id;
           return (
             <Card key={pack}>
               <CardContent className="flex gap-3 p-4">
@@ -86,7 +88,7 @@ function ComplianceInner() {
                 <div>
                   <p className="font-medium">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {complianceCatalog[item.pack].name} · Owner: {item.owner}
+                    {compliancePackMeta(item.pack, marketRegion).name} · Owner: {item.owner}
                     {item.dueDate ? ` · Due ${item.dueDate}` : ""}
                   </p>
                   {item.autoAction ? (

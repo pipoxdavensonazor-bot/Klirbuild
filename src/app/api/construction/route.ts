@@ -8,6 +8,12 @@ import {
 } from "@/lib/construction/construction-service";
 import type { ConstructionEntityKey } from "@/lib/construction/workspace-types";
 import { requireCompanyPlanFeature } from "@/lib/billing/require-plan-server";
+import { prisma } from "@/lib/db";
+import { isCcqMarket } from "@/lib/markets/regions";
+import {
+  CCQ_ENTITY_KEYS,
+  CCQ_MARKET_ONLY_MESSAGE,
+} from "@/lib/construction/ccq-market-guard";
 
 export const runtime = "nodejs";
 
@@ -59,6 +65,20 @@ export async function POST(request: Request) {
 
   if (!ENTITIES.includes(entity)) {
     return NextResponse.json({ error: "Type invalide." }, { status: 400 });
+  }
+
+  // CCQ : écritures (création, modification, suppression) réservées au marché Québec.
+  if (CCQ_ENTITY_KEYS.has(entity)) {
+    const company = await prisma.company.findUnique({
+      where: { id: cid },
+      select: { marketRegion: true },
+    });
+    if (!isCcqMarket(company?.marketRegion)) {
+      return NextResponse.json(
+        { error: CCQ_MARKET_ONLY_MESSAGE },
+        { status: 403 }
+      );
+    }
   }
 
   if (action === "delete") {

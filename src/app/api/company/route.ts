@@ -6,6 +6,7 @@ import {
   requirePermission,
 } from "@/lib/auth/require-permission";
 import { prisma } from "@/lib/db";
+import { isMarketRegionId } from "@/lib/markets/regions";
 import {
   ensureCompanyInboxEmail,
   inboundEmailDomain,
@@ -109,6 +110,21 @@ export async function PATCH(request: Request) {
     if (typeof body[key] === "string") {
       data[key] = body[key].trim();
     }
+  }
+
+  // Marché de l'entreprise : uniquement l'un des 15 codes connus.
+  if (typeof data.marketRegion === "string") {
+    if (!isMarketRegionId(data.marketRegion)) {
+      return NextResponse.json(
+        { error: "Marché invalide. Choisissez l'un des 15 marchés proposés." },
+        { status: 400 }
+      );
+    }
+  } else if (body.marketRegion !== undefined && body.marketRegion !== null) {
+    return NextResponse.json(
+      { error: "Marché invalide. Choisissez l'un des 15 marchés proposés." },
+      { status: 400 }
+    );
   }
 
   if (Array.isArray(body.enabledModules)) {
