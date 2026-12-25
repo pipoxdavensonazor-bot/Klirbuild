@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useMemo } from "react";
 import { RefreshCw, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ function MetricoolConnectionCard({
   onDisconnect: (accountId: string) => void;
   onReauth: (platformId: string) => void;
 }) {
+  const t = useTranslations();
   const isConnected = tile.status === "connected";
   const needsReauth = tile.status === "needs_reauth";
 
@@ -106,7 +109,7 @@ function MetricoolConnectionCard({
               onClick={() => onDisconnect(tile.accountId!)}
             >
               <Unplug className="h-3.5 w-3.5" />
-              Déconnecter
+              {t("mkt.disconnect")}
             </Button>
           ) : null}
         </div>
@@ -126,6 +129,7 @@ export function ZernioConnectionsPanel({
   onReauth,
   onSync,
 }: Props) {
+  const t = useTranslations();
   const connectedCount = connections.filter((c) => c.status === "connected").length;
 
   const filtered = useMemo(() => {
@@ -138,7 +142,7 @@ export function ZernioConnectionsPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-[#2d3436]">
-            Paramètres des connexions
+            {t("mkt.shell.connSettings")}
           </h2>
           <p className="mt-1 text-xs text-[#6b7280]">
             {connectedCount} compte(s) connecté(s) · style Metricool via Zernio
@@ -177,7 +181,7 @@ export function ZernioConnectionsPanel({
 
       {filtered.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
-          Aucune plateforme sélectionnée.
+          {t("mkt.zernio.noneSelected")}
         </p>
       ) : null}
     </div>

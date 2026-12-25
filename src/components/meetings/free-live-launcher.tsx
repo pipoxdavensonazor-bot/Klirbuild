@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useState } from "react";
 import { Check, Copy, Megaphone, Radio, Square, Video } from "lucide-react";
 import { ShareLinkMenu } from "@/components/shared/share-link-menu";
@@ -37,6 +39,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
   const [audience, setAudience] = useState<MeetingAudience>("public");
   const [live, setLive] = useState<StartedLive | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const [studioOpen, setStudioOpen] = useState(false);
@@ -54,7 +57,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.live?.id) {
-        setError(data.error || "Impossible de lancer le live.");
+        setError(data.error || t("live.launchFailed"));
         return;
       }
       let studioUrl: string | null = null;
@@ -79,7 +82,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
       });
       setStudioOpen(Boolean(studioUrl));
     } catch {
-      setError("Réseau indisponible.");
+      setError(t("live.networkUnavailable"));
     } finally {
       setBusy(false);
     }
@@ -136,22 +139,22 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                 value={title}
                 maxLength={120}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Visite de chantier, présentation client…"
+                placeholder={t("live.titlePlaceholder")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !busy) void start();
                 }}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Qui peut regarder</label>
+              <label className="text-xs text-muted-foreground">{t("live.whoCanWatch")}</label>
               <select
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-44"
                 value={audience}
                 onChange={(e) => setAudience(e.target.value as MeetingAudience)}
               >
-                <option value="public">Public (lien)</option>
-                <option value="clients">Clients (lien)</option>
-                <option value="company">Équipe seulement</option>
+                <option value="public">{t("live.opt.public")}</option>
+                <option value="clients">{t("live.opt.clients")}</option>
+                <option value="company">{t("live.opt.company")}</option>
               </select>
             </div>
             <Button disabled={busy} onClick={() => void start()}>
@@ -185,10 +188,10 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                       >
                         {item.label} :{" "}
                         {item.status === "published"
-                          ? "publié"
+                          ? t("live.status.published")
                           : item.status === "failed"
-                            ? "à partager (publication directe indisponible)"
-                            : "prêt à partager"}
+                            ? t("live.status.shareFallback")
+                            : t("live.status.readyToShare")}
                       </li>
                     ))}
                   </ul>
@@ -226,7 +229,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                 </Button>
               ) : (
                 <p className="text-xs text-destructive">
-                  Studio indisponible — réessayez en relançant le live.
+                  {t("live.studioUnavailable")}
                 </p>
               )}
               {live.audience === "public" ? (
@@ -247,7 +250,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                   url={live.publicPath}
                   title={live.title}
                   text={`${live.title} — suivez le live en direct :`}
-                  label="Partager le lien public"
+                  label={t("meetings.sharePublicLink")}
                 />
               ) : null}
               {live.audience === "public" || live.audience === "clients" ? (
@@ -268,7 +271,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                   url={live.clientPath}
                   title={live.title}
                   text={`${live.title} — suivez le live en direct :`}
-                  label="Partager le lien client"
+                  label={t("meetings.shareClientLink")}
                 />
               ) : null}
               <Button variant="outline" disabled={busy} onClick={() => void stop()}>
@@ -283,7 +286,7 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
                 displayName="Animateur"
                 autoStart
                 leaveHref="/meetings"
-                leaveLabel="Retourner aux réunions"
+                leaveLabel={t("live.backToMeetings")}
                 onLeave={() => setStudioOpen(false)}
               />
             ) : null}
@@ -296,12 +299,12 @@ export function FreeLiveLauncher({ compact }: { compact?: boolean }) {
               <div className="space-y-1 rounded-md bg-muted/40 p-2 text-xs">
                 {live.audience === "public" ? (
                   <p>
-                    <span className="font-medium">Lien public :</span>{" "}
+                    <span className="font-medium">{t("live.publicLink")}</span>{" "}
                     <code className="break-all">{absoluteAppPath(live.publicPath)}</code>
                   </p>
                 ) : null}
                 <p>
-                  <span className="font-medium">Lien client :</span>{" "}
+                  <span className="font-medium">{t("live.clientLink")}</span>{" "}
                   <code className="break-all">{absoluteAppPath(live.clientPath)}</code>
                 </p>
               </div>

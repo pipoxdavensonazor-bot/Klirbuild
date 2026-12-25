@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import { DailyRoomEmbed } from "@/components/meetings/daily-room-embed";
 import { LiveEndedCard } from "@/components/meetings/live-ended-card";
@@ -15,6 +17,7 @@ export function PublicLiveClient({ slug }: { slug: string }) {
   const [userName, setUserName] = useState("");
   const [roomUrl, setRoomUrl] = useState("");
   const [token, setToken] = useState("");
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [joined, setJoined] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -24,7 +27,7 @@ export function PublicLiveClient({ slug }: { slug: string }) {
     const res = await fetch(apiUrl(`/api/public/live/${slug}`), { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data.error || "Live introuvable.");
+      setError(data.error || t("live.public.notFound"));
       return null; // lien invalide : on arrête de sonder
     }
     setTitle(data.live?.title || data.meeting?.title || "Live public KlirBuild");
@@ -42,7 +45,7 @@ export function PublicLiveClient({ slug }: { slug: string }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data.error || "Impossible de rejoindre.");
+      setError(data.error || t("meetings.joinFailed"));
       setArmed(false);
       return;
     }
@@ -95,23 +98,23 @@ export function PublicLiveClient({ slug }: { slug: string }) {
             ) : null}
             {armed ? (
               <p className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm">
-                En attente du début du live… vous serez connecté automatiquement.
+                {t("live.public.waitingAuto")}
               </p>
             ) : (
               <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-4 sm:flex-row sm:items-end">
                 <div className="flex-1 space-y-1">
-                  <label className="text-xs text-white/70">Votre nom</label>
+                  <label className="text-xs text-white/70">{t("meetings.yourName")}</label>
                   <Input
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
-                    placeholder="Spectateur"
+                    placeholder={t("live.public.viewerPlaceholder")}
                     className="bg-white/10 text-white placeholder:text-white/40"
                   />
                 </div>
                 <Button
                   onClick={() => (waiting ? setArmed(true) : void join())}
                 >
-                  {waiting ? "Me connecter dès le début" : "Rejoindre le live"}
+                  {waiting ? t("live.portal.connectOnStart") : t("live.public.joinLive")}
                 </Button>
               </div>
             )}

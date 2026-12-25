@@ -10,8 +10,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { apiUrl } from "@/lib/api-client";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Client } from "@/types";
+import { useTranslations } from "@/lib/i18n/client";
 
 export function ClientsPageClient() {
+  const t = useTranslations();
   const [clients, setClients] = useState<Client[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
@@ -29,14 +31,14 @@ export function ClientsPageClient() {
       const data = await res.json();
       if (!res.ok) {
         setClients([]);
-        setError(data.error ?? "Impossible de charger les clients.");
+        setError(data.error ?? t("clients.loadError"));
         return;
       }
       setClients(data.clients ?? []);
       setError("");
     } catch {
       setClients([]);
-      setError("Erreur réseau.");
+      setError(t("common.networkError"));
     }
   }, []);
 
@@ -49,7 +51,7 @@ export function ClientsPageClient() {
     setError("");
     setMessage("");
     if (!name.trim()) {
-      setError("Le nom est requis");
+      setError(t("clients.namePlaceholder"));
       return;
     }
     setLoading(true);
@@ -62,7 +64,7 @@ export function ClientsPageClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Création échouée");
+        setError(data.error || t("clients.createFailed"));
         return;
       }
       setName("");
@@ -71,10 +73,10 @@ export function ClientsPageClient() {
       setIndustry("");
       setCity("");
       setShowForm(false);
-      setMessage(`Client « ${data.client.name} » ajouté.`);
+      setMessage(t("clients.created"));
       await load();
     } catch {
-      setError("Erreur réseau");
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -83,8 +85,8 @@ export function ClientsPageClient() {
   return (
     <div>
       <PageHeader
-        title="Clients"
-        description="Répertoire clients — données depuis la base de données."
+        title={t("clients.title")}
+        description={t("clients.description")}
         actions={
           <Button onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Fermer" : "New client"}
@@ -109,35 +111,35 @@ export function ClientsPageClient() {
           <CardContent className="pt-6">
             <form onSubmit={createClient} className="grid gap-3 sm:grid-cols-2">
               <Input
-                placeholder="Nom du client *"
+                placeholder={t("clients.namePlaceholder")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
               />
               <Input
-                placeholder="Courriel"
+                placeholder={t("clients.emailPlaceholder")}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
               <Input
-                placeholder="Téléphone"
+                placeholder={t("clients.phonePlaceholder")}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
               />
               <Input
-                placeholder="Industrie"
+                placeholder={t("clients.industryPlaceholder")}
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value)}
               />
               <Input
-                placeholder="Ville"
+                placeholder={t("clients.cityPlaceholder")}
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
               />
               <div className="flex gap-2 sm:col-span-2">
                 <Button type="submit" disabled={loading}>
-                  {loading ? "Création…" : "Ajouter le client"}
+                  {loading ? t("clients.adding") : t("clients.addBtn")}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
                   Annuler
@@ -153,19 +155,19 @@ export function ClientsPageClient() {
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground dark:bg-slate-900/50">
               <tr>
-                <th className="px-4 py-3 font-medium">Client</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Industry</th>
-                <th className="px-4 py-3 font-medium">Owner</th>
-                <th className="px-4 py-3 font-medium">LTV</th>
-                <th className="px-4 py-3 font-medium">Created</th>
+                <th className="px-4 py-3 font-medium">{t("clients.col.client")}</th>
+                <th className="px-4 py-3 font-medium">{t("clients.col.status")}</th>
+                <th className="px-4 py-3 font-medium">{t("clients.col.industry")}</th>
+                <th className="px-4 py-3 font-medium">{t("clients.col.owner")}</th>
+                <th className="px-4 py-3 font-medium">{t("clients.col.ltv")}</th>
+                <th className="px-4 py-3 font-medium">{t("clients.col.created")}</th>
               </tr>
             </thead>
             <tbody>
               {clients.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                    Aucun client. Ajoutez votre premier client ci-dessus.
+                    {t("clients.empty")}
                   </td>
                 </tr>
               ) : (

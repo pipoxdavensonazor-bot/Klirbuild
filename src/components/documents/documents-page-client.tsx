@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useRef, useState } from "react";
 import { PageHeader, StatCard } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ export function DocumentsPageClient() {
   const [folderName, setFolderName] = useState("Général");
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -32,13 +35,13 @@ export function DocumentsPageClient() {
       const res = await fetch(apiUrl("/api/documents"), { credentials: "include" });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Impossible de charger les documents.");
+        setError(data.error ?? t("documents.loadFailed"));
         return;
       }
       setDocuments(data.documents ?? []);
       setStorageBytes(data.storageBytes ?? 0);
     } catch {
-      setError("Erreur réseau.");
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -63,13 +66,13 @@ export function DocumentsPageClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Upload échoué.");
+        setError(data.error ?? t("documents.uploadFailed"));
         return;
       }
-      setMessage(`« ${data.document?.name ?? file.name} » enregistré.`);
+      setMessage(t("documents.uploaded", { name: data.document?.name ?? file.name }));
       await load();
     } catch {
-      setError("Erreur réseau.");
+      setError(t("common.networkError"));
     } finally {
       setUploading(false);
     }
@@ -77,18 +80,18 @@ export function DocumentsPageClient() {
 
   const folders = Array.from(new Set(documents.map((d) => d.folder)));
 
-  if (loading) return <p className="p-8 text-muted-foreground">Chargement…</p>;
+  if (loading) return <p className="p-8 text-muted-foreground">{t("common.loading")}</p>;
 
   return (
     <div>
       <PageHeader
-        title="Documents"
-        description="Dossiers et fichiers entreprise — stockage Netlify Blobs + Postgres."
+        title={t("documents.title")}
+        description={t("documents.description")}
         actions={
           <>
             <Input
               className="w-40"
-              placeholder="Dossier"
+              placeholder={t("documents.folderPlaceholder")}
               value={folderName}
               onChange={(e) => setFolderName(e.target.value)}
             />
@@ -125,20 +128,20 @@ export function DocumentsPageClient() {
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Fichiers" value={String(documents.length)} />
-        <StatCard label="Dossiers" value={String(folders.length)} />
-        <StatCard label="Stockage" value={formatBytes(storageBytes)} />
+        <StatCard label={t("documents.filesCount")} value={String(documents.length)} />
+        <StatCard label={t("documents.foldersCount")} value={String(folders.length)} />
+        <StatCard label={t("documents.storage")} value={formatBytes(storageBytes)} />
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-soft">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground dark:bg-slate-900/50">
             <tr>
-              <th className="px-4 py-3">Nom</th>
-              <th className="px-4 py-3">Dossier</th>
-              <th className="px-4 py-3">Taille</th>
-              <th className="px-4 py-3">Mis à jour</th>
-              <th className="px-4 py-3">Tags</th>
+              <th className="px-4 py-3">{t("documents.col.name")}</th>
+              <th className="px-4 py-3">{t("documents.col.folder")}</th>
+              <th className="px-4 py-3">{t("documents.col.size")}</th>
+              <th className="px-4 py-3">{t("documents.col.updated")}</th>
+              <th className="px-4 py-3">{t("documents.col.tags")}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>

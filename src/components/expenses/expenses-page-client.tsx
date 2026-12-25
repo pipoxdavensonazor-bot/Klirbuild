@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Calculator, Camera, Download, FileText, Pencil, Receipt, Trash2, Upload } from "lucide-react";
@@ -145,6 +147,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanInfo, setScanInfo] = useState<{ message: string; warnings: string[]; mode: ScanResponse["mode"] } | null>(null);
+  const t = useTranslations();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState("");
@@ -169,7 +172,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
       setSummary(data.summary ?? null);
       setProjects(data.projects ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chargement impossible.");
+      setError(err instanceof Error ? err.message : t("expenses.loadFailed"));
     }
   }, [kindFilter, categoryFilter, search, from, to]);
 
@@ -228,7 +231,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
       if (!res.ok) throw new Error(data.error || "Scan impossible.");
       applyExtraction(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Scan impossible.");
+      setError(err instanceof Error ? err.message : t("expenses.scanFailed"));
     } finally {
       setScanning(false);
     }
@@ -274,7 +277,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
     try {
       if (editingId) {
         await sendJson("/api/expenses/" + encodeURIComponent(editingId), "PATCH", payload);
-        setNotice("Dépense mise à jour.");
+        setNotice(t("expenses.updated"));
       } else {
         const data = await sendJson<{ journalEntryId: string | null; postingError?: string }>("/api/expenses", "POST", {
           ...payload,
@@ -282,10 +285,10 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
         });
         setNotice(
           data.postingError
-            ? "Enregistrée, mais non comptabilisée : " + data.postingError
+            ? t("expenses.savedUnpostedErr", { error: data.postingError ?? "" })
             : data.journalEntryId
-              ? "Enregistrée et comptabilisée dans le journal."
-              : "Enregistrée (non comptabilisée)."
+              ? t("expenses.savedPosted")
+              : t("expenses.savedUnposted")
         );
       }
       setForm(emptyForm());
@@ -294,7 +297,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
       setPasteText("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Enregistrement impossible.");
+      setError(err instanceof Error ? err.message : t("expenses.saveFailed"));
     } finally {
       setBusy(false);
     }
@@ -304,18 +307,18 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
     setError(null);
     try {
       await sendJson("/api/expenses/" + encodeURIComponent(id) + "/post-accounting", "POST");
-      setNotice("Écriture comptable créée.");
+      setNotice(t("expenses.entryCreated"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Comptabilisation impossible.");
+      setError(err instanceof Error ? err.message : t("expenses.postFailed"));
     }
   }
 
   async function unpostOne(id: string) {
-    if (!window.confirm("Annuler la comptabilisation ? Les écritures du journal seront retirées.")) return;
+    if (!window.confirm(t("expenses.unpostConfirm"))) return;
     try {
       await sendJson("/api/expenses/" + encodeURIComponent(id) + "/post-accounting", "DELETE");
-      setNotice("Comptabilisation annulée.");
+      setNotice(t("expenses.unpostedDone"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Opération impossible.");
@@ -324,15 +327,15 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
 
   async function removeOne(row: ExpenseRecord) {
     const msg = row.posted
-      ? "Supprimer cette dépense ? Ses écritures comptables seront aussi retirées du journal."
-      : "Supprimer cette dépense ?";
+      ? t("expenses.deleteConfirmPosted")
+      : t("expenses.deleteConfirm");
     if (!window.confirm(msg)) return;
     try {
       await sendJson("/api/expenses/" + encodeURIComponent(row.id), "DELETE");
-      setNotice("Dépense supprimée.");
+      setNotice(t("expenses.deleted"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Suppression impossible.");
+      setError(err instanceof Error ? err.message : t("expenses.deleteFailed"));
     }
   }
 
@@ -391,7 +394,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
   return (
     <div>
       <PageHeader
-        title="Dépenses & Achats"
+        title={t("expenses.title")}
         description="Scannez une facture (photo ou PDF), validez les informations, et la dépense ou l'achat est classé et comptabilisé automatiquement."
         actions={
           <>
@@ -400,7 +403,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
             </Button>
             <Link href="/accounting">
               <Button variant="outline" type="button">
-                <Calculator className="mr-1 h-4 w-4" /> Comptabilité
+                <Calculator className="mr-1 h-4 w-4" /> {t("expenses.accountingBtn")}
               </Button>
             </Link>
           </>
@@ -408,13 +411,13 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total dépenses" value={money(summary?.totalExpenses ?? 0)} />
-        <StatCard label="Total achats" value={money(summary?.totalPurchases ?? 0)} />
-        <StatCard label="Taxes payées (TPS/TVQ)" value={money(summary?.totalTaxes ?? 0)} hint="Récupérables en CTI / RTI" />
+        <StatCard label={t("expenses.totalExpenses")} value={money(summary?.totalExpenses ?? 0)} />
+        <StatCard label={t("expenses.totalPurchases")} value={money(summary?.totalPurchases ?? 0)} />
+        <StatCard label={t("expenses.taxesPaid")} value={money(summary?.totalTaxes ?? 0)} hint={t("expenses.taxesHint")} />
         <StatCard
-          label="Écritures comptabilisées"
+          label={t("expenses.postedEntries")}
           value={String(summary?.postedCount ?? 0) + " / " + String(summary?.count ?? 0)}
-          hint={summary?.unpostedCount ? summary.unpostedCount + " à comptabiliser" : "Tout est au journal"}
+          hint={summary?.unpostedCount ? t("expenses.unpostedHint", { count: summary.unpostedCount }) : t("expenses.allPostedHint")}
         />
       </div>
 
@@ -425,7 +428,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
         <div className="mb-6 grid gap-4 xl:grid-cols-5">
           <Card className="xl:col-span-2">
             <CardHeader>
-              <CardTitle>Scanner une facture</CardTitle>
+              <CardTitle>{t("expenses.scanTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div
@@ -442,7 +445,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
                 className={"flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center " + (dragOver ? "border-brand-500 bg-brand-50/60" : "border-border")}
               >
                 <Receipt className="h-8 w-8 text-brand-500" />
-                <p className="text-sm text-muted-foreground">Glissez-déposez une photo ou un PDF de facture (max 10 Mo)</p>
+                <p className="text-sm text-muted-foreground">{t("expenses.dropHint")}</p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button type="button" disabled={scanning} onClick={() => fileRef.current?.click()}>
                     <Upload className="mr-1 h-4 w-4" /> {scanning ? "Lecture…" : "Scanner une facture (photo / PDF)"}
@@ -455,7 +458,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
                 <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
               </div>
               <button type="button" className="text-xs text-brand-600 underline" onClick={() => setShowPaste((v) => !v)}>
-                {showPaste ? "Masquer" : "Ou collez le texte de la facture (courriel, OCR du téléphone…)"}
+                {showPaste ? t("expenses.hidePaste") : t("expenses.showPaste")}
               </button>
               {showPaste ? (
                 <div className="space-y-2">
@@ -481,9 +484,9 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
                   </div>
                   {previewHref && form.receipt.mimeType.startsWith("image/") ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={previewHref} alt="Aperçu de la facture" className="max-h-80 w-full rounded object-contain" />
+                    <img src={previewHref} alt={t("expenses.previewAlt")} className="max-h-80 w-full rounded object-contain" />
                   ) : previewHref ? (
-                    <a href={previewHref} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-600 underline">Ouvrir le PDF</a>
+                    <a href={previewHref} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-600 underline">{t("expenses.openPdf")}</a>
                   ) : null}
                 </div>
               ) : null}
@@ -492,7 +495,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
 
           <Card className="xl:col-span-3">
             <CardHeader>
-              <CardTitle>{editingId ? "Modifier la dépense" : "Valider et enregistrer"}</CardTitle>
+              <CardTitle>{editingId ? t("expenses.editTitle") : t("expenses.validateTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex gap-2">
@@ -513,7 +516,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
                 </label>
                 <label className="text-sm">Chantier (optionnel)
                   <select className={fieldClass} value={form.projectId} onChange={(e) => set("projectId", e.target.value)}>
-                    <option value="">— Aucun —</option>
+                    <option value="">{t("expenses.none")}</option>
                     {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </label>
@@ -547,7 +550,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
                 <label className="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
                   <input type="checkbox" className="mt-1" checked={form.postToAccounting} onChange={(e) => set("postToAccounting", e.target.checked)} />
                   <span>
-                    <span className="font-medium">Comptabiliser automatiquement dans le journal (/accounting)</span>
+                    <span className="font-medium">{t("expenses.autoPost")}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       Dr {accountLabel(debit)} : {money(roundMoney(total - taxTotal), form.currency)}
                       {taxTotal > 0 ? " · Dr " + accountLabel("1300") + " : " + money(taxTotal, form.currency) : ""}
@@ -559,10 +562,10 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
 
               <div className="flex flex-wrap gap-2">
                 <Button type="button" disabled={busy || !form.vendorName.trim() || !form.totalAmount} onClick={() => void save()}>
-                  {busy ? "Enregistrement…" : editingId ? "Mettre à jour" : "Enregistrer"}
+                  {busy ? t("expenses.saving") : editingId ? t("expenses.update") : t("expenses.save")}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => { setForm(emptyForm()); setEditingId(null); setScanInfo(null); }}>
-                  Réinitialiser
+                  {t("expenses.reset")}
                 </Button>
               </div>
             </CardContent>
@@ -572,7 +575,7 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Dépenses et achats inscrits sur le compte</CardTitle>
+          <CardTitle>{t("expenses.listTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="mb-4 flex flex-wrap items-end gap-2">
@@ -582,12 +585,12 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
               </Button>
             ))}
             <select className={fieldClass + " max-w-56"} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as "" | ExpenseCategory)}>
-              <option value="">Toutes les catégories</option>
+              <option value="">{t("expenses.allCategories")}</option>
               {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{EXPENSE_CATEGORY_LABELS[c]}</option>)}
             </select>
-            <Input className="max-w-64" placeholder="Fournisseur ou n° de facture" value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
-            <Input className="max-w-40" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Du" />
-            <Input className="max-w-40" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Au" />
+            <Input className="max-w-64" placeholder={t("expenses.searchPlaceholder")} value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
+            <Input className="max-w-40" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t("expenses.from")} />
+            <Input className="max-w-40" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("expenses.to")} />
           </div>
           {expenses.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Aucune dépense pour ces filtres. Scannez votre première facture ci-dessus.</p>
@@ -596,15 +599,15 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
               <table className="min-w-full text-sm">
                 <thead className="text-left text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-2">Date</th>
-                    <th className="py-2 pr-2">Fournisseur</th>
-                    <th className="py-2 pr-2">Type</th>
-                    <th className="py-2 pr-2">Catégorie</th>
-                    <th className="py-2 pr-2">Chantier</th>
-                    <th className="py-2 pr-2 text-right">Taxes</th>
-                    <th className="py-2 pr-2 text-right">Total</th>
-                    <th className="py-2 pr-2">Reçu</th>
-                    <th className="py-2 pr-2">Comptabilité</th>
+                    <th className="py-2 pr-2">{t("expenses.col.date")}</th>
+                    <th className="py-2 pr-2">{t("expenses.col.vendor")}</th>
+                    <th className="py-2 pr-2">{t("expenses.col.type")}</th>
+                    <th className="py-2 pr-2">{t("expenses.col.category")}</th>
+                    <th className="py-2 pr-2">{t("expenses.col.site")}</th>
+                    <th className="py-2 pr-2 text-right">{t("expenses.col.taxes")}</th>
+                    <th className="py-2 pr-2 text-right">{t("expenses.col.total")}</th>
+                    <th className="py-2 pr-2">{t("expenses.col.receipt")}</th>
+                    <th className="py-2 pr-2">{t("expenses.col.accounting")}</th>
                     <th className="py-2" />
                   </tr>
                 </thead>
@@ -625,13 +628,13 @@ export function ExpensesPageClient({ canManage }: { canManage: boolean }) {
                       <td className="py-2 pr-2">
                         {e.posted ? (
                           <span className="flex flex-wrap items-center gap-1">
-                            <Link href="/accounting"><Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">Comptabilisé</Badge></Link>
+                            <Link href="/accounting"><Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">{t("expenses.posted")}</Badge></Link>
                             {canManage ? <button type="button" className="text-xs text-muted-foreground underline" onClick={() => void unpostOne(e.id)}>annuler</button> : null}
                           </span>
                         ) : canManage ? (
-                          <Button type="button" size="sm" variant="outline" onClick={() => void postOne(e.id)}>Comptabiliser</Button>
+                          <Button type="button" size="sm" variant="outline" onClick={() => void postOne(e.id)}>{t("expenses.post")}</Button>
                         ) : (
-                          <Badge>Non comptabilisé</Badge>
+                          <Badge>{t("expenses.unposted")}</Badge>
                         )}
                       </td>
                       <td className="py-2 whitespace-nowrap">

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,7 @@ function daysInMonth(d: Date) {
 }
 
 export function MarketingCalendar({ campaigns }: Props) {
+  const t = useTranslations();
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
 
   const scheduled = useMemo(() => {
@@ -115,7 +118,7 @@ export function MarketingCalendar({ campaigns }: Props) {
       </div>
 
       <p className="mt-3 text-[10px] text-muted-foreground">
-        Calendrier — publications planifiées et campagnes.
+        {t("mkt.calendar.hint")}
       </p>
     </div>
   );

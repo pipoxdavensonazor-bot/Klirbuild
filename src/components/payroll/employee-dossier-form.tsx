@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -119,6 +121,7 @@ export function EmployeeDossierForm({
     employee ? fromEmployee(employee) : emptyForm(companyTaxDefaults)
   );
   const [saving, setSaving] = useState(false);
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"identite" | "contrat" | "taxes">("identite");
 
@@ -165,12 +168,12 @@ export function EmployeeDossierForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Enregistrement échoué.");
+        setError(data.error ?? t("docForm.saveFailed"));
         return;
       }
       if (data.employee) onSaved?.(data.employee);
     } catch {
-      setError("Erreur réseau.");
+      setError(t("common.networkError"));
     } finally {
       setSaving(false);
     }
@@ -216,15 +219,15 @@ export function EmployeeDossierForm({
       {tab === "identite" ? (
         <Card>
           <CardHeader>
-            <CardTitle>Identité</CardTitle>
+            <CardTitle>{t("payroll.dossier.identity")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm sm:col-span-2">
-              <span className="mb-1 block text-muted-foreground">Nom complet</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.fullName")}</span>
               <Input value={form.name} onChange={(e) => patch("name", e.target.value)} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Courriel</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.email")}</span>
               <Input
                 type="email"
                 value={form.email}
@@ -232,11 +235,11 @@ export function EmployeeDossierForm({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Téléphone</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.phone")}</span>
               <Input value={form.phone} onChange={(e) => patch("phone", e.target.value)} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">NAS (confidentiel)</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.sin")}</span>
               <Input
                 placeholder="123-456-789"
                 value={form.sinNumber}
@@ -244,12 +247,12 @@ export function EmployeeDossierForm({
               />
               {employee?.sinMasked ? (
                 <span className="mt-1 block text-xs text-muted-foreground">
-                  Masqué : {employee.sinMasked}
+                  {t("payroll.dossier.sinMasked", { sin: employee.sinMasked })}
                 </span>
               ) : null}
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Date de naissance</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.birthDate")}</span>
               <Input
                 type="date"
                 value={form.dateOfBirth}
@@ -257,7 +260,7 @@ export function EmployeeDossierForm({
               />
             </label>
             <label className="block text-sm sm:col-span-2">
-              <span className="mb-1 block text-muted-foreground">Contact d&apos;urgence</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.emergency")}</span>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input
                   placeholder="Nom"
@@ -278,11 +281,11 @@ export function EmployeeDossierForm({
       {tab === "contrat" ? (
         <Card>
           <CardHeader>
-            <CardTitle>Contrat & rémunération</CardTitle>
+            <CardTitle>{t("payroll.dossier.contractTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Type de contrat</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.contractType")}</span>
               <select
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 value={form.contractType}
@@ -296,7 +299,7 @@ export function EmployeeDossierForm({
               </select>
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Date d&apos;embauche</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.hireDate")}</span>
               <Input
                 type="date"
                 value={form.hireDate}
@@ -304,7 +307,7 @@ export function EmployeeDossierForm({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Rôle système</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.systemRole")}</span>
               <select
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 value={form.role}
@@ -318,14 +321,14 @@ export function EmployeeDossierForm({
               </select>
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Titre de poste</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.jobTitle")}</span>
               <Input
                 value={form.jobTitle}
                 onChange={(e) => patch("jobTitle", e.target.value)}
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Taux horaire ($)</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.hourlyRate")}</span>
               <Input
                 type="number"
                 value={form.hourlyRate}
@@ -333,7 +336,7 @@ export function EmployeeDossierForm({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Taux temps supp. ($)</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.overtimeRate")}</span>
               <Input
                 type="number"
                 value={form.overtimeRate}
@@ -341,43 +344,43 @@ export function EmployeeDossierForm({
               />
             </label>
             <label className="block text-sm sm:col-span-2">
-              <span className="mb-1 block text-muted-foreground">Adresse ligne 1</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.address1")}</span>
               <Input
                 value={form.addressLine1}
                 onChange={(e) => patch("addressLine1", e.target.value)}
               />
             </label>
             <label className="block text-sm sm:col-span-2">
-              <span className="mb-1 block text-muted-foreground">Adresse ligne 2</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.address2")}</span>
               <Input
                 value={form.addressLine2}
                 onChange={(e) => patch("addressLine2", e.target.value)}
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Ville</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.city")}</span>
               <Input value={form.city} onChange={(e) => patch("city", e.target.value)} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Province</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.province")}</span>
               <Input
                 value={form.province}
                 onChange={(e) => patch("province", e.target.value)}
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Code postal</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.postalCode")}</span>
               <Input
                 value={form.postalCode}
                 onChange={(e) => patch("postalCode", e.target.value)}
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted-foreground">Pays</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.country")}</span>
               <Input value={form.country} onChange={(e) => patch("country", e.target.value)} />
             </label>
             <label className="block text-sm sm:col-span-2">
-              <span className="mb-1 block text-muted-foreground">Notes RH / comptabilité</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.dossier.hrNotes")}</span>
               <Textarea value={form.notes} onChange={(e) => patch("notes", e.target.value)} />
             </label>
           </CardContent>
@@ -395,7 +398,7 @@ export function EmployeeDossierForm({
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void save()} disabled={saving}>
-          {saving ? "Enregistrement…" : employee ? "Mettre à jour le dossier" : "Créer l'employé"}
+          {saving ? t("payroll.dossier.saving") : employee ? t("payroll.dossier.updateBtn") : t("payroll.dossier.createBtn")}
         </Button>
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>

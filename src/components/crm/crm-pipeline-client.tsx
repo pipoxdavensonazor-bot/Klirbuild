@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { apiUrl } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/utils";
 import type { Deal, DealStage } from "@/types";
+import { useTranslations } from "@/lib/i18n/client";
 
 const stages: DealStage[] = [
   "new",
@@ -20,6 +21,7 @@ const stages: DealStage[] = [
 ];
 
 export function CrmPipelineClient() {
+  const t = useTranslations();
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
@@ -69,23 +71,23 @@ export function CrmPipelineClient() {
     await load();
   }
 
-  if (loading) return <p className="p-8 text-muted-foreground">Chargement…</p>;
+  if (loading) return <p className="p-8 text-muted-foreground">{t("common.loading")}</p>;
 
   return (
     <div>
       <PageHeader
-        title="Pipeline commercial"
-        description="Opportunités par étape — données réelles."
+        title={t("crm.pipelineTitle")}
+        description={t("crm.pipelineDescription")}
         actions={
           <div className="flex gap-2">
             <Input
               className="w-48"
-              placeholder="Nouvelle opportunité…"
+              placeholder={t("crm.newDealPlaceholder")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void addDeal()}
             />
-            <Button onClick={() => void addDeal()}>Ajouter</Button>
+            <Button onClick={() => void addDeal()}>{t("crm.add")}</Button>
           </div>
         }
       />

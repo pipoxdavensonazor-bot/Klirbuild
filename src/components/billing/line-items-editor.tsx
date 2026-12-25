@@ -9,6 +9,7 @@ import {
 } from "@/lib/tax/document-tax";
 import type { MarketRegionId } from "@/lib/markets/regions";
 import { formatCurrency } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/client";
 
 export const BILLING_UNITS = [
   { value: "", label: "Unité…" },
@@ -37,6 +38,7 @@ type Props = {
 };
 
 export function LineItemsEditor({ items, onChange, marketRegion = "CA-QC" }: Props) {
+  const t = useTranslations();
   const breakdown = computeDocumentTax(items, marketRegion);
 
   function updateRow(index: number, patch: Partial<LineItemInput>) {
@@ -57,7 +59,7 @@ export function LineItemsEditor({ items, onChange, marketRegion = "CA-QC" }: Pro
           <div key={index} className="grid gap-2 sm:grid-cols-12">
             <Input
               className="sm:col-span-4"
-              placeholder="Description (ex. Ciment, Main-d'œuvre)"
+              placeholder={t("lineItems.descPlaceholder")}
               value={row.description}
               onChange={(e) => updateRow(index, { description: e.target.value })}
             />
@@ -77,7 +79,7 @@ export function LineItemsEditor({ items, onChange, marketRegion = "CA-QC" }: Pro
               type="number"
               min={0}
               step="0.01"
-              placeholder="Qté"
+              placeholder={t("lineItems.qtyPlaceholder")}
               value={row.quantity || ""}
               onChange={(e) =>
                 updateRow(index, { quantity: Number(e.target.value) || 0 })
@@ -88,7 +90,7 @@ export function LineItemsEditor({ items, onChange, marketRegion = "CA-QC" }: Pro
               type="number"
               min={0}
               step="0.01"
-              placeholder="Prix unit."
+              placeholder={t("lineItems.unitPricePlaceholder")}
               value={row.unitPrice || ""}
               onChange={(e) =>
                 updateRow(index, { unitPrice: Number(e.target.value) || 0 })
@@ -119,11 +121,11 @@ export function LineItemsEditor({ items, onChange, marketRegion = "CA-QC" }: Pro
         onClick={() => onChange([...items, emptyRow()])}
       >
         <Plus className="h-4 w-4" />
-        Ajouter une ligne
+        {t("lineItems.addLine")}
       </Button>
       <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
         <p className="text-xs text-muted-foreground">
-          Taxes automatiques — {breakdown.regionLabel}
+          {t("lineItems.autoTaxes", { region: breakdown.regionLabel })}
         </p>
         <div className="mt-2 space-y-1">
           <div className="flex justify-between">

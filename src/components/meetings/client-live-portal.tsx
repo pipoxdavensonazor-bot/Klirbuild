@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import { DailyRoomEmbed } from "@/components/meetings/daily-room-embed";
 import { LiveEndedCard } from "@/components/meetings/live-ended-card";
@@ -27,6 +29,7 @@ export function ClientLivePortal({ token }: { token: string }) {
   const [roomUrl, setRoomUrl] = useState("");
   const [joinToken, setJoinToken] = useState("");
   const [posts, setPosts] = useState<FeedItem[]>([]);
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [joined, setJoined] = useState(false);
   const [meetingId, setMeetingId] = useState<string | undefined>();
@@ -39,11 +42,11 @@ export function ClientLivePortal({ token }: { token: string }) {
     const res = await fetch(apiUrl(`/api/public/client-live/${token}${q}`));
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error || "Lien invalide.");
+      setError(data.error || t("live.portal.invalidLink"));
       return;
     }
     setTitle(
-      data.live?.title || data.meeting?.title || "Réunion / live client"
+      data.live?.title || data.meeting?.title || t("live.portal.defaultTitle")
     );
     if (data.feed?.posts) setPosts(data.feed.posts);
     setError("");
@@ -73,7 +76,7 @@ export function ClientLivePortal({ token }: { token: string }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data.error || "Impossible de rejoindre.");
+      setError(data.error || t("meetings.joinFailed"));
       setArmed(false);
       return;
     }
@@ -114,11 +117,11 @@ export function ClientLivePortal({ token }: { token: string }) {
 
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1">
-            <label className="text-xs text-muted-foreground">Votre nom</label>
+            <label className="text-xs text-muted-foreground">{t("meetings.yourName")}</label>
             <Input
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
-              placeholder="Nom"
+              placeholder={t("live.portal.namePlaceholder")}
             />
           </div>
           <div className="flex-1 space-y-1">
@@ -128,7 +131,7 @@ export function ClientLivePortal({ token }: { token: string }) {
             <Input
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
-              placeholder="Pour filtrer le feed"
+              placeholder={t("live.portal.filterFeedPlaceholder")}
             />
           </div>
           {!joined ? (
@@ -137,14 +140,14 @@ export function ClientLivePortal({ token }: { token: string }) {
               onClick={() => (waiting ? setArmed(true) : void join())}
             >
               {armed
-                ? "En attente du début…"
+                ? t("live.portal.waitingStart")
                 : waiting
-                  ? "Me connecter dès le début"
+                  ? t("live.portal.connectOnStart")
                   : "Rejoindre la salle"}
             </Button>
           ) : (
             <Button variant="outline" onClick={() => void load()}>
-              Rafraîchir le feed
+              {t("live.portal.refreshFeed")}
             </Button>
           )}
         </div>
@@ -174,7 +177,7 @@ export function ClientLivePortal({ token }: { token: string }) {
         {posts.length ? (
           <div className="space-y-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Mises à jour
+              {t("live.portal.updates")}
             </h2>
             {posts.map((p) => (
               <div

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import { RequirePlan } from "@/components/auth/require-plan";
 import { PageHeader } from "@/components/shared/page-header";
@@ -17,14 +19,16 @@ const STARTER_PROMPTS = [
 ];
 
 export default function AiPage() {
+  const t = useTranslations();
   return (
-    <RequirePlan feature="ai" title="IA Assistant — plan Growth+">
+    <RequirePlan feature="ai" title={t("ai.planTitle")}>
       <AiInner />
     </RequirePlan>
   );
 }
 
 function AiInner() {
+  const t = useTranslations();
   const userName = useSessionStore((s) => s.userName);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -77,7 +81,7 @@ function AiInner() {
       const assistantMsg: ChatMessage = {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: data.reply ?? "Je n'ai pas pu générer de réponse.",
+        content: data.reply ?? t("ai.noReply"),
         at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -90,7 +94,7 @@ function AiInner() {
           id: `a_err_${Date.now()}`,
           role: "assistant",
           content:
-            "Erreur réseau. Configurez OPENAI_API_KEY sur Vercel pour activer Klir AI en direct.",
+            t("ai.networkFallback"),
           at: new Date().toISOString(),
         },
       ]);
@@ -102,17 +106,17 @@ function AiInner() {
   return (
     <div>
       <PageHeader
-        title="Klir AI"
-        description="Copilote métier connecté à OpenAI — factures, clients, tâches, construction."
+        title={t("ai.title")}
+        description={t("ai.description")}
       />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Chat</CardTitle>
+            <CardTitle>{t("ai.chatTitle")}</CardTitle>
             {provider && (
               <span className="text-xs text-muted-foreground">
-                {provider === "openai" ? "OpenAI actif" : "Réponses locales"}
+                {provider === "openai" ? t("ai.openaiActive") : t("ai.localReplies")}
               </span>
             )}
           </CardHeader>
@@ -133,7 +137,7 @@ function AiInner() {
             </div>
             <div className="mt-3 flex gap-2">
               <Input
-                placeholder="Factures, clients, tâches, chantiers…"
+                placeholder={t("ai.placeholder")}
                 value={input}
                 disabled={busy}
                 onChange={(e) => setInput(e.target.value)}
@@ -151,7 +155,7 @@ function AiInner() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Suggested prompts</CardTitle>
+              <CardTitle>{t("ai.suggestedPrompts")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {STARTER_PROMPTS.map((prompt) => (
@@ -168,7 +172,7 @@ function AiInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Tool execution</CardTitle>
+              <CardTitle>{t("ai.toolExecTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
               {toolPanel ? (
@@ -176,7 +180,7 @@ function AiInner() {
                   <p>
                     Tool: <code className="text-foreground">{toolPanel}</code>
                   </p>
-                  <p>Args validated · confirm-before-write for mutations.</p>
+                  <p>{t("ai.toolArgsHint")}</p>
                   <p className="rounded-md border border-dashed border-border p-3">
                     Function-calling registry ready:
                     summarizeOverdueInvoices, draftClientEmail, createTask,
@@ -184,7 +188,7 @@ function AiInner() {
                   </p>
                 </div>
               ) : (
-                <p>No tool running. Send a prompt to preview the tool panel.</p>
+                <p>{t("ai.noToolRunning")}</p>
               )}
             </CardContent>
           </Card>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -50,11 +52,12 @@ export function FreePlatformConnectForm({
   );
   const [streamKey, setStreamKey] = useState("");
   const [busy, setBusy] = useState(false);
+  const t = useTranslations();
   const [error, setError] = useState("");
 
   async function save() {
     if (!handle.trim()) {
-      setError("Indiquez le nom de votre page ou @compte.");
+      setError(t("live.connect.nameRequired"));
       return;
     }
     setBusy(true);
@@ -75,13 +78,13 @@ export function FreePlatformConnectForm({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Enregistrement impossible.");
+        setError(data.error || t("live.connect.saveFailed"));
         return;
       }
       setStreamKey("");
       onSaved(data);
     } catch {
-      setError("Réseau indisponible.");
+      setError(t("live.networkUnavailable"));
     } finally {
       setBusy(false);
     }
@@ -92,7 +95,7 @@ export function FreePlatformConnectForm({
   return (
     <div className="mt-2 space-y-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
       <p className="text-sm font-semibold">
-        Connecter {label} — gratuit, en 1 étape
+        {t("live.connect.heading", { label })}
       </p>
       <p className="text-xs text-muted-foreground">
         Aucun abonnement et aucune autorisation externe : indiquez simplement
@@ -151,7 +154,7 @@ export function FreePlatformConnectForm({
           </div>
           <div className="space-y-1">
             <label className="text-xs font-medium">
-              Clé de stream (optionnelle)
+              {t("live.connect.streamKeyLabel")}
             </label>
             <Input
               type="password"
@@ -161,8 +164,8 @@ export function FreePlatformConnectForm({
               onChange={(e) => setStreamKey(e.target.value)}
               placeholder={
                 initial?.hasStreamKey
-                  ? "Clé déjà enregistrée — laisser vide pour la garder"
-                  : "Collez la clé ici"
+                  ? t("live.connect.keyAlreadySaved")
+                  : t("live.connect.pasteKey")
               }
             />
           </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -91,6 +93,7 @@ export function SocialAdsPageClient() {
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const t = useTranslations();
   const [message, setMessage] = useState("");
   const [newAdName, setNewAdName] = useState("");
   const [selectedAccount, setSelectedAccount] = useState("");
@@ -113,7 +116,7 @@ export function SocialAdsPageClient() {
         if (first) setSelectedAccount(first.id);
       }
     } catch {
-      setMessage("Erreur réseau — impossible de charger les comptes.");
+      setMessage(t("mkt.loadAccountsError"));
     } finally {
       setLoading(false);
     }
@@ -185,7 +188,7 @@ export function SocialAdsPageClient() {
         window.location.assign(target);
         return;
       }
-      setMessage(data.error ?? "Impossible d'ouvrir la connexion.");
+      setMessage(data.error ?? t("mkt.openConnError"));
     } finally {
       setBusy(false);
     }
@@ -228,7 +231,7 @@ export function SocialAdsPageClient() {
         credentials: "include",
         body: JSON.stringify({ action: "disconnect", id }),
       });
-      setMessage("Compte déconnecté.");
+      setMessage(t("mkt.accountDisconnected"));
       await load();
     } finally {
       setBusy(false);
@@ -254,7 +257,7 @@ export function SocialAdsPageClient() {
       setMessage(
         data.synced > 0
           ? `${data.synced} campagne(s) synchronisée(s).`
-          : "Aucune campagne active à synchroniser."
+          : t("mkt.noActiveCampaigns")
       );
     } finally {
       setBusy(false);
@@ -265,7 +268,7 @@ export function SocialAdsPageClient() {
     if (!canLaunch || !newAdName.trim() || !selectedAccount) return;
     const account = accounts.find((a) => a.id === selectedAccount);
     if (!account || account.status !== "connected") {
-      setMessage("Connectez d'abord le compte (gratuit) dans l'onglet Connexions.");
+      setMessage(t("mkt.connectFirst"));
       setTab("connections");
       return;
     }
@@ -326,13 +329,13 @@ export function SocialAdsPageClient() {
   }
 
   if (loading) {
-    return <p className="p-8 text-muted-foreground">Chargement des comptes…</p>;
+    return <p className="p-8 text-muted-foreground">{t("mkt.loadingAccounts")}</p>;
   }
 
   return (
     <div>
       <PageHeader
-        title="Marketing et promotion"
+        title={t("mkt.title")}
         description="Inclus dans le forfait Business, sans intermédiaire — connexion directe de vos comptes, Lives, planification et annonces."
         actions={
           canLaunch ? (
@@ -408,14 +411,14 @@ export function SocialAdsPageClient() {
         {tab === "summary" ? (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard label="Comptes connectés" value={String(connectedAccounts.length)} />
+              <StatCard label={t("mkt.connectedAccounts")} value={String(connectedAccounts.length)} />
               <StatCard
-                label="Pubs actives"
+                label={t("mkt.activeAds")}
                 value={String(activeAds.length + launchedWorkspaces.length)}
               />
-              <StatCard label="Dépenses ads" value={formatCurrency(spend)} />
+              <StatCard label={t("mkt.adSpend")} value={formatCurrency(spend)} />
               <StatCard
-                label="Leads ads"
+                label={t("mkt.adLeads")}
                 value={String(leads)}
                 hint={`${impressions.toLocaleString("fr-CA")} impressions`}
               />
@@ -451,7 +454,7 @@ export function SocialAdsPageClient() {
           ) : (
           <Card>
             <CardHeader>
-              <CardTitle>Comptes entreprise — connexion directe</CardTitle>
+              <CardTitle>{t("mkt.accountsCardTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {accounts
@@ -493,7 +496,7 @@ export function SocialAdsPageClient() {
                       ) : null}
                       {account.status === "needs_reauth" ? (
                         <Button size="sm" disabled={busy} onClick={() => void reauth(account)}>
-                          Réautoriser
+                          {t("mkt.reauthorize")}
                         </Button>
                       ) : null}
                       {account.status === "connected" ? (
@@ -513,7 +516,7 @@ export function SocialAdsPageClient() {
                             onClick={() => void disconnect(account.id)}
                           >
                             <Unplug className="h-3.5 w-3.5" />
-                            Déconnecter
+                            {t("mkt.disconnect")}
                           </Button>
                         </>
                       ) : null}
@@ -583,7 +586,7 @@ export function SocialAdsPageClient() {
         {tab === "campaigns" || tab === "reports" ? (
         <Card>
           <CardHeader>
-            <CardTitle>Campagnes et publicités</CardTitle>
+            <CardTitle>{t("mkt.campaignsTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {canLaunch ? (
@@ -597,16 +600,16 @@ export function SocialAdsPageClient() {
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id} disabled={a.status !== "connected"}>
                         {PLATFORM_LABELS[a.platform]}
-                        {a.status !== "connected" ? " (non connecté)" : ""}
+                        {a.status !== "connected" ? t("mkt.notConnectedSuffix") : ""}
                       </option>
                     ))}
                   </select>
                   <Input
-                    placeholder="Nom de la publicité…"
+                    placeholder={t("mkt.adNamePlaceholder")}
                     value={newAdName}
                     onChange={(e) => setNewAdName(e.target.value)}
                   />
-                  <Button onClick={openLaunchWorkspace}>Lancer la pub</Button>
+                  <Button onClick={openLaunchWorkspace}>{t("mkt.launchAd")}</Button>
                 </div>
                 {accessLabel ? (
                   <p className="text-xs text-muted-foreground">
@@ -619,7 +622,7 @@ export function SocialAdsPageClient() {
               <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
-                  <p className="font-medium">Accès restreint</p>
+                  <p className="font-medium">{t("mkt.restrictedAccess")}</p>
                   <p className="mt-1 text-xs opacity-90">
                     Seuls l&apos;administrateur central et le chef marketing peuvent lancer une pub
                     et accéder à l&apos;espace de création.
@@ -656,10 +659,10 @@ export function SocialAdsPageClient() {
               <table className="min-w-full text-sm">
                 <thead className="text-left text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2">Campagne</th>
-                    <th className="py-2">Plateforme</th>
-                    <th className="py-2">Statut</th>
-                    <th className="py-2">Publication</th>
+                    <th className="py-2">{t("mkt.col.campaign")}</th>
+                    <th className="py-2">{t("mkt.col.platform")}</th>
+                    <th className="py-2">{t("mkt.col.status")}</th>
+                    <th className="py-2">{t("mkt.col.published")}</th>
                     <th className="py-2">Budget/j</th>
                     <th className="py-2">Spend</th>
                     <th className="py-2">Leads</th>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Plus, Radio, Users, Video } from "lucide-react";
@@ -65,6 +67,7 @@ export function MeetingsPageClient() {
   const [filter, setFilter] = useState<"all" | "live" | "scheduled" | "ended">(
     "all"
   );
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -80,7 +83,7 @@ export function MeetingsPageClient() {
       const mData = await mRes.json();
       const cData = await cRes.json().catch(() => ({}));
       if (!mRes.ok) {
-        setError(mData.error || "Impossible de charger les réunions.");
+        setError(mData.error || t("meetings.loadFailed"));
         return;
       }
       setMeetings(mData.meetings ?? []);
@@ -118,7 +121,7 @@ export function MeetingsPageClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Création impossible.");
+        setError(data.error || t("meetings.createFailed"));
         return;
       }
       const id = data.meeting?.id as string | undefined;
@@ -154,7 +157,7 @@ export function MeetingsPageClient() {
   );
 
   return (
-    <RequirePlan feature="meetings" title="Réunions — plan Growth+">
+    <RequirePlan feature="meetings" title={t("meetings.planTitle")}>
       <RequirePermission permission="meetings:join">
         <div className="space-y-6">
           <PageHeader
@@ -171,7 +174,7 @@ export function MeetingsPageClient() {
 
           {dailyConfigured ? (
             <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-200">
-              Daily connecté — salles intégrées dans KlirBuild.
+              {t("meetings.dailyConnected")}
             </p>
           ) : (
             <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-950 dark:text-sky-100">
@@ -186,17 +189,17 @@ export function MeetingsPageClient() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Plus className="h-4 w-4" /> Nouvelle réunion
+                  <Plus className="h-4 w-4" /> {t("meetings.newMeeting")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                   <div className="flex-1 space-y-1">
-                    <label className="text-xs text-muted-foreground">Titre</label>
+                    <label className="text-xs text-muted-foreground">{t("meetings.fieldTitle")}</label>
                     <Input
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Stand-up chantier"
+                      placeholder={t("meetings.titlePlaceholder")}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && title.trim()) void create();
                       }}
@@ -213,22 +216,22 @@ export function MeetingsPageClient() {
                         setAudience(e.target.value as MeetingAudience)
                       }
                     >
-                      <option value="company">Équipe</option>
-                      <option value="clients">Clients</option>
-                      <option value="public">Public</option>
+                      <option value="company">{t("meetings.audience.company")}</option>
+                      <option value="clients">{t("meetings.audience.clients")}</option>
+                      <option value="public">{t("meetings.audience.public")}</option>
                     </select>
                   </div>
                   <Button
                     disabled={busy || !title.trim()}
                     onClick={() => void create()}
                   >
-                    <Video className="h-4 w-4" /> Créer & démarrer
+                    <Video className="h-4 w-4" /> {t("meetings.createAndStart")}
                   </Button>
                 </div>
                 {audience === "clients" ? (
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground">
-                      Clients autorisés (optionnel — vide = tous via le lien)
+                      {t("meetings.allowedClientsHint")}
                     </p>
                     <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto rounded-md border border-border p-2">
                       {clients.length === 0 ? (
@@ -276,8 +279,8 @@ export function MeetingsPageClient() {
               [
                 ["all", "Toutes"],
                 ["live", "En cours"],
-                ["scheduled", "Planifiées"],
-                ["ended", "Terminées"],
+                ["scheduled", t("meetings.filter.scheduled")],
+                ["ended", t("meetings.filter.ended")],
               ] as const
             ).map(([key, label]) => (
               <Button
@@ -292,7 +295,7 @@ export function MeetingsPageClient() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-muted-foreground">Chargement…</p>
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           ) : (
             <div className="grid gap-3">
               {filtered.map((m) => (
@@ -350,8 +353,8 @@ export function MeetingsPageClient() {
                 <Card>
                   <CardContent className="py-10 text-center text-sm text-muted-foreground">
                     {meetings.length
-                      ? "Aucune réunion dans ce filtre."
-                      : "Créez votre première réunion pour démarrer une visio."}
+                      ? t("meetings.emptyFilter")
+                      : t("meetings.emptyFirst")}
                   </CardContent>
                 </Card>
               ) : null}

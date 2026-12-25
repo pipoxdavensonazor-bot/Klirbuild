@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,6 +58,7 @@ export function PayslipsPanel({
   const [selectedId, setSelectedId] = useState<string>();
   const [periodStart, setPeriodStart] = useState(() => isoDay(-7));
   const [periodEnd, setPeriodEnd] = useState(() => isoDay(0));
+  const t = useTranslations();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -64,7 +67,7 @@ export function PayslipsPanel({
     const res = await fetch(apiUrl(endpoint), { credentials: "include" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(typeof data.error === "string" ? data.error : "Impossible de charger les fiches.");
+      setError(typeof data.error === "string" ? data.error : t("payroll.payslip.loadFailed"));
       return;
     }
     const rows: PayslipRow[] = (data.payslips ?? []).map((p: PayslipRow) => ({
@@ -109,7 +112,7 @@ export function PayslipsPanel({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Action échouée.");
+        setError(typeof data.error === "string" ? data.error : t("payroll.payslip.actionFailed"));
         if (Array.isArray(data.payslips)) await load();
         return;
       }
@@ -128,12 +131,12 @@ export function PayslipsPanel({
           `${data.paid} fiche(s) payée(s), ${data.alreadyPaid ?? 0} déjà payée(s). Courriels : ${data.emailsSent ?? 0} envoyé(s)${simulated}, ${data.emailsFailed ?? 0} échec(s).`
         );
       } else if (data.ok === true) {
-        setMessage(data.simulated ? "Courriel simulé (RESEND_API_KEY absent)." : "Fiche renvoyée par courriel.");
+        setMessage(data.simulated ? t("payroll.payslip.emailSimulated") : t("payroll.payslip.emailResent"));
       } else {
-        setMessage("Enregistré.");
+        setMessage(t("payroll.payslip.saved"));
       }
     } catch {
-      setError("Erreur réseau.");
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -145,7 +148,7 @@ export function PayslipsPanel({
       const res = await fetch(apiUrl(`${endpoint}/${row.id}/pdf`), { credentials: "include" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(typeof data.error === "string" ? data.error : "Téléchargement impossible.");
+        setError(typeof data.error === "string" ? data.error : t("payroll.payslip.downloadFailed"));
         return;
       }
       const blob = await res.blob();
@@ -159,7 +162,7 @@ export function PayslipsPanel({
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      setError("Téléchargement impossible.");
+      setError(t("payroll.payslip.downloadFailed"));
     }
   }
 
@@ -178,15 +181,15 @@ export function PayslipsPanel({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Fiches</p>
+          <p className="text-xs text-muted-foreground">{t("payroll.payslip.count")}</p>
           <p className="text-lg font-semibold">{totals.count}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Brut ouvert</p>
+          <p className="text-xs text-muted-foreground">{t("payroll.payslip.openGross")}</p>
           <p className="text-lg font-semibold">{money(totals.gross, currency)}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Net ouvert</p>
+          <p className="text-xs text-muted-foreground">{t("payroll.payslip.openNet")}</p>
           <p className="text-lg font-semibold">{money(totals.net, currency)}</p>
         </div>
       </div>
@@ -194,15 +197,15 @@ export function PayslipsPanel({
       {canManage ? (
         <Card>
           <CardHeader>
-            <CardTitle>Générer et payer</CardTitle>
+            <CardTitle>{t("payroll.payslip.generatePayTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-end gap-3">
             <label className="text-sm">
-              <span className="mb-1 block text-muted-foreground">Début</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.payslip.start")}</span>
               <Input type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-muted-foreground">Fin</span>
+              <span className="mb-1 block text-muted-foreground">{t("payroll.payslip.end")}</span>
               <Input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
             </label>
             <Button
@@ -210,7 +213,7 @@ export function PayslipsPanel({
               disabled={loading}
               onClick={() => post({ action: "generate", periodStart, periodEnd })}
             >
-              Générer depuis les pointages
+              {t("payroll.payslip.generateBtn")}
             </Button>
             <Button
               type="button"
@@ -227,11 +230,11 @@ export function PayslipsPanel({
               onClick={() =>
                 post(
                   { action: "pay" },
-                  "Payer toutes les fiches approuvées et envoyer le PDF à chaque employé ?"
+                  t("payroll.payslip.payAllConfirm")
                 )
               }
             >
-              Payer les fiches approuvées ({approvedCount})
+              {t("payroll.payslip.payAllBtn", { count: approvedCount })}
             </Button>
           </CardContent>
         </Card>
@@ -239,27 +242,27 @@ export function PayslipsPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle>Fiches de paie</CardTitle>
+          <CardTitle>{t("payroll.payslip.listTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {payslips.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Aucune fiche. Pointez des heures, puis générez la paie pour la période.
+              {t("payroll.payslip.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="py-2 pr-3">Période</th>
-                  <th className="py-2 pr-3">Employé</th>
-                  <th className="py-2 pr-3">Heures</th>
-                  <th className="py-2 pr-3 text-right">Brut</th>
-                  <th className="py-2 pr-3 text-right">Net</th>
-                  <th className="py-2 pr-3">Statut</th>
-                  <th className="py-2 pr-3">Paiement</th>
-                  <th className="py-2 pr-3">Courriel</th>
-                  <th className="py-2">Actions</th>
+                  <th className="py-2 pr-3">{t("payroll.payslip.col.period")}</th>
+                  <th className="py-2 pr-3">{t("payroll.payslip.col.employee")}</th>
+                  <th className="py-2 pr-3">{t("payroll.payslip.col.hours")}</th>
+                  <th className="py-2 pr-3 text-right">{t("payroll.payslip.col.gross")}</th>
+                  <th className="py-2 pr-3 text-right">{t("payroll.payslip.col.net")}</th>
+                  <th className="py-2 pr-3">{t("payroll.payslip.col.status")}</th>
+                  <th className="py-2 pr-3">{t("payroll.payslip.col.payment")}</th>
+                  <th className="py-2 pr-3">{t("payroll.payslip.col.email")}</th>
+                  <th className="py-2">{t("payroll.payslip.col.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -355,9 +358,9 @@ export function PayslipsPanel({
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="py-2">Code</th>
-                  <th className="py-2">Description</th>
-                  <th className="py-2 text-right">Montant</th>
+                  <th className="py-2">{t("payroll.payslip.col.code")}</th>
+                  <th className="py-2">{t("payroll.payslip.col.desc")}</th>
+                  <th className="py-2 text-right">{t("payroll.payslip.col.amount")}</th>
                 </tr>
               </thead>
               <tbody>

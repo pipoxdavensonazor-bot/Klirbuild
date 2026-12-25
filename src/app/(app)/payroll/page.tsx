@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useEffect, useState } from "react";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { RequirePlan } from "@/components/auth/require-plan";
@@ -16,9 +18,10 @@ import { canApp } from "@/lib/workforce/types";
 type Tab = "bulletins" | "ouvriers" | "taxes";
 
 export default function PayrollPage() {
+  const t = useTranslations();
   return (
     <RequirePermission permission={["payroll:read", "payroll:manage"]}>
-      <RequirePlan feature="payroll" title="Paie — plan Growth+">
+      <RequirePlan feature="payroll" title={t("payroll.planTitle")}>
         <PayrollInner />
       </RequirePlan>
     </RequirePermission>
@@ -26,6 +29,7 @@ export default function PayrollPage() {
 }
 
 function PayrollInner() {
+  const t = useTranslations();
   const role = useSessionStore((s) => s.role);
   const currency = useSessionStore((s) => s.currency);
   const canManage = canApp(role, "payroll:manage") || canApp(role, "accounting:manage");
@@ -57,13 +61,13 @@ function PayrollInner() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Enregistrement des taxes échoué.");
+        setError(data.error ?? t("payroll.taxesSaveFailed"));
         return;
       }
       if (data.payrollDefaults) setPayrollDefaults(data.payrollDefaults);
-      setMessage("Taux par défaut entreprise enregistrés.");
+      setMessage(t("payroll.taxesSaved"));
     } catch {
-      setError("Erreur réseau.");
+      setError(t("common.networkError"));
     } finally {
       setTaxSaving(false);
     }
@@ -72,8 +76,8 @@ function PayrollInner() {
   return (
     <div>
       <PageHeader
-        title="Paie & personnel"
-        description="Bulletins, paiement, envoi PDF, dossiers employés et taxes employeur."
+        title={t("payroll.title")}
+        description={t("payroll.description")}
       />
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -125,8 +129,8 @@ function PayrollInner() {
           onChange={setPayrollDefaults}
           onSave={saveCompanyTaxes}
           saving={taxSaving}
-          title="Taxes par défaut — entreprise"
-          description="RPC, RRQ, AE, impôts, CNESST/FSS et charges personnalisées appliquées à tous les ouvriers sans override."
+          title={t("payroll.defaultTaxesTitle")}
+          description={t("payroll.defaultTaxesDesc")}
         />
       ) : null}
     </div>

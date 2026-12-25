@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -33,13 +35,14 @@ function HowToPayPanel({
   invoiceNumber: string;
   settings: PaymentSettingsDto | null;
 }) {
+  const t = useTranslations();
   const info = buildHowToPay(settings, invoiceNumber);
   if (!info) {
     return (
       <p className="mt-3 text-xs text-muted-foreground">
-        Aucun mode de paiement configuré. Ajoutez Interac, virement bancaire ou instructions dans{" "}
+        {t("invoices.noPayConfig")}{" "}
         <Link href="/settings" className="text-brand-600 hover:underline">
-          Paramètres → Entreprise
+          {t("invoices.settingsCompany")}
         </Link>
         .
       </p>
@@ -47,7 +50,7 @@ function HowToPayPanel({
   }
   return (
     <div className="mt-3 max-w-md rounded-lg border border-border bg-slate-50 p-3 text-xs dark:bg-slate-900/50">
-      <p className="text-sm font-semibold">Comment payer</p>
+      <p className="text-sm font-semibold">{t("invoices.howToPay")}</p>
       {info.methods.map((method) => (
         <div key={method.id} className="mt-2">
           <p className="font-medium">{method.title}</p>
@@ -74,6 +77,7 @@ function HowToPayPanel({
 }
 
 export function InvoicesPageClient() {
+  const t = useTranslations();
   const searchParams = useSearchParams();
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -94,7 +98,7 @@ export function InvoicesPageClient() {
   const [recurringDescription, setRecurringDescription] = useState("Services mensuels");
   const [recurringAmount, setRecurringAmount] = useState("0");
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettingsDto | null>(null);
-  // Bouton « Payer en ligne » : masqué tant que le serveur ne l'autorise pas pour l'entreprise.
+  // Bouton « {t("invoices.payOnline")} » : masqué tant que le serveur ne l'autorise pas pour l'entreprise.
   const [stripeInvoiceCheckout, setStripeInvoiceCheckout] = useState(false);
   const [howToPayId, setHowToPayId] = useState<string | null>(null);
 
@@ -130,7 +134,7 @@ export function InvoicesPageClient() {
     const paid = searchParams.get("paid");
     const sessionId = searchParams.get("session_id");
     if (paid === "cancel") {
-      setMessage("Paiement Stripe annulé.");
+      setMessage(t("invoices.stripeCanceled"));
       return;
     }
     if (paid === "success" && sessionId) {
@@ -141,13 +145,13 @@ export function InvoicesPageClient() {
         .then(async (res) => {
           const data = await parseApiResponse(res);
           if (!res.ok) {
-            setError(typeof data.error === "string" ? data.error : "Sync paiement échouée");
+            setError(typeof data.error === "string" ? data.error : t("invoices.stripeSyncFailed"));
             return;
           }
-          setMessage("Paiement Stripe reçu — facture marquée payée.");
+          setMessage(t("invoices.stripePaid"));
           await load();
         })
-        .catch(() => setError("Impossible de confirmer le paiement Stripe."));
+        .catch(() => setError(t("invoices.stripeConfirmFailed")));
     }
   }, [searchParams, load]);
 
@@ -165,7 +169,7 @@ export function InvoicesPageClient() {
 
   async function openEdit(invoice: Invoice) {
     if (invoice.status !== "draft") {
-      setError("Seules les factures en brouillon peuvent être modifiées.");
+      setError(t("invoices.draftOnlyError"));
       return;
     }
     setError("");
@@ -174,7 +178,7 @@ export function InvoicesPageClient() {
       const res = await fetch(apiUrl(`/api/invoices/${invoice.id}`), { credentials: "include" });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Chargement échoué");
+        setError(data.error || t("quotes.loadFailed"));
         return;
       }
       setEditingId(invoice.id);
@@ -201,7 +205,7 @@ export function InvoicesPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Envoi échoué");
+        setError(typeof data.error === "string" ? data.error : t("clients.sendFailed"));
         return;
       }
       if (data.simulated && data.mailto) {
@@ -239,14 +243,14 @@ export function InvoicesPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Checkout Stripe échoué");
+        setError(typeof data.error === "string" ? data.error : t("invoices.stripeCheckoutFailed"));
         return;
       }
       if (typeof data.url === "string") {
         window.location.href = data.url;
         return;
       }
-      setError("URL Stripe manquante.");
+      setError(t("invoices.stripeUrlMissing"));
     } catch {
       setError("Erreur réseau");
     } finally {
@@ -279,10 +283,10 @@ export function InvoicesPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Création échouée");
+        setError(typeof data.error === "string" ? data.error : t("clients.createFailedGeneric"));
         return;
       }
-      setMessage("Facture récurrente créée.");
+      setMessage(t("invoices.recurringCreated"));
       setRecurringOpen(false);
       setRecurringName("");
       setRecurringAmount("0");
@@ -308,7 +312,7 @@ export function InvoicesPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Mise à jour échouée");
+        setError(typeof data.error === "string" ? data.error : t("clients.updateFailed"));
         return;
       }
       const list = await fetch(apiUrl("/api/recurring-invoices"), { credentials: "include" });
@@ -322,8 +326,8 @@ export function InvoicesPageClient() {
   return (
     <div>
       <PageHeader
-        title="Factures"
-        description="Créez, modifiez et envoyez vos factures aux clients."
+        title={t("invoices.title")}
+        description={t("invoices.description")}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setRecurringOpen((v) => !v)}>
@@ -332,7 +336,7 @@ export function InvoicesPageClient() {
             </Button>
             <Button onClick={openCreate}>
               <Plus className="h-4 w-4" />
-              Nouvelle facture
+              {t("invoices.newBtn")}
             </Button>
           </div>
         }
@@ -350,16 +354,16 @@ export function InvoicesPageClient() {
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Payées" value={String(paid)} />
-        <StatCard label="Ouvertes" value={String(pending)} />
-        <StatCard label="En retard" value={String(overdue)} hint="Relance requise" />
+        <StatCard label={t("invoices.paidCount")} value={String(paid)} />
+        <StatCard label={t("invoices.openCount")} value={String(pending)} />
+        <StatCard label={t("invoices.overdueCount")} value={String(overdue)} hint={t("invoices.overdueHint")} />
       </div>
 
       {recurringOpen ? (
         <div className="mb-6 rounded-xl border border-border bg-card p-4 shadow-soft">
           <div className="mb-3 flex items-center gap-2">
             <Repeat className="h-4 w-4 text-brand-600" />
-            <h2 className="font-semibold">Nouvelle facture récurrente</h2>
+            <h2 className="font-semibold">{t("invoices.newRecurringTitle")}</h2>
           </div>
           <div className="grid gap-3 md:grid-cols-5">
             <select
@@ -376,7 +380,7 @@ export function InvoicesPageClient() {
             </select>
             <input
               className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              placeholder="Nom"
+              placeholder={t("invoices.namePlaceholder")}
               value={recurringName}
               onChange={(e) => setRecurringName(e.target.value)}
             />
@@ -385,14 +389,14 @@ export function InvoicesPageClient() {
               value={recurringInterval}
               onChange={(e) => setRecurringInterval(e.target.value as RecurringInvoice["interval"])}
             >
-              <option value="weekly">Hebdo</option>
-              <option value="monthly">Mensuel</option>
-              <option value="quarterly">Trimestriel</option>
-              <option value="yearly">Annuel</option>
+              <option value="weekly">{t("invoices.interval.weekly")}</option>
+              <option value="monthly">{t("invoices.interval.monthly")}</option>
+              <option value="quarterly">{t("invoices.interval.quarterly")}</option>
+              <option value="yearly">{t("invoices.interval.yearly")}</option>
             </select>
             <input
               className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              placeholder="Description"
+              placeholder={t("invoices.descPlaceholder")}
               value={recurringDescription}
               onChange={(e) => setRecurringDescription(e.target.value)}
             />
@@ -401,14 +405,14 @@ export function InvoicesPageClient() {
               type="number"
               min="0"
               step="0.01"
-              placeholder="Montant"
+              placeholder={t("invoices.amountPlaceholder")}
               value={recurringAmount}
               onChange={(e) => setRecurringAmount(e.target.value)}
             />
           </div>
           <div className="mt-3 flex gap-2">
             <Button disabled={loadingId === "recurring"} onClick={() => void createRecurringInvoice()}>
-              Créer la récurrence
+              {t("invoices.createRecurring")}
             </Button>
             <Button variant="ghost" onClick={() => setRecurringOpen(false)}>
               Annuler
@@ -419,7 +423,7 @@ export function InvoicesPageClient() {
 
       {recurringInvoices.length > 0 ? (
         <div className="mb-6 rounded-xl border border-border bg-card p-4 shadow-soft">
-          <h2 className="mb-3 font-semibold">Factures récurrentes</h2>
+          <h2 className="mb-3 font-semibold">{t("invoices.recurringListTitle")}</h2>
           <div className="grid gap-2">
             {recurringInvoices.map((recurring) => (
               <div
@@ -446,7 +450,7 @@ export function InvoicesPageClient() {
                       )
                     }
                   >
-                    {recurring.status === "active" ? "Pause" : "Activer"}
+                    {recurring.status === "active" ? t("invoices.pause") : t("invoices.activate")}
                   </Button>
                 </div>
               </div>
@@ -465,7 +469,7 @@ export function InvoicesPageClient() {
           initialItems={editItems}
           onSaved={async () => {
             setFormOpen(false);
-            setMessage(editingId ? "Facture mise à jour." : "Facture créée.");
+            setMessage(editingId ? t("invoices.updated") : t("invoices.created"));
             await load();
           }}
           onCancel={() => setFormOpen(false)}
@@ -476,19 +480,19 @@ export function InvoicesPageClient() {
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground dark:bg-slate-900/50">
             <tr>
-              <th className="px-4 py-3">Facture</th>
-              <th className="px-4 py-3">Client</th>
-              <th className="px-4 py-3">Statut</th>
-              <th className="px-4 py-3">Total</th>
-              <th className="px-4 py-3">Échéance</th>
-              <th className="px-4 py-3">Actions</th>
+              <th className="px-4 py-3">{t("invoices.col.invoice")}</th>
+              <th className="px-4 py-3">{t("invoices.col.client")}</th>
+              <th className="px-4 py-3">{t("invoices.col.status")}</th>
+              <th className="px-4 py-3">{t("invoices.col.total")}</th>
+              <th className="px-4 py-3">{t("invoices.col.due")}</th>
+              <th className="px-4 py-3">{t("invoices.col.actions")}</th>
             </tr>
           </thead>
           <tbody>
             {invoices.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                  Aucune facture. Créez-en une avec le bouton ci-dessus.
+                  {t("invoices.empty")}
                 </td>
               </tr>
             ) : (
@@ -563,9 +567,9 @@ export function InvoicesPageClient() {
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        Historique des envois dans{" "}
+        {t("invoices.historyPrefix")}{" "}
         <Link href="/inbox" className="text-brand-600 hover:underline">
-          Boîte courriel
+          {t("nav.inbox")}
         </Link>
         .
       </p>

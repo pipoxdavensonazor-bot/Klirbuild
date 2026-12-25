@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Megaphone, Radio, Square, Video, X } from "lucide-react";
@@ -56,6 +58,7 @@ export function FeedPageClient() {
   const [clientIds, setClientIds] = useState<string[]>([]);
   const [startLive, setStartLive] = useState(false);
   const [liveAnnounceSummary, setLiveAnnounceSummary] = useState("");
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -79,7 +82,7 @@ export function FeedPageClient() {
       const data = await fRes.json();
       const cData = await cRes.json().catch(() => ({}));
       if (!fRes.ok) {
-        setError(data.error || "Chargement impossible.");
+        setError(data.error || t("feed.loadFailed"));
         return;
       }
       setPosts(data.posts ?? []);
@@ -158,7 +161,7 @@ export function FeedPageClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Publication impossible.");
+        setError(data.error || t("feed.publishFailed"));
         return;
       }
       setBody("");
@@ -202,7 +205,7 @@ export function FeedPageClient() {
     });
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error || "Impossible de rejoindre le live.");
+      setError(data.error || t("feed.joinLiveFailed"));
       return;
     }
     setActiveLive({
@@ -227,7 +230,7 @@ export function FeedPageClient() {
   }
 
   return (
-    <RequirePlan feature="meetings" title="Feed & live — plan Growth+">
+    <RequirePlan feature="meetings" title={t("feed.planTitle")}>
       <RequirePermission permission="meetings:join">
         <div className="space-y-6">
           <PageHeader
@@ -236,7 +239,7 @@ export function FeedPageClient() {
             actions={
               <Link href="/meetings">
                 <Button variant="outline" size="sm">
-                  <Video className="h-4 w-4" /> Réunions
+                  <Video className="h-4 w-4" /> {t("meetings.title")}
                 </Button>
               </Link>
             }
@@ -307,7 +310,7 @@ export function FeedPageClient() {
                   className="min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  placeholder="Annonce chantier, mise à jour client…"
+                  placeholder={t("feed.postPlaceholder")}
                 />
                 <div className="flex flex-wrap items-center gap-3">
                   <select
@@ -317,9 +320,9 @@ export function FeedPageClient() {
                       setAudience(e.target.value as MeetingAudience)
                     }
                   >
-                    <option value="company">Équipe</option>
-                    <option value="clients">Clients</option>
-                    <option value="public">Public</option>
+                    <option value="company">{t("meetings.audience.company")}</option>
+                    <option value="clients">{t("meetings.audience.clients")}</option>
+                    <option value="public">{t("meetings.audience.public")}</option>
                   </select>
                   {canLive ? (
                     <label className="flex items-center gap-2 text-sm">
@@ -328,7 +331,7 @@ export function FeedPageClient() {
                         checked={startLive}
                         onChange={(e) => setStartLive(e.target.checked)}
                       />
-                      Démarrer un live
+                      {t("feed.startLive")}
                     </label>
                   ) : null}
                   <Button
@@ -386,7 +389,7 @@ export function FeedPageClient() {
           ) : null}
 
           {loading ? (
-            <p className="text-sm text-muted-foreground">Chargement…</p>
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           ) : (
             <div className="space-y-3">
               {posts.map((p) => (
@@ -424,7 +427,7 @@ export function FeedPageClient() {
                             variant="outline"
                             onClick={() => void stopLive(p.live!.id)}
                           >
-                            <Square className="h-4 w-4" /> Arrêter
+                            <Square className="h-4 w-4" /> {t("feed.stop")}
                           </Button>
                         ) : null}
                         {p.audience === "public" ? (
@@ -448,7 +451,7 @@ export function FeedPageClient() {
                             url={p.live!.publicPath}
                             title="Live KlirBuild"
                             text="Suivez le live en direct :"
-                            label="Partager le lien public"
+                            label={t("meetings.sharePublicLink")}
                             size="sm"
                             variant="secondary"
                           />
@@ -474,7 +477,7 @@ export function FeedPageClient() {
                             url={p.live!.clientPath}
                             title="Live KlirBuild"
                             text="Suivez le live en direct :"
-                            label="Partager le lien client"
+                            label={t("meetings.shareClientLink")}
                             size="sm"
                           />
                         ) : null}

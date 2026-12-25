@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageSquare, Phone, RefreshCw, Users, Video, X } from "lucide-react";
@@ -27,6 +29,7 @@ type Person = {
 export function PresenceBoardClient() {
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Person | null>(null);
   const [message, setMessage] = useState("");
@@ -41,7 +44,7 @@ export function PresenceBoardClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Accès refusé.");
+        setError(data.error || t("presence.accessDenied"));
         return;
       }
       setPeople(data.people ?? []);
@@ -74,11 +77,11 @@ export function PresenceBoardClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Envoi impossible.");
+        setError(data.error || t("presence.sendFailed"));
         return;
       }
       setMessage("");
-      setToast("Message envoyé.");
+      setToast(t("presence.messageSent"));
       if (data.href) window.open(data.href, "_blank");
     } finally {
       setBusy(false);
@@ -101,10 +104,10 @@ export function PresenceBoardClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Appel impossible.");
+        setError(data.error || t("presence.callFailed"));
         return;
       }
-      setToast("Salle privée créée.");
+      setToast(t("presence.roomCreated"));
       if (data.href) window.location.href = data.href;
     } finally {
       setBusy(false);
@@ -135,15 +138,15 @@ export function PresenceBoardClient() {
 
         <div className="grid gap-4 sm:grid-cols-3">
           <StatCard
-            label="Présents maintenant"
+            label={t("presence.presentNow")}
             value={loading ? "…" : String(people.length)}
             icon={<Users className="h-5 w-5" />}
           />
           <StatCard
-            label="Sites couverts"
+            label={t("presence.sitesCovered")}
             value={String(new Set(people.map((p) => p.jobSiteName)).size)}
           />
-          <StatCard label="Refresh" value="60s" hint="Auto" />
+          <StatCard label={t("presence.refresh")} value="60s" hint="Auto" />
         </div>
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -152,7 +155,7 @@ export function PresenceBoardClient() {
         <div className="grid gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle className="text-base">Tableau de présence</CardTitle>
+              <CardTitle className="text-base">{t("presence.boardTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-2 sm:grid-cols-2">
               {people.map((p) => (
@@ -172,7 +175,7 @@ export function PresenceBoardClient() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-medium">{p.employeeName}</p>
                     <span className="rounded bg-emerald-600/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
-                      {p.status === "on_break" ? "Pause" : "Présent"}
+                      {p.status === "on_break" ? t("presence.onBreak") : t("presence.present")}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -186,7 +189,7 @@ export function PresenceBoardClient() {
               ))}
               {!loading && !people.length ? (
                 <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
-                  Personne n’a pointé pour le moment.
+                  {t("presence.empty")}
                 </p>
               ) : null}
             </CardContent>
@@ -194,7 +197,7 @@ export function PresenceBoardClient() {
 
           <Card className="lg:col-span-2">
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-base">Action privée</CardTitle>
+              <CardTitle className="text-base">{t("presence.privateAction")}</CardTitle>
               {selected ? (
                 <Button
                   size="sm"
@@ -208,7 +211,7 @@ export function PresenceBoardClient() {
             <CardContent className="space-y-3">
               {!selected ? (
                 <p className="text-sm text-muted-foreground">
-                  Sélectionnez une personne sur le tableau.
+                  {t("presence.selectPerson")}
                 </p>
               ) : (
                 <>
@@ -220,12 +223,12 @@ export function PresenceBoardClient() {
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs text-muted-foreground">
-                      Message privé
+                      {t("presence.privateMessage")}
                     </label>
                     <Input
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Écrire un message…"
+                      placeholder={t("presence.messagePlaceholder")}
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -242,10 +245,10 @@ export function PresenceBoardClient() {
                       disabled={busy}
                       onClick={() => void privateCall()}
                     >
-                      <Video className="h-4 w-4" /> Appel visio privé
+                      <Video className="h-4 w-4" /> {t("presence.privateCall")}
                     </Button>
                     <a href={`tel:`} className="hidden" aria-hidden />
-                    <Button size="sm" variant="outline" disabled title="Bientôt">
+                    <Button size="sm" variant="outline" disabled title={t("presence.soon")}>
                       <Phone className="h-4 w-4" /> Audio
                     </Button>
                   </div>

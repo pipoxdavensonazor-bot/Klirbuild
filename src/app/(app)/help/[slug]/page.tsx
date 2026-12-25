@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VideoEmbed } from "@/components/help/video-embed";
 import { getTutorial, tutorials, tutorialVideoUrl } from "@/lib/help/tutorials";
+import { cookies } from "next/headers";
+import { LOCALE_COOKIE, normalizeLocale } from "@/lib/i18n/locales";
+import { createTranslator } from "@/lib/i18n/translate";
 
 export function generateStaticParams() {
   return tutorials.map((t) => ({ slug: t.slug }));
@@ -19,6 +22,8 @@ export default async function HelpTutorialPage({
   const { slug } = await params;
   const tutorial = getTutorial(slug);
   if (!tutorial) notFound();
+  const cookieStore = await cookies();
+  const t = createTranslator(normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value));
 
   return (
     <div>
@@ -54,7 +59,7 @@ export default async function HelpTutorialPage({
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Étapes du tutoriel</CardTitle>
+            <CardTitle>{t("help.tutorialSteps")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {tutorial.steps.map((step, i) => (
@@ -90,7 +95,7 @@ export default async function HelpTutorialPage({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Pages liées</CardTitle>
+            <CardTitle className="text-base">{t("help.relatedPages")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2">
             {tutorial.relatedHrefs.map((href) => (

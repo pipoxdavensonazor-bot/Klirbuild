@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -47,6 +49,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [token, setToken] = useState("");
   const [roomUrl, setRoomUrl] = useState("");
+  const t = useTranslations();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState<string | null>(null);
@@ -62,7 +65,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
       });
       const metaData = await meta.json();
       if (!meta.ok) {
-        setError(metaData.error || "Réunion introuvable.");
+        setError(metaData.error || t("meetings.notFound"));
         return;
       }
       setMeeting(metaData.meeting);
@@ -75,7 +78,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Impossible de rejoindre.");
+        setError(data.error || t("meetings.joinFailed"));
         return;
       }
       setToken(data.token);
@@ -101,7 +104,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Mise à jour impossible.");
+        setError(data.error || t("meetings.updateFailed"));
         return;
       }
       setMeeting(data.meeting);
@@ -136,7 +139,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                 href="/meetings"
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
               >
-                <ArrowLeft className="h-4 w-4" /> Réunions
+                <ArrowLeft className="h-4 w-4" /> {t("meetings.backToMeetings")}
               </Link>
               <h1 className="mt-1 text-xl font-semibold">
                 {meeting?.title || (loading ? "Connexion…" : "Salle")}
@@ -204,7 +207,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
               ) : (
                 <Card>
                   <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                    {loading ? "Connexion à la salle…" : "Salle indisponible."}
+                    {loading ? t("meetings.connecting") : t("meetings.roomUnavailable")}
                   </CardContent>
                 </Card>
               )}
@@ -214,24 +217,24 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
               <div className="space-y-4">
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Paramètres salle</CardTitle>
+                    <CardTitle className="text-base">{t("meetings.roomSettings")}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm">
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded-md border border-border px-2 py-1.5">
-                        <p className="text-muted-foreground">Statut</p>
+                        <p className="text-muted-foreground">{t("meetings.status")}</p>
                         <p className="font-medium">
                           {meeting ? statusLabel(meeting.status) : "—"}
                         </p>
                       </div>
                       <div className="rounded-md border border-border px-2 py-1.5">
-                        <p className="text-muted-foreground">Audience</p>
+                        <p className="text-muted-foreground">{t("meetings.audience")}</p>
                         <p className="font-medium">
                           {meeting ? audienceLabel(meeting.audience) : "—"}
                         </p>
                       </div>
                       <div className="col-span-2 rounded-md border border-border px-2 py-1.5">
-                        <p className="text-muted-foreground">Votre nom</p>
+                        <p className="text-muted-foreground">{t("meetings.yourName")}</p>
                         <p className="font-medium">{userName}</p>
                       </div>
                     </div>
@@ -249,7 +252,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                         ) : (
                           <Copy className="mr-2 h-4 w-4" />
                         )}
-                        Copier le lien équipe
+                        {t("meetings.copyTeamLink")}
                       </Button>
                       {meeting?.audience === "public" ? (
                         <Button
@@ -271,7 +274,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                           url={meeting.publicPath}
                           title={meeting.title}
                           text={`${meeting.title} — rejoignez le live :`}
-                          label="Partager le lien public"
+                          label={t("meetings.sharePublicLink")}
                           size="sm"
                           variant="secondary"
                           className="w-full [&>button]:w-full [&>button]:justify-start"
@@ -301,7 +304,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                           url={meeting.clientPath}
                           title={meeting.title}
                           text={`${meeting.title} — rejoignez le live :`}
-                          label="Partager le lien client"
+                          label={t("meetings.shareClientLink")}
                           size="sm"
                           className="w-full [&>button]:w-full [&>button]:justify-start"
                         />
@@ -321,7 +324,7 @@ export function MeetingRoomClient({ meetingId }: { meetingId: string }) {
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-base">
-                        Réseaux sociaux (live)
+                        {t("meetings.socialLive")}
                       </CardTitle>
                     </CardHeader>
                     <CardContent>

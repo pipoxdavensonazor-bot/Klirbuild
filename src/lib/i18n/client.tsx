@@ -169,3 +169,8 @@ export function useI18n(): {
   const t = useMemo(() => createTranslator(locale), [locale]);
   return { locale, setLocale: ctx?.setLocale ?? fallbackSet, t };
 }
+
+/** Raccourci pratique retournant directement le traducteur typé `t`. */
+export function useTranslations(): Translator {
+  return useI18n().t;
+}

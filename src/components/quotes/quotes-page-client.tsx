@@ -12,8 +12,10 @@ import type { LineItemInput } from "@/lib/tax/document-tax";
 import { useSessionStore } from "@/lib/workforce/session";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Client, Quote } from "@/types";
+import { useTranslations } from "@/lib/i18n/client";
 
 export function QuotesPageClient() {
+  const t = useTranslations();
   const marketRegion = useSessionStore((s) => s.marketRegion);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -49,7 +51,7 @@ export function QuotesPageClient() {
 
   async function openEdit(quote: Quote) {
     if (quote.status !== "draft") {
-      setError("Seules les soumissions en brouillon peuvent être modifiées.");
+      setError(t("quotes.draftOnlyError"));
       return;
     }
     setError("");
@@ -58,7 +60,7 @@ export function QuotesPageClient() {
       const res = await fetch(apiUrl(`/api/quotes/${quote.id}`), { credentials: "include" });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Chargement échoué");
+        setError(data.error || t("quotes.loadFailed"));
         return;
       }
       setEditingId(quote.id);
@@ -66,7 +68,7 @@ export function QuotesPageClient() {
       setEditItems(data.items ?? []);
       setFormOpen(true);
     } catch {
-      setError("Erreur réseau");
+      setError(t("common.networkError"));
     } finally {
       setLoadingId(null);
     }
@@ -85,25 +87,25 @@ export function QuotesPageClient() {
       });
       const data = await parseApiResponse(res);
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Action échouée");
+        setError(typeof data.error === "string" ? data.error : t("quotes.actionFailed"));
         return;
       }
       if (actionName === "send") {
         if (data.simulated && data.mailto) {
           window.open(String(data.mailto), "_blank");
-          setMessage(`Courriel préparé pour ${data.to}.`);
+          setMessage(t("quotes.emailPrepared", { to: String(data.to ?? "") }));
         } else {
-          setMessage(`Soumission envoyée à ${data.to}`);
+          setMessage(t("quotes.sentTo", { to: String(data.to ?? "") }));
         }
       } else if (actionName === "approve") {
-        setMessage("Soumission approuvée.");
+        setMessage(t("quotes.approved"));
       } else if (actionName === "convert") {
         const inv = data.invoice as { number?: string } | undefined;
-        setMessage(`Facture ${inv?.number ?? ""} créée.`);
+        setMessage(t("quotes.converted", { number: inv?.number ?? "" }));
       }
       await load();
     } catch {
-      setError("Erreur réseau");
+      setError(t("common.networkError"));
     } finally {
       setLoadingId(null);
     }
@@ -112,12 +114,12 @@ export function QuotesPageClient() {
   return (
     <div>
       <PageHeader
-        title="Soumissions"
-        description="Créez, modifiez, approuvez, envoyez et convertissez en factures."
+        title={t("quotes.title")}
+        description={t("quotes.description")}
         actions={
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4" />
-            Nouvelle soumission
+            {t("quotes.newBtn")}
           </Button>
         }
       />
@@ -143,7 +145,7 @@ export function QuotesPageClient() {
           initialItems={editItems}
           onSaved={async () => {
             setFormOpen(false);
-            setMessage(editingId ? "Soumission mise à jour." : "Soumission créée.");
+            setMessage(editingId ? t("quotes.updated") : t("quotes.created"));
             await load();
           }}
           onCancel={() => setFormOpen(false)}
@@ -154,19 +156,19 @@ export function QuotesPageClient() {
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground dark:bg-slate-900/50">
             <tr>
-              <th className="px-4 py-3">Numéro</th>
-              <th className="px-4 py-3">Client</th>
-              <th className="px-4 py-3">Statut</th>
-              <th className="px-4 py-3">Total</th>
-              <th className="px-4 py-3">Valide jusqu&apos;au</th>
-              <th className="px-4 py-3">Actions</th>
+              <th className="px-4 py-3">{t("quotes.col.number")}</th>
+              <th className="px-4 py-3">{t("quotes.col.client")}</th>
+              <th className="px-4 py-3">{t("quotes.col.status")}</th>
+              <th className="px-4 py-3">{t("quotes.col.total")}</th>
+              <th className="px-4 py-3">{t("quotes.col.validUntil")}</th>
+              <th className="px-4 py-3">{t("quotes.col.actions")}</th>
             </tr>
           </thead>
           <tbody>
             {quotes.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                  Aucune soumission. Créez-en une avec le bouton ci-dessus.
+                  {t("quotes.empty")}
                 </td>
               </tr>
             ) : (
@@ -191,7 +193,7 @@ export function QuotesPageClient() {
                           onClick={() => void openEdit(quote)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
-                          Modifier
+                          {t("common.edit")}
                         </Button>
                       ) : null}
                       <Button
@@ -201,7 +203,7 @@ export function QuotesPageClient() {
                         onClick={() => action(quote.id, "send")}
                       >
                         <Send className="h-3.5 w-3.5" />
-                        Envoyer
+                        {t("quotes.send")}
                       </Button>
                       {quote.status !== "approved" ? (
                         <Button
@@ -210,7 +212,7 @@ export function QuotesPageClient() {
                           disabled={loadingId === quote.id}
                           onClick={() => action(quote.id, "approve")}
                         >
-                          Approuver
+                          {t("quotes.approve")}
                         </Button>
                       ) : (
                         <Button
@@ -218,7 +220,7 @@ export function QuotesPageClient() {
                           disabled={loadingId === quote.id}
                           onClick={() => action(quote.id, "convert")}
                         >
-                          → Facture
+                          {t("quotes.toInvoice")}
                         </Button>
                       )}
                     </div>
@@ -232,11 +234,11 @@ export function QuotesPageClient() {
 
       <div className="mt-4 flex gap-4">
         <Link href="/invoices" className="text-sm text-brand-600 hover:underline">
-          Voir les factures →
+          {t("quotes.viewInvoices")}
         </Link>
         <Link href="/inbox" className="text-sm text-brand-600 hover:underline">
           <Mail className="mr-1 inline h-3.5 w-3.5" />
-          Boîte courriel →
+          {t("quotes.inboxLink")}
         </Link>
       </div>
     </div>
